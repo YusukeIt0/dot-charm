@@ -5,6 +5,7 @@
 #include <vector>
 #include <zlib.h>
 #include "typeface.h"
+#include "standby.h"
 #include "charm_assets.h"
 #include "zone.h"
 
@@ -58,6 +59,20 @@ int main() {
     return line;
   };
   for (int locale = 0; locale < 9; ++locale) {
+    tm local = {};
+    local.tm_mon = 11;
+    local.tm_mday = 21;
+    for (int day = 0; day < 7; ++day) {
+      local.tm_wday = day;
+      char date[40];
+      standbyDate(date, local, locale);
+      if (locale == 0 && day == 1) assert(strcmp(date, "12月21日（月）") == 0);
+      if (locale == 0 && day == 0) assert(strcmp(date, "12月21日（日）") == 0);
+      const char* p = date;
+      while (*p) assert(font.lookup(nextChar(p), locale));
+      auto line = check(date, locale, 28, 280);
+      assert(line.size == 28 && line.height <= 36);
+    }
     for (auto name : cityNames[locale]) {
       assert(*name);
       while (*name) assert(font.lookup(nextChar(name), locale));
@@ -86,7 +101,10 @@ int main() {
     int y = Typeface::keyCenterY(line, 0) - line.height / 2;
     assert(y >= -23 && y + line.height <= 23);
   }
-  check("23:59", 0, 34, 180);
+  for (const char* t : {"00:00", "10:08", "11:11", "23:59"}) {
+    auto clock = check(t, 0, 80, 340);
+    assert(clock.size == 80 && clock.height <= 72);
+  }
   check("Wi-Fi  2.4 GHz", 0, 30, 262);
   for (const char *key : {"ABC", "abc", "123", "#+="}) check(key, 0, 26, 86);
   // Corruption is bounded even if the stored ID matches.

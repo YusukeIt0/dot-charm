@@ -4,13 +4,13 @@
 #include "connectivity.h"
 #include "clock_editor.h"
 #include "interface.h"
+#include "standby.h"
 #include "charm_assets.h"
 #include "typeface.h"
 #include <esp_partition.h>
 #include <esp32s3/rom/miniz.h>
 
 using charm::Screen;
-using charm::Source;
 
 namespace {
 charm::Interface ui;
@@ -105,12 +105,40 @@ void companion(int y, int width, int pose) {
   }
 }
 
-void micIcon() {
-  frame.fillRoundRect(224, 368, 19, 34, 9, TFT_WHITE);
-  frame.fillRoundRect(227, 371, 13, 28, 7, TFT_BLACK);
-  frame.drawArc(center, 394, 17, 14, 0, 180, TFT_WHITE);
-  frame.fillRect(232, 410, 3, 9, TFT_WHITE);
-  frame.fillRect(225, 418, 17, 3, TFT_WHITE);
+void drawStatus(uint32_t now) {
+  // Read the power controller independently of the companion's animation rate.
+  static uint32_t lastRead = 0;
+  static int level = -1;
+  static bool charging = false;
+  if (!lastRead || now - lastRead >= 2000) {
+    level = M5.Power.getBatteryLevel();
+    charging = M5.Power.isCharging();
+    lastRead = now;
+  }
+
+  // A failed credential save still leaves an active Wi-Fi connection.
+  const bool online = device::link == device::Link::Online || device::link == device::Link::SaveError;
+  const uint16_t signal = online ? TFT_WHITE : 0xad97;
+  frame.fillArc(212, 42, 17, 15, 227, 313, signal);
+  frame.fillArc(212, 42, 11, 9, 227, 313, signal);
+  frame.fillCircle(212, 41, 2, signal);
+  if (!online) {
+    for (int i = -3; i <= 3; ++i) frame.drawLine(203+i, 26, 221+i, 43, TFT_BLACK);
+    for (int i = -1; i <= 1; ++i) frame.drawLine(203+i, 26, 221+i, 43, signal);
+  }
+
+  frame.fillRoundRect(232, 27, 31, 17, 4, TFT_WHITE);
+  frame.fillRoundRect(234, 29, 27, 13, 2, TFT_BLACK);
+  frame.fillRoundRect(264, 32, 3, 7, 1, TFT_WHITE);
+  const int width = charm::batteryWidth(level);
+  if (width < 0) frame.fillRect(243, 34, 9, 2, pale);
+  else if (width) frame.fillRect(236, 31, width, 9, charging ? mint : level < 20 ? 0xfb2b : TFT_WHITE);
+  if (charging) {
+    frame.fillTriangle(251, 23, 239, 37, 248, 37, TFT_BLACK);
+    frame.fillTriangle(243, 48, 256, 32, 247, 32, TFT_BLACK);
+    frame.fillTriangle(250, 24, 241, 36, 247, 36, TFT_WHITE);
+    frame.fillTriangle(244, 46, 254, 33, 248, 33, TFT_WHITE);
+  }
 }
 
 void item(int y, int index, bool selected = false, int locale = -1) {
@@ -135,7 +163,6 @@ void sample() {
     frame.fillRoundRect(x, y - 31, width, 62, 28, bg);
     label(index, x + width / 2, y, side ? TFT_WHITE : ink, bg);
   }
-  micIcon();
 }
 
 bool metering = false;
@@ -560,17 +587,19 @@ void draw(uint32_t now) {
   int pose = (now / 210) % 6;
   switch (ui.screen) {
     case Screen::Home: {
-      companion(220, 320, pose);
+      companion(311, 290, pose);
+      drawStatus(now);
       tm local = {};
       clockSet = device::localTime(local);
       if (clockSet) {
-        char clock[12];
+        char date[40], clock[12];
+        charm::standbyDate(date, local, ui.language);
         strftime(clock, sizeof(clock), "%H:%M", &local);
-        textLine(clock, center, 54, 34);
+        textLine(date, center, 78, 28, 0xce9b, TFT_BLACK, 280);
+        textLine(clock, center, 139, 80);
       } else {
-        label(device::needsZone() ? ZoneUnset : TimeNotSet, center, 54);
+        label(device::needsZone() ? ZoneUnset : TimeNotSet, center, 117);
       }
-      micIcon();
       break;
     }
     case Screen::Sample: sample(); break;
@@ -643,8 +672,8 @@ void handleInput(uint32_t now) {
     touching = false;
     return;
   }
-  if (M5.BtnB.wasPressed()) ui.press(Source::Button, now);
-  if (M5.BtnB.wasReleased()) ui.release(Source::Button, now);
+  if (M5.BtnB.wasPressed()) ui.pressButton(now);
+  if (M5.BtnB.wasReleased()) ui.releaseButton(now);
   auto detail = M5.Touch.getDetail();
   if (ui.screen == Screen::Calibrate) {
     if (detail.wasPressed() && int32_t(now - readyAt) >= 0) {
@@ -709,12 +738,10 @@ void handleInput(uint32_t now) {
     touching = true;
     startX = x;
     startY = y;
-    if (y >= 345 && abs(x - center) <= 58) ui.press(Source::Touch, now);
   }
   if (touching && detail.wasReleased()) {
     touching = false;
-    if (ui.held == Source::Touch) ui.release(Source::Touch, now);
-    else if (y - startY > 60 && abs(x - startX) < y - startY) ui.swipeDown();
+    if (y - startY > 60 && abs(x - startX) < y - startY) ui.swipeDown();
     else if (abs(x - startX) < 24 && abs(y - startY) < 24) tapPanel(startX, startY);
   }
   ui.tick(now);

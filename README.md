@@ -10,13 +10,15 @@ This preview for the C152 StopWatch can join Wi-Fi and set its clock. The sample
 | --- | --- |
 | Yellow button | Return home immediately |
 | Blue button, short press | Show a sample exchange |
-| Blue button or on-screen microphone, hold for 350 ms | Show local microphone activity |
+| Blue button, hold for 350 ms | Show local microphone activity |
 | Release | Stop the meter and return to the previous screen |
 | Swipe down | Open settings |
 | Settings → Wi-Fi | Pick a 2.4 GHz network or manage the saved connection |
 | Settings → Date & time | Use automatic settings or edit the city, date and time |
 
-The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
+The home screen centers Wi-Fi and battery icons above the local date, weekday, time and companion. A slash marks a disconnected network. The battery shows an estimated level, turns red below 20% and shows a lightning bolt while charging. A dash indicates an unavailable reading.
+
+Only the blue button starts the microphone. Taps and long touches on the home or sample screen leave it off. The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
 
 The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The sample view demonstrates the selected text size. The keyboard, network names and clock share the same local font as the settings and conversation sample. The conversation is still a fixed example with no live history.
 

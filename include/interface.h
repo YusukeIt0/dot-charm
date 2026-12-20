@@ -5,7 +5,6 @@ namespace charm {
 enum class Screen { Home, Sample, Settings, Size, Language, WiFi, Level,
                     Password, Connection, Forget, Clock, Region, Cities, Calibrate,
                     CityMenu, EditDate, EditTime };
-enum class Source { None, Button, Touch };
 
 inline bool validClock(int year, int hours, int minutes) {
   return year >= 2025 && year < 2100 && hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60;
@@ -14,7 +13,7 @@ inline bool validClock(int year, int hours, int minutes) {
 struct Interface {
   Screen screen = Screen::Home;
   Screen resume = Screen::Home;
-  Source held = Source::None;
+  bool buttonHeld = false;
   uint32_t since = 0;
   uint8_t language = 0;
   uint8_t size = 1;
@@ -23,38 +22,37 @@ struct Interface {
   static constexpr uint32_t limitMs = 30000;
 
   void home() {
-    held = Source::None;
+    buttonHeld = false;
     screen = Screen::Home;
   }
 
-  void press(Source source, uint32_t now) {
-    if (held != Source::None) return;
-    if (source == Source::Touch && screen != Screen::Home && screen != Screen::Sample) return;
+  void pressButton(uint32_t now) {
+    if (buttonHeld) return;
     resume = screen == Screen::Password ? Screen::WiFi : screen;
     since = now;
-    held = source;
+    buttonHeld = true;
   }
 
   void tick(uint32_t now) {
-    if (held == Source::None) return;
+    if (!buttonHeld) return;
     uint32_t duration = now - since;
     if (duration >= limitMs) home();
     else if (duration >= holdMs) screen = Screen::Level;
   }
 
-  void release(Source source, uint32_t now) {
-    if (source != held || held == Source::None) return;
+  void releaseButton(uint32_t now) {
+    if (!buttonHeld) return;
     const bool shortPress = now - since < holdMs;
-    held = Source::None;
-    screen = shortPress && source == Source::Button ? Screen::Sample : resume;
+    buttonHeld = false;
+    screen = shortPress ? Screen::Sample : resume;
   }
 
   void swipeDown() {
-    if (held == Source::None) screen = Screen::Settings;
+    if (!buttonHeld) screen = Screen::Settings;
   }
 
   void tap(int x, int y) {
-    if (held != Source::None) return;
+    if (buttonHeld) return;
     if (screen == Screen::Language && y >= 340 && y <= 416) {
       if (x >= 120 && x <= 200 && page > 0) --page;
       if (x >= 266 && x <= 346 && page < 2) ++page;

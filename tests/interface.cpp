@@ -1,4 +1,5 @@
 #include "interface.h"
+#include "standby.h"
 #include "controls.h"
 #include "zone.h"
 #include <cassert>
@@ -15,31 +16,38 @@ int main() {
   assert(validClock(2026, 23, 59));
   Interface ui;
   assert(ui.size == 1 && ui.screen == Screen::Home);
-  ui.press(Source::Button, 10);
+  assert(batteryWidth(-1) == -1 && batteryWidth(101) == -1);
+  assert(batteryWidth(0) == 0 && batteryWidth(1) == 1);
+  assert(batteryWidth(50) == 12 && batteryWidth(100) == 24);
+  ui.pressButton(10);
   ui.tick(359);
   assert(ui.screen == Screen::Home);
-  ui.release(Source::Button, 359);
+  ui.releaseButton(359);
   assert(ui.screen == Screen::Sample);
-  for (Source input : {Source::Button, Source::Touch}) {
-    ui.home();
-    ui.press(input, 0xfffffff0u);
+  for (Screen screen : {Screen::Home, Screen::Sample}) {
+    ui.screen = screen;
+    // The old microphone target must not arm the meter.
+    ui.tap(233, 394);
+    ui.tick(1000);
+    assert(!ui.buttonHeld && ui.screen == screen);
+    ui.pressButton(0xfffffff0u);
+    ui.swipeDown();
+    assert(ui.screen == screen);
     ui.tick(334);
     assert(ui.screen == Screen::Level);
-    ui.release(input, 335);
-    assert(ui.screen == Screen::Home);
-    ui.press(input, 0);
+    ui.releaseButton(335);
+    assert(ui.screen == screen);
+    ui.pressButton(0);
     ui.tick(350);
     ui.home();
-    ui.release(input, 500);
+    ui.releaseButton(500);
     assert(ui.screen == Screen::Home);
-    ui.press(input, 1);
+    ui.pressButton(1);
     ui.tick(30001);
-    assert(ui.held == Source::None && ui.screen == Screen::Home);
+    assert(!ui.buttonHeld && ui.screen == Screen::Home);
   }
-  ui.press(Source::Touch, 50);
-  ui.release(Source::Touch, 75);
-  assert(ui.screen == Screen::Home);
   ui.swipeDown();
+  assert(ui.screen == Screen::Settings);
   for (int locale = 0; locale < 9; ++locale) {
     ui.tap(220, 258);
     assert(ui.screen == Screen::Language);
@@ -63,9 +71,9 @@ int main() {
   ui.tap(233, 366);
   assert(ui.screen == Screen::Clock);
   ui.screen = Screen::Password;
-  ui.press(Source::Button, 0);
+  ui.pressButton(0);
   ui.tick(350);
-  ui.release(Source::Button, 400);
+  ui.releaseButton(400);
   assert(ui.screen == Screen::WiFi);
 
   Keyboard board;
