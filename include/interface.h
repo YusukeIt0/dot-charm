@@ -5,6 +5,10 @@ namespace charm {
 enum class Screen { Home, Sample, Settings, Size, Language, WiFi, Level };
 enum class Source { None, Button, Touch };
 
+inline bool validClock(int year, int hours, int minutes) {
+  return year >= 2025 && year < 2100 && hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60;
+}
+
 struct Interface {
   Screen screen = Screen::Home;
   Screen resume = Screen::Home;

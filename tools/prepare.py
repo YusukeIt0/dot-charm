@@ -61,6 +61,11 @@ def pack_font(path, store):
         for index, (text, pixels) in enumerate(zip(words + words[8:10] * 2, SIZES + (30, 30, 34, 34))):
             width, height, ink = render(font, reader, locale, text, pixels)
             limit = 340 if index not in (0, 2, 3) else 276
+            if index == 17:
+                # Fit the clock status inside the top arc of the round panel.
+                limit = 232
+                if height > 30:
+                    raise ValueError(f"Clock status too tall in {locale}")
             if width > limit:
                 raise ValueError(f"Label too wide at {pixels}px: {locale}, {text}, {width}")
             labels.append(f"{{{len(store)},{width},{height}}}")

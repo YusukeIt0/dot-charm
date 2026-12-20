@@ -13,11 +13,12 @@ charm::Interface ui;
 M5Canvas frame(&M5.Display);
 Preferences prefs;
 bool persistent = false;
+bool clockSet = false;
 constexpr uint16_t mint = 0x7f79, pale = 0xe73c, ink = 0x0944, gray = 0x2945;
 constexpr int center = 233;
 enum Copy {
   Native, Settings, Language, TextSize, Small, Medium, Large, Example, Question, Answer,
-  MicTest, LocalOnly, MicError, Searching, Empty, ScanOnly, Back, Offline
+  MicTest, LocalOnly, MicError, Searching, Empty, ScanOnly, Back, TimeNotSet
 };
 
 uint16_t mix565(uint16_t fg, uint16_t bg, int weight) {
@@ -154,15 +155,16 @@ void draw(uint32_t now) {
   int pose = (now / 210) % 6;
   switch (ui.screen) {
     case Screen::Home: {
-      char clock[12] = "Dot charm";
-      if (M5.Rtc.isEnabled()) {
-        auto date = M5.Rtc.getDateTime();
-        if (date.date.year >= 2025 && date.date.year < 2100 && date.time.hours < 24 &&
-            date.time.minutes < 60)
-          snprintf(clock, sizeof(clock), "%02d:%02d", date.time.hours, date.time.minutes);
-      }
       companion(220, 320, pose);
-      ascii(clock, center, 54);
+      const auto date = M5.Rtc.getDateTime();
+      clockSet = charm::validClock(date.date.year, date.time.hours, date.time.minutes);
+      if (clockSet) {
+        char clock[12];
+        snprintf(clock, sizeof(clock), "%02d:%02d", date.time.hours, date.time.minutes);
+        ascii(clock, center, 54);
+      } else {
+        label(TimeNotSet, center, 54);
+      }
       micIcon();
       break;
     }
@@ -296,10 +298,10 @@ void loop() {
     lastDraw = now;
   }
   if (now - reported >= 2500) {
-    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d\n",
+    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, hasPet,
-      static_cast<int>(ui.screen));
+      static_cast<int>(ui.screen), clockSet ? "set" : "unset");
     reported = now;
   }
   delay(6);

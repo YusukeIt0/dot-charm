@@ -4,6 +4,13 @@
 using namespace charm;
 
 int main() {
+  assert(!validClock(-1, -1, -1));
+  assert(!validClock(2000, 0, 0));
+  assert(!validClock(2026, -1, 0));
+  assert(!validClock(2026, 24, 0));
+  assert(!validClock(2026, 12, 60));
+  assert(validClock(2026, 0, 0));
+  assert(validClock(2026, 23, 59));
   Interface ui;
   assert(ui.size == 1 && ui.screen == Screen::Home);
   ui.press(Source::Button, 10);

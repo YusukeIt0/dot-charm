@@ -17,7 +17,7 @@ This is an offline hardware preview for the C152 StopWatch. The sample exchange 
 
 The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The scan does not join a network, request a password, or store network names. The red button retains the device's power controls.
 
-The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The clock relies on the onboard RTC. The sample view demonstrates the selected text size. Live history and arbitrary text rendering are outside this preview.
+The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The home screen reads the real-time clock and shows “Time not set” in the selected language if the time is unavailable. This preview does not set or synchronize the clock. The sample view demonstrates the selected text size. Live history and arbitrary text rendering are outside this preview.
 
 ## Build
 
