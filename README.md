@@ -2,4 +2,84 @@
 
 An independent voice-first interface for the M5Stack StopWatch. The device UI pairs a local companion sprite with a round conversation display. No glasses or phone companion app is required for device setup.
 
-This repository is a prototype. Firmware changes are developed on separate branches. Only use builds intended for the C152 StopWatch.
+This preview for the C152 StopWatch can join Wi-Fi and set its clock. The sample exchange is built into the firmware. There is no chat account, relay, wake word, or online voice service.
+
+## Controls
+
+| Input | Result |
+| --- | --- |
+| Yellow button | Return home immediately |
+| Blue button, short press | Show a sample exchange |
+| Blue button or on-screen microphone, hold for 350 ms | Show local microphone activity |
+| Release | Stop the meter and return to the previous screen |
+| Swipe down | Open settings |
+| Settings → Wi-Fi | Pick a 2.4 GHz network or manage the saved connection |
+| Settings → Date & time | View local time, change time zone or sync now |
+
+The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
+
+The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The sample view demonstrates the selected text size. The keyboard, network names and clock share the same local font as the settings and conversation sample. The conversation is still a fixed example with no live history.
+
+## Wi-Fi
+
+Open Settings → Wi-Fi and choose an access point from the passive scan. Arrows move through up to 36 distinct names, three per page. For a saved connection, use **Rescan** to switch networks. Open networks require an explicit **Join** tap. For personal WPA2/WPA3 networks, enter 8–63 printable ASCII characters. Touch a letter to preview it at the top of the screen. Slide across the seven-column keyboard to correct the selection, then lift to enter the highlighted character. Slide out of the character grid before releasing to cancel. The left arrow at the top returns to network selection.
+
+The lower row responds on contact. **ABC** toggles case, **123** selects numbers, and the delete key erases one character. In numeric mode use **#+=** for additional symbols and **abc** to return to letters. Hold the eye to reveal the end of the passphrase. Tap **Join** to connect.
+
+If touches consistently land away from their displayed targets, swipe down to Settings and hold its heading for one second. Tap the center of each of the four highlighted dots in order. A consistent set of readings applies a local correction and returns home. Inconsistent samples repeat the check. Yellow cancels without changing the saved calibration. No keyboard coordinates are logged. A network that requires a browser sign-in or enterprise credentials is outside this preview.
+
+The watch saves one network name and password in local non-volatile storage after the selected network assigns an IP address. An unsuccessful join preserves the last working entry. On power-up the watch tries that entry and retries if the connection drops. To stop reconnecting, select **Forget** in the Wi-Fi status screen and confirm. This removes the saved entry without securely erasing the entire flash. On a device without flash encryption, someone with physical access may read saved credentials. Keep flash dumps private. USB status excludes network names and secrets.
+
+## Date and time
+
+Automatic time and automatic zone selection are enabled by default. After connecting, the watch asks [Google Public NTP](https://developers.google.com/time/faq) for UTC and uses the [World Time API by Time.Now](https://time.now) over HTTPS for the time zone. The latter sees the public IP of the connection. The watch sends no Wi-Fi credentials, access point list, coordinates or audio to these services. Automatic updates repeat every six hours and after reconnection. A failed sync is retried after five minutes. **Sync now** requests a fresh time even with automatic time disabled.
+
+VPNs and roaming can put the network exit in another region. Tap the time zone row and pick a region and city for a manual override. This stops automatic IP lookups until **Auto** is selected again. If the lookup fails, the last known zone stays in use. On first use, **Select zone** means UTC is available but no zone has been determined yet. **Time not set** means no usable time is available.
+
+The firmware stores UTC on the RTC and applies zone offsets when drawing the clock. It can keep time offline while the clock has power. The build derives local offset changes from the pinned [IANA time zone data](https://www.iana.org/time-zones) for 2025 through early January 2038, limited by the SDK's signed 32-bit time. Changes to future daylight saving rules require updated zone data and a rebuild.
+
+## Build
+
+Use Python 3.12, a native C++ compiler and a local copy of [Noto Sans CJK JP Medium](https://github.com/notofonts/noto-cjk/tree/main/Sans/OTF/Japanese) 2.004. The build converts every glyph in the face to a 34 px, four-level coverage mask. Each group of 32 glyphs is compressed independently. The watch caches decoded groups in PSRAM and scales them for labels, keys, the clock and other text. All locales share the same file. The build derives regional glyph substitutions and variation sequences from the source font. Review the [font license](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE) before distributing derived assets.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install platformio==6.1.18 -r requirements.txt
+python tools/prepare.py --font /path/to/NotoSansCJKjp-Medium.otf
+c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/interface.cpp -o .runtime/interface
+.runtime/interface
+c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/typeface.cpp -lz -o .runtime/typeface
+.runtime/typeface
+pio run -e stopwatch -t clean
+pio run -e stopwatch
+python tools/check_build.py
+```
+
+The host text test needs zlib development headers. It checks every glyph, localized strings, sample sizes, keyboard bounds, malformed UTF-8 and the fallback path. The watch maps one Unicode scalar at a time, with support for variation selectors. It does not perform general complex-script shaping. Unsupported characters display as an outline square without changing the source text.
+
+The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet must be 1536 × 2288 with eight columns and eleven rows of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
+
+Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing the font, labels, zone data or artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
+
+## Hardware precautions
+
+This layout dedicates a 16 MB C152 to Dot charm. The font overwrites the original watch application and overlaps the application of the earlier preview. **Back up and verify the original device first.** Keep a private recovery copy of the running preview if you need to return to it. Never publish a full flash dump or a personalized firmware image.
+
+The offline checker inspects the following three parts of a single update. Install the matching set in one maintenance session with stable USB power, verifying each write. Switch the partition table last. Do not boot between writes. An interrupted migration may require USB recovery.
+
+| Part | File | Address |
+| --- | --- | --- |
+| Application | `.pio/build/stopwatch/firmware.bin` | `0xa10000` |
+| Compressed font | `.runtime/font.bin` | `0x10000` |
+| Partition table | `.pio/build/stopwatch/partitions.bin` | `0x8000` |
+
+Inspect the specific board, flash capacity, security state, existing table and contents of target ranges before migrating. The application destination must be available. The previous preview's settings at `0x9d0000` and the bootloader stay in place. Do not erase the entire chip, write a padded image across these gaps or use a generic PlatformIO upload. If startup fails, restore the prior application and partition table from verified backups before retrying.
+
+For subsequent updates on a watch **already migrated to this exact layout**, verify the connected device and its current table first. With esptool 5 and the correct serial port in `PORT`, install both payloads in a single operation. This leaves the table, bootloader and settings intact. Do not use this command for an original watch or a previous layout.
+
+```sh
+python tools/check_build.py && python -m esptool --chip esp32s3 --port "$PORT" --baud 921600 write-flash 0x10000 .runtime/font.bin 0xa10000 .pio/build/stopwatch/firmware.bin
+```
+
+For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. It does not log SSIDs, credentials or audio.
