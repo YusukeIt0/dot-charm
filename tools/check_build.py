@@ -1,0 +1,41 @@
+"""Validate the dedicated StopWatch layout and its matched binaries offline."""
+from hashlib import sha256
+from pathlib import Path
+from struct import unpack_from
+
+ROOT = Path(__file__).resolve().parents[1]
+TABLE = 0x8000
+FONT = 0x10000
+APP = 0xa10000
+LAYOUT = [
+    (1, 0x40, FONT, 0x9c0000, b"typeface"),
+    (1, 2, 0x9d0000, 0x6000, b"nvs"),
+    (1, 3, 0x9e0000, 0x10000, b"coredump"),
+    (0, 0, APP, 0x3e0000, b"charm"),
+]
+
+
+def check_build(root=ROOT):
+    build = root / ".pio/build/stopwatch"
+    table = (build / "partitions.bin").read_bytes()
+    font = (root / ".runtime/font.bin").read_bytes()
+    app = (build / "firmware.bin").read_bytes()
+    sprite = (root / ".runtime/atlas.bin").read_bytes()
+    if len(table) != 3072 or table[128:130] != b"\xeb\xeb":
+        raise ValueError("Unexpected partition table")
+    for i, expected in enumerate(LAYOUT):
+        magic, kind, subtype, start, size, name, flags = unpack_from("<HBBII16sI", table, i * 32)
+        if magic != 0x50aa or flags or (kind, subtype, start, size, name.rstrip(b"\0")) != expected:
+            raise ValueError(f"Unexpected partition {i}")
+    if not (0 < len(app) <= LAYOUT[-1][3] and app[0] == 0xe9 and 16 < len(font) <= LAYOUT[0][3]):
+        raise ValueError("Invalid application or font size")
+    if sha256(font[16:]).digest()[:16] != font[:16] or font[:16] not in app:
+        raise ValueError("Font does not match firmware. Clean and rebuild.")
+    if sprite and sprite not in app:
+        raise ValueError("Sprite does not match firmware. Clean and rebuild.")
+    print(f"Dedicated layout OK: {len(app)} application + {len(font)} font bytes")
+    return [(APP, app), (FONT, font), (TABLE, table)]
+
+
+if __name__ == "__main__":
+    check_build()

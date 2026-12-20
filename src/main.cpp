@@ -5,6 +5,9 @@
 #include "zone.h"
 #include "interface.h"
 #include "charm_assets.h"
+#include "typeface.h"
+#include <esp_partition.h>
+#include <esp32s3/rom/miniz.h>
 
 using charm::Screen;
 using charm::Source;
@@ -32,27 +35,55 @@ uint16_t mix565(uint16_t fg, uint16_t bg, int weight) {
          (((fg & 31) * weight + (bg & 31) * inverse) / 15);
 }
 
-void label(int index, int x, int y, uint16_t fg = TFT_WHITE, uint16_t bg = TFT_BLACK,
-           int locale = -1) {
-  const auto &run = labels[locale < 0 ? ui.language : locale][index];
-  const uint8_t *data = charm_atlas + run.offset;
-  uint16_t shades[16];
-  for (int level = 0; level < 16; ++level) shades[level] = mix565(fg, bg, level);
-  int pixel = 0;
-  for (int row = 0; row < run.height; ++row) {
-    for (int col = 0; col < run.width; ++col, ++pixel) {
-      int level = (data[pixel / 2] >> ((pixel & 1) * 4)) & 15;
-      if (level) frame.drawPixel(x + col - run.width / 2, y + row - run.height / 2, shades[level]);
-    }
-  }
+charm::Typeface typeface;
+
+size_t inflateBlock(uint8_t *dest, size_t capacity, const uint8_t *src, size_t size) {
+  static tinfl_decompressor state;
+  tinfl_init(&state);
+  const auto status = tinfl_decompress(&state, src, &size, dest, dest, &capacity,
+      TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+  return status == TINFL_STATUS_DONE ? capacity : 0;
 }
 
-void ascii(const char *text, int x, int y, int scale = 2, uint16_t color = TFT_WHITE) {
-  frame.setTextDatum(middle_center);
-  frame.setFont(&fonts::Font2);
-  frame.setTextSize(scale);
-  frame.setTextColor(color);
-  frame.drawString(text, x, y);
+bool startTypeface() {
+  const auto *partition = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
+      ESP_PARTITION_SUBTYPE_ANY, "typeface");
+  const void *data = nullptr;
+  static spi_flash_mmap_handle_t handle;
+  if (!partition || esp_partition_mmap(partition, 0, charm::fontBytes,
+      SPI_FLASH_MMAP_DATA, &data, &handle) != ESP_OK) return false;
+  auto *cache = static_cast<uint8_t *>(ps_malloc(charm::Typeface::cacheBytes));
+  if (!typeface.begin(static_cast<const uint8_t *>(data), charm::fontBytes, cache, inflateBlock))
+    return false;
+  for (uint32_t cp : {0x30, 0x41, 0x8a2d, 0x20bb7, 0xd55c, 0x25a1}) {
+    auto id = typeface.lookup(cp, 0);
+    charm::Glyph g;
+    if (!id || !typeface.load(id, g) || !g.width || !g.height) return false;
+  }
+  return true;
+}
+
+enum class Alignment { Center, Right, Key };
+void textLine(const char *text, int x, int y, int pixels = 30, uint16_t fg = TFT_WHITE,
+              uint16_t bg = TFT_BLACK, int limit = 340, int locale = -1, Alignment align = Alignment::Center) {
+  if (locale < 0) locale = ui.language;
+  auto line = typeface.measure(text, locale, pixels, limit);
+  uint16_t shades[16];
+  for (int i = 1; i < 16; ++i) shades[i] = mix565(fg, bg, i);
+  if (align == Alignment::Key) y = charm::Typeface::keyCenterY(line, y);
+  const bool right = align == Alignment::Right;
+  int left = right ? x - limit : x - limit / 2;
+  if (right) x -= (line.width + 1) / 2;
+  typeface.paint(text, locale, line, x, y, [&](int col, int row, int level) {
+    if (col >= left && col < left + limit) frame.drawPixel(col, row, shades[level]);
+  });
+}
+
+void label(int index, int x, int y, uint16_t fg = TFT_WHITE, uint16_t bg = TFT_BLACK,
+           int locale = -1) {
+  if (locale < 0) locale = ui.language;
+  const auto &run = labels[locale][index];
+  textLine(run.text, x, y, run.size, fg, bg, run.limit, locale);
 }
 
 void companion(int y, int width, int pose) {
@@ -62,7 +93,7 @@ void companion(int y, int width, int pose) {
     for (int side : {-1, 1}) frame.fillCircle(center + side * radius / 3, y, radius / 10, ink);
     return;
   }
-  const auto *pixels = reinterpret_cast<const uint16_t *>(charm_atlas + petOffset)
+  const auto *pixels = reinterpret_cast<const uint16_t *>(charm_atlas)
                        + pose * 192 * 208;
   // The atlas stores native RGB565. An untyped uint16_t row defaults to wire byte order.
   lgfx::rgb565_t line[340];
@@ -87,8 +118,7 @@ void item(int y, int index, bool selected = false, int locale = -1) {
     frame.drawRoundRect(64, y - 29, 338, 59, 27, mint);
     frame.fillCircle(370, y, 6, mint);
   }
-  if (index < 0) ascii("Wi-Fi", center, y);
-  else label(index, center, y, selected ? mint : TFT_WHITE, gray, locale);
+  label(index, center, y, selected ? mint : TFT_WHITE, gray, locale);
 }
 
 void sample() {
@@ -96,7 +126,8 @@ void sample() {
   label(Example, center, 166, mint);
   for (int side = 0; side < 2; ++side) {
     int index = (ui.size ? 16 + 2 * ui.size : int(Question)) + side;
-    int width = labels[ui.language][index].width + 32;
+    const auto &run = labels[ui.language][index];
+    int width = typeface.measure(run.text, ui.language, run.size, run.limit).width + 32;
     int x = side ? 48 : 418 - width;
     int y = 228 + 79 * side;
     uint16_t bg = side ? gray : mint;
@@ -144,17 +175,10 @@ void button(int x, int y, int w, int index, bool active = false) {
 }
 
 // Network names are untrusted UTF-8. Do not pass them to a printf-style API.
-void networkName(String name, int x, int y, int width) {
+void networkName(String name, int x, int y, int width, uint16_t bg = TFT_BLACK) {
   for (unsigned i = 0; i < name.length(); ++i)
     if (uint8_t(name[i]) < 32 || name[i] == 127) name[i] = ' ';
-  frame.setTextDatum(middle_center);
-  frame.setFont(&fonts::efontJA_16);
-  frame.setTextColor(TFT_WHITE);
-  frame.setTextSize(1.5f);
-  if (frame.textWidth(name.c_str()) > width) frame.setTextSize(1);
-  frame.setClipRect(x - width / 2, y - 17, width, 34);
-  frame.drawString(name.c_str(), x, y);
-  frame.clearClipRect();
+  textLine(name.c_str(), x, y, 24, TFT_WHITE, bg, width);
 }
 
 void pageBar(int count) {
@@ -162,9 +186,9 @@ void pageBar(int count) {
   if (pages > 1) {
     char num[16];
     snprintf(num, sizeof(num), "%d/%d", listPage + 1, pages);
-    ascii("<", 124, 339);
-    ascii(num, center, 339, 2, pale);
-    ascii(">", 342, 339);
+    textLine("<", 124, 339);
+    textLine(num, center, 339, 26, pale);
+    textLine(">", 342, 339);
   }
   label(Back, center, 395, mint);
 }
@@ -180,10 +204,10 @@ int linkText() {
 }
 
 void drawWifi() {
-  ascii("Wi-Fi  2.4 GHz", center, 49);
+  textLine("Wi-Fi  2.4 GHz", center, 49);
   if (device::activeName.length()) {
     button(center, 100, 312, -1);
-    networkName(device::activeName, 218, 100, 244);
+    networkName(device::activeName, 218, 100, 244, gray);
     frame.fillCircle(363, 100, 6, device::link == device::Link::Online ? mint : pale);
   } else label(Rescan, center, 100, mint);
   if (device::found <= 0) label(device::found < 0 ? Searching : Empty, center, 218);
@@ -193,7 +217,7 @@ void drawWifi() {
     const auto& network = device::nearby[idx];
     int y = 161 + row * 58;
     button(center, y, 350, -1);
-    networkName(network.name, 215, y, 284);
+    networkName(network.name, 215, y, 284, gray);
     if (!network.open) {
       frame.drawRoundRect(373, y - 11, 12, 15, 6, pale);
       frame.fillRoundRect(370, y - 3, 18, 14, 4, pale);
@@ -216,19 +240,13 @@ void drawPassword() {
   if (Key::isLetterKey(hit)) {
     frame.fillRoundRect(180, 17, 106, 91, 29, mint);
     const char enlarged[] = {keys[hit], 0};
-    if (keys[hit] == ' ') ascii("[ ]", center, 62, 3, ink);
-    else ascii(enlarged, center, 61, 5, ink);
+    if (keys[hit] == ' ') textLine("[ ]", center, 62, 38, ink, mint);
+    else textLine(enlarged, center, 61, 64, ink, mint);
   } else {
     networkName(selected, center, 34, 196);
     if (keyboard.length == 0) label(Password, center, 74, pale);
     else if (keyboard.visible) {
-      frame.setClipRect(145, 54, 176, 40);
-      frame.setTextDatum(middle_right);
-      frame.setFont(&fonts::Font2);
-      frame.setTextSize(2);
-      frame.setTextColor(TFT_WHITE);
-      frame.drawString(keyboard.text, 320, 74);
-      frame.clearClipRect();
+      textLine(keyboard.text, 320, 74, 26, TFT_WHITE, TFT_BLACK, 176, -1, Alignment::Right);
     } else {
       int count = min(12, keyboard.length);
       for (int i = 0; i < count; ++i)
@@ -250,7 +268,7 @@ void drawPassword() {
       for (int s : {-1, 1}) frame.fillRect(x + 13 * s, y - 2, 3, 10, fg);
     } else {
       char value[] = {keys[i], 0};
-      ascii(value, x, y, 2, fg);
+      textLine(value, x, y, 30, fg, hit == i ? mint : gray, 44, -1, Alignment::Key);
     }
   }
   for (int i = Key::First; i <= Key::Erase; ++i) {
@@ -264,7 +282,7 @@ void drawPassword() {
       frame.drawLine(x - 23, y, x - 12, y + 12, fg);
       frame.drawLine(x - 2, y - 6, x + 10, y + 6, fg);
       frame.drawLine(x - 2, y + 6, x + 10, y - 6, fg);
-    } else ascii(keyboard.modeLabel(i), x, y, 2, fg);
+    } else textLine(keyboard.modeLabel(i), x, y, 26, fg, hit == i ? mint : gray);
   }
   button(center, 415, 178, Join, keyboard.length >= 8);
 }
@@ -275,7 +293,7 @@ void drawConnection() {
     label(ForgetPrompt, center, 183);
     button(center, 275, 268, Forget);
   } else {
-    ascii("Wi-Fi", center, 55);
+    textLine("Wi-Fi", center, 55);
     networkName(device::activeName, center, 115, 324);
     label(linkText(), center, 170, mint);
     if (device::link != device::Link::Joining) {
@@ -295,13 +313,13 @@ void drawClock() {
   if (device::localTime(local)) {
     char value[24];
     strftime(value, sizeof(value), "%H:%M", &local);
-    ascii(value, center, 52, 3);
+    textLine(value, center, 52, 42);
     strftime(value, sizeof(value), "%Y/%m/%d", &local);
-    ascii(value, center, 95, 2, pale);
+    textLine(value, center, 95, 26, pale);
   } else label(TimeNotSet, center, 70);
   button(center, 145, 330, -1);
   label(AutoTime, 199, 145, TFT_WHITE, gray);
-  ascii(device::autoTime ? "ON" : "OFF", 351, 145, 2, device::autoTime ? mint : pale);
+  textLine(device::autoTime ? "ON" : "OFF", 351, 145, 24, device::autoTime ? mint : pale, gray, 65);
   frame.fillRoundRect(57, 184, 352, 83, 24, gray);
   label(Zone, 193, 209, TFT_WHITE, gray);
   if (device::autoZone) label(Auto, 339, 209, mint, gray);
@@ -317,7 +335,7 @@ void drawClock() {
       name = name.substring(name.lastIndexOf('/') + 1) + offset;
     }
     name.replace('_', ' ');
-    ascii(name.c_str(), center, 243, name.length() > 18 ? 1 : 2, pale);
+    textLine(name.c_str(), center, 243, 24, pale, gray, 320);
   }
   button(center, 306, 298, SyncNow);
   int status = Offline;
@@ -339,7 +357,7 @@ void drawZones() {
   const bool regions = ui.screen == Screen::Region;
   label(regions ? Zone : PickRegion, center, 57);
   if (regions) button(center, 107, 275, Auto, device::autoZone);
-  else ascii(charm::regions[region].name, center, 107, 2, mint);
+  else textLine(charm::regions[region].name, center, 107, 26, mint);
   for (int row = 0; row < 3; ++row) {
     int pos = listPage * 3 + row;
     if (pos >= listCount()) break;
@@ -351,7 +369,7 @@ void drawZones() {
     name.replace('_', ' ');
     bool current = id >= 0 && id == device::zone;
     button(center, y, 334, -1, current);
-    ascii(name.c_str(), center, y, name.length() > 17 ? 1 : 2, current ? ink : TFT_WHITE);
+    textLine(name.c_str(), center, y, 26, current ? ink : TFT_WHITE, current ? mint : gray, 302);
   }
   pageBar(listCount());
 }
@@ -440,7 +458,7 @@ void draw(uint32_t now) {
       if (clockSet) {
         char clock[12];
         strftime(clock, sizeof(clock), "%H:%M", &local);
-        ascii(clock, center, 54);
+        textLine(clock, center, 54, 34);
       } else {
         label(device::needsZone() ? ZoneUnset : TimeNotSet, center, 54);
       }
@@ -452,7 +470,7 @@ void draw(uint32_t now) {
       companion(63, 102, pose);
       label(Settings, center, 126);
       button(center, 174, 310, -1);
-      ascii("Wi-Fi", center, 174);
+      textLine("Wi-Fi", center, 174, 28, TFT_WHITE, gray);
       if (device::link == device::Link::Online) frame.fillCircle(356, 174, 5, mint);
       button(center, 238, 310, Language);
       button(center, 302, 310, TextSize);
@@ -465,9 +483,9 @@ void draw(uint32_t now) {
         int locale = ui.page * 3 + row;
         item(161 + row * 66, Native, locale == ui.language, locale);
       }
-      if (ui.page) ascii("<", 160, 378);
-      if (ui.page < 2) ascii(">", 306, 378);
-      ascii(ui.page == 0 ? "1/3" : ui.page == 1 ? "2/3" : "3/3", center, 378, 2, pale);
+      if (ui.page) textLine("<", 160, 378);
+      if (ui.page < 2) textLine(">", 306, 378);
+      textLine(ui.page == 0 ? "1/3" : ui.page == 1 ? "2/3" : "3/3", center, 378, 26, pale);
       break;
     case Screen::Size:
       companion(63, 102, pose);
@@ -479,7 +497,7 @@ void draw(uint32_t now) {
     case Screen::Calibrate: {
       char progress[8];
       snprintf(progress, sizeof(progress), "%d / 4", step + 1);
-      ascii(progress, center, center, 3);
+      textLine(progress, center, center, 40);
       const int x = charm::Alignment::targetX(step), y = charm::Alignment::targetY(step);
       frame.drawCircle(x, y, 28, mint);
       frame.fillCircle(x, y, 8, mint);
@@ -603,6 +621,9 @@ void setup() {
   frame.setColorDepth(16);
   if (!frame.createSprite(M5.Display.width(), M5.Display.height())) {
     while (true) { Serial.println("charm: frame allocation failed"); delay(1500); }
+  }
+  if (!startTypeface()) {
+    while (true) { Serial.println("charm: font initialization failed"); delay(1500); }
   }
   persistent = prefs.begin("charm", false);
   if (persistent) {

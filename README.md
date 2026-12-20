@@ -40,7 +40,7 @@ The firmware stores UTC on the RTC and applies zone offsets when drawing the clo
 
 ## Build
 
-Use Python 3.12, a native C++ compiler and a local copy of [Noto Sans CJK JP Medium](https://github.com/notofonts/noto-cjk/tree/main/Sans/OTF/Japanese) 2.004. The build uses the font to rasterize fixed labels with regional glyph forms. Review the [font license](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE) before distributing derived assets.
+Use Python 3.12, a native C++ compiler and a local copy of [Noto Sans CJK JP Medium](https://github.com/notofonts/noto-cjk/tree/main/Sans/OTF/Japanese) 2.004. The build converts every glyph in the face to a 34 px, four-level coverage mask. Each group of 32 glyphs is compressed independently. The watch caches decoded groups in PSRAM and scales them for labels, keys, the clock and other text. All locales share the same file. The build derives regional glyph substitutions and variation sequences from the source font. Review the [font license](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE) before distributing derived assets.
 
 ```sh
 python3 -m venv .venv
@@ -49,17 +49,37 @@ python -m pip install platformio==6.1.18 -r requirements.txt
 python tools/prepare.py --font /path/to/NotoSansCJKjp-Medium.otf
 c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/interface.cpp -o .runtime/interface
 .runtime/interface
+c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/typeface.cpp -lz -o .runtime/typeface
+.runtime/typeface
+pio run -e stopwatch -t clean
 pio run -e stopwatch
+python tools/check_build.py
 ```
+
+The host text test needs zlib development headers. It checks every glyph, localized strings, sample sizes, keyboard bounds, malformed UTF-8 and the fallback path. The watch maps one Unicode scalar at a time, with support for variation selectors. It does not perform general complex-script shaping. Unsupported characters display as an outline square without changing the source text.
 
 The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet must be 1536 × 2288 with eight columns and eleven rows of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
 
-Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing the labels, zone data or artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
+Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing the font, labels, zone data or artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
 
 ## Hardware precautions
 
-This prototype uses a custom partition layout. Building does not flash a device. A generic PlatformIO upload may also replace the bootloader or other data. Do not assume any partition is unused on another watch.
+This layout dedicates a 16 MB C152 to Dot charm. The font overwrites the original watch application and overlaps the application of the earlier preview. **Back up and verify the original device first.** Keep a private recovery copy of the running preview if you need to return to it. Never publish a full flash dump or a personalized firmware image.
 
-Before a hardware test, identify the board and inspect the installed partition table, security state and flash capacity. Keep a private, verified full-flash backup. Confirm the proposed application and data ranges are erased on that particular device. Check the new partition table and firmware against the expected offsets before any write. Do not erase the entire chip. Restore the original layout if startup fails.
+The offline checker inspects the following three parts of a single update. Install the matching set in one maintenance session with stable USB power, verifying each write. Switch the partition table last. Do not boot between writes. An interrupted migration may require USB recovery.
+
+| Part | File | Address |
+| --- | --- | --- |
+| Application | `.pio/build/stopwatch/firmware.bin` | `0xa10000` |
+| Compressed font | `.runtime/font.bin` | `0x10000` |
+| Partition table | `.pio/build/stopwatch/partitions.bin` | `0x8000` |
+
+Inspect the specific board, flash capacity, security state, existing table and contents of target ranges before migrating. The application destination must be available. The previous preview's settings at `0x9d0000` and the bootloader stay in place. Do not erase the entire chip, write a padded image across these gaps or use a generic PlatformIO upload. If startup fails, restore the prior application and partition table from verified backups before retrying.
+
+For subsequent updates on a watch **already migrated to this exact layout**, verify the connected device and its current table first. With esptool 5 and the correct serial port in `PORT`, install both payloads in a single operation. This leaves the table, bootloader and settings intact. Do not use this command for an original watch or a previous layout.
+
+```sh
+python tools/check_build.py && python -m esptool --chip esp32s3 --port "$PORT" --baud 921600 write-flash 0x10000 .runtime/font.bin 0xa10000 .pio/build/stopwatch/firmware.bin
+```
 
 For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. It does not log SSIDs, credentials or audio.
