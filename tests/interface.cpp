@@ -70,34 +70,63 @@ int main() {
 
   Keyboard board;
   bool coverage[128] = {};
-  for (int mode = 0; mode < 4; ++mode) {
+  auto tap = [&](int x, int y) { board.begin(x, y); return board.release(); };
+  for (int mode = 0; mode < 7; ++mode) {
     board.clear();
     board.layout = mode;
     for (int index = 0; index < int(strlen(board.keys())); ++index) {
-      board.tap(board.keyX(index), board.keyY(index));
+      int x = board.keyX(index), y = board.keyY(index);
+      for (int dx : {-35, 35}) for (int dy : {-31, 31}) {
+        assert(board.hit(x + dx, y + dy) == index);
+        assert((x+dx-233)*(x+dx-233) + (y+dy-233)*(y+dy-233) <= 233*233);
+      }
+      tap(x, y);
       assert(board.text[index] == board.keys()[index]);
       coverage[uint8_t(board.text[index])] = true;
     }
-    board.tap(board.keyX(27), board.keyY(27));
+    tap(347, 354);
     assert(board.length == int(strlen(board.keys())) - 1);
     assert(board.text[board.length] == 0);
   }
   for (int i = 32; i <= 126; ++i) assert(coverage[i]);
   board.clear();
-  assert(!board.visible && board.eye(365, 98) && !board.eye(365, 153));
-  board.tap(139, 366);
-  assert(board.layout == 1);
-  board.tap(233, 366);
+  board.begin(361, 84);
+  assert(board.visible);
+  board.move(233, 152);
+  assert(!board.visible && board.release() == Keyboard::None && !board.length);
+  tap(119, 354);
   assert(board.layout == 2);
-  board.tap(139, 366);
+  tap(195, 354);
   assert(board.layout == 3);
-  board.tap(233, 366);
+  tap(271, 354);
+  assert(board.layout == 4);
+  tap(119, 354);
+  assert(board.layout == 5);
+  tap(195, 354);
+  assert(board.layout == 6);
+  tap(271, 354);
   assert(board.layout == 0);
-  for (int i = 0; i < 7; ++i) board.tap(77, 153);
-  assert(!board.tap(327, 366));
-  board.tap(77, 153);
-  assert(board.tap(327, 366));
-  for (int i = 0; i < 70; ++i) board.tap(77, 153);
+  board.begin(81, 152);
+  board.move(121, 152);
+  assert(board.candidate == 0 && board.length == 0);
+  board.move(157, 152);
+  assert(board.candidate == 1 && board.length == 0);
+  board.move(157, 288);
+  assert(board.candidate == 11);
+  board.release();
+  assert(board.text[0] == 'l' && board.length == 1);
+  board.begin(81, 152);
+  board.move(233, 415);
+  assert(board.release() == Keyboard::None && board.length == 1);
+  board.begin(81, 152);
+  board.move(347, 354);
+  board.release();
+  assert(board.length == 1 && tap(104, 84) == Keyboard::Back);
+  for (int i = 0; i < 6; ++i) tap(81, 152);
+  assert(tap(233, 415) == Keyboard::None);
+  tap(81, 152);
+  assert(tap(233, 415) == Keyboard::Join);
+  for (int i = 0; i < 70; ++i) tap(81, 152);
   assert(board.length == 63 && board.text[63] == 0);
   board.clear();
   for (char c : board.text) assert(!c);

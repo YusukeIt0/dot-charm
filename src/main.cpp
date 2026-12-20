@@ -197,52 +197,67 @@ void drawWifi() {
 }
 
 void drawPassword() {
-  networkName(selected, center, 52, 226);
   if (!supported || unsecured) {
+    networkName(selected, center, 70, 226);
     if (!supported) label(Unsupported, center, 210);
     else button(center, 220, 244, Join, true);
     label(Back, center, 395, mint);
     return;
   }
-  if (keyboard.length == 0) label(Password, 210, 100, pale);
-  else {
-    int count = min(14, keyboard.length);
-    if (keyboard.visible) {
-      frame.setClipRect(90, 80, 235, 40);
-      ascii(keyboard.text + keyboard.length - count, 208, 100, 2);
+  using Key = charm::Keyboard;
+  const int hit = keyboard.candidate;
+  const char* keys = keyboard.keys();
+  if (Key::isLetterKey(hit)) {
+    frame.fillRoundRect(180, 17, 106, 91, 29, mint);
+    const char enlarged[] = {keys[hit], 0};
+    if (keys[hit] == ' ') ascii("[ ]", center, 62, 3, ink);
+    else ascii(enlarged, center, 61, 5, ink);
+  } else {
+    networkName(selected, center, 39, 202);
+    if (keyboard.length == 0) label(Password, center, 83, pale);
+    else if (keyboard.visible) {
+      frame.setClipRect(145, 63, 176, 40);
+      frame.setTextDatum(middle_right);
+      frame.setFont(&fonts::Font2);
+      frame.setTextSize(2);
+      frame.setTextColor(TFT_WHITE);
+      frame.drawString(keyboard.text, 320, 83);
       frame.clearClipRect();
     } else {
+      int count = min(12, keyboard.length);
       for (int i = 0; i < count; ++i)
-        frame.fillCircle(208 - 7 * (count - 1) + i * 14, 100, 4, pale);
+        frame.fillCircle(center - 7 * (count - 1) + i * 14, 83, 4, pale);
     }
   }
-  frame.drawEllipse(363, 100, 19, 11, mint);
-  frame.fillCircle(363, 100, 6, mint);
-  if (!keyboard.visible) frame.drawLine(347, 115, 378, 85, mint);
-  const char* keys = keyboard.keys();
-  for (int i = 0; i < 28; ++i) {
-    if (i != 27 && i >= int(strlen(keys))) continue;
-    int x = keyboard.keyX(i), y = keyboard.keyY(i);
-    frame.fillRoundRect(x - 24, y - 23, 48, 46, 12, gray);
-    if (i == 27) {
-      frame.drawLine(x - 13, y, x + 12, y, mint);
-      frame.drawLine(x - 13, y, x - 3, y - 10, mint);
-      frame.drawLine(x - 13, y, x - 3, y + 10, mint);
-    } else if (keys[i] == ' ') {
-      frame.fillRect(x - 12, y + 6, 24, 2, pale);
-      for (int s : {-1, 1}) frame.fillRect(x + 11 * s, y, 2, 8, pale);
+  for (int d : {-1, 1}) {
+    for (int i = 0; i < 4; ++i) frame.drawLine(97 + i, 84, 110 + i, 84 + d * 13, mint);
+  }
+  frame.drawEllipse(361, 84, 20, 12, mint);
+  frame.fillCircle(361, 84, 6, mint);
+  if (!keyboard.visible) frame.drawLine(345, 99, 376, 69, mint);
+  for (int i = 0; i < int(strlen(keys)); ++i) {
+    int x = Key::keyX(i), y = Key::keyY(i);
+    uint16_t fg = hit == i ? ink : TFT_WHITE;
+    frame.fillRoundRect(x - 35, y - 31, 70, 62, 14, hit == i ? mint : gray);
+    if (keys[i] == ' ') {
+      frame.fillRect(x - 14, y + 6, 28, 3, fg);
+      for (int s : {-1, 1}) frame.fillRect(x + 13 * s, y - 2, 3, 10, fg);
     } else {
       char value[] = {keys[i], 0};
-      ascii(value, x, y);
+      ascii(value, x, y, 3, fg);
     }
   }
-  button(139, 366, 86, -1);
-  button(233, 366, 86, -1);
-  const char* switches[] = {"ABC", "abc", "#+=", "123"};
-  ascii(switches[keyboard.layout], 139, 366);
-  ascii(keyboard.layout < 2 ? "123" : "abc", 233, 366);
-  button(327, 366, 86, Join, keyboard.length >= 8);
-  label(Back, center, 421, mint);
+  for (int i = Key::First; i <= Key::Erase; ++i) {
+    const int x = Key::controlX(i);
+    frame.fillRoundRect(x - 35, 327, 70, 54, 15, hit == i ? mint : gray);
+    const uint16_t fg = hit == i ? ink : mint;
+    if (i == Key::Erase) {
+      frame.drawLine(x - 13, 354, x + 12, 354, fg);
+      frame.drawLine(x - 13, 354, x - 3, 344, fg);
+      frame.drawLine(x - 13, 354, x - 3, 364, fg);
+    } else ascii(keyboard.modeLabel(i), x, 354, 2, fg);
+  }
+  button(center, 415, 178, Join, keyboard.length >= 8);
 }
 
 void drawConnection() {
@@ -335,10 +350,9 @@ void drawZones() {
 void tapPanel(int x, int y) {
   redraw = true;
   if (ui.screen == Screen::Password) {
-    if (y >= (unsecured || !supported ? 360 : 397)) { ui.screen = Screen::WiFi; return; }
-    if (supported && (unsecured ? (y >= 192 && y <= 248 && abs(x - center) < 125)
-                               : keyboard.tap(x, y))) {
-      device::connect(selected.c_str(), keyboard.text);
+    if (y >= 360) { ui.screen = Screen::WiFi; return; }
+    if (supported && unsecured && y >= 192 && y <= 248 && abs(x - center) < 125) {
+      device::connect(selected.c_str(), "");
       ui.screen = Screen::Connection;
     }
     return;
@@ -487,11 +501,23 @@ void handleInput(uint32_t now) {
   auto detail = M5.Touch.getDetail();
   int x = detail.x;
   int y = detail.y;
-  bool show = ui.screen == Screen::Password && detail.isPressed() &&
-              keyboard.eye(x, y) && (detail.wasPressed() || keyboard.eye(startX, startY));
-  if (show != keyboard.visible) {
-    keyboard.visible = show;
-    redraw = true;
+  if (ui.screen == Screen::Password && supported && !unsecured) {
+    using Key = charm::Keyboard;
+    const int old = keyboard.candidate;
+    if (detail.wasPressed()) keyboard.begin(x, y);
+    else if (detail.isPressed()) keyboard.move(x, y);
+    if (detail.wasReleased()) {
+      int action = keyboard.release();
+      if (action == Key::Back) ui.screen = Screen::WiFi;
+      if (action == Key::Join) {
+        device::connect(selected.c_str(), keyboard.text);
+        ui.screen = Screen::Connection;
+      }
+      redraw = true;
+    }
+    if (old != keyboard.candidate) redraw = true;
+    ui.tick(now);
+    return;
   }
   if (detail.wasPressed()) {
     touching = true;
