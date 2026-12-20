@@ -71,12 +71,12 @@ int main() {
   Keyboard board;
   bool coverage[128] = {};
   auto tap = [&](int x, int y) { board.begin(x, y); return board.release(); };
-  for (int mode = 0; mode < 7; ++mode) {
+  for (int mode = 0; mode < 4; ++mode) {
     board.clear();
     board.layout = mode;
     for (int index = 0; index < int(strlen(board.keys())); ++index) {
       int x = board.keyX(index), y = board.keyY(index);
-      for (int dx : {-35, 35}) for (int dy : {-31, 31}) {
+      for (int dx : {-24, 24}) for (int dy : {-24, 24}) {
         assert(board.hit(x + dx, y + dy) == index);
         assert((x+dx-233)*(x+dx-233) + (y+dy-233)*(y+dy-233) <= 233*233);
       }
@@ -94,40 +94,69 @@ int main() {
   assert(board.visible);
   board.move(233, 152);
   assert(!board.visible && board.release() == Keyboard::None && !board.length);
-  tap(119, 354);
-  assert(board.layout == 2);
-  tap(195, 354);
-  assert(board.layout == 3);
-  tap(271, 354);
-  assert(board.layout == 4);
-  tap(119, 354);
-  assert(board.layout == 5);
-  tap(195, 354);
-  assert(board.layout == 6);
-  tap(271, 354);
-  assert(board.layout == 0);
-  board.begin(81, 152);
-  board.move(121, 152);
-  assert(board.candidate == 0 && board.length == 0);
-  board.move(157, 152);
-  assert(board.candidate == 1 && board.length == 0);
-  board.move(157, 288);
-  assert(board.candidate == 11);
+  // A control fires at touch-down, even when the finger lifts outside its box.
+  board.begin(127, 350);
+  assert(board.layout == 1);
+  board.move(144, 396);
   board.release();
-  assert(board.text[0] == 'l' && board.length == 1);
-  board.begin(81, 152);
+  assert(board.layout == 1);
+  board.begin(233, 350);
+  assert(board.layout == 2);
+  board.move(233, 304);
+  board.release();
+  assert(board.layout == 2);
+  tap(127, 350);
+  assert(board.layout == 3);
+  tap(233, 350);
+  assert(board.layout == 0);
+  board.begin(77, 131);
+  board.move(106, 131);
+  assert(board.candidate == 0 && board.length == 0);
+  board.move(129, 131);
+  assert(board.candidate == 1 && board.length == 0);
+  board.move(129, 287);
+  assert(board.candidate == 22);
+  board.release();
+  assert(board.text[0] == 'w' && board.length == 1);
+  board.begin(77, 131);
   board.move(233, 415);
   assert(board.release() == Keyboard::None && board.length == 1);
-  board.begin(81, 152);
-  board.move(347, 354);
+  board.begin(77, 131);
+  board.move(339, 350);
   board.release();
-  assert(board.length == 1 && tap(104, 84) == Keyboard::Back);
-  for (int i = 0; i < 6; ++i) tap(81, 152);
+  assert(board.length == 1 && tap(104, 74) == Keyboard::Back);
+  for (int i = 0; i < 6; ++i) tap(77, 131);
   assert(tap(233, 415) == Keyboard::None);
-  tap(81, 152);
+  tap(77, 131);
   assert(tap(233, 415) == Keyboard::Join);
-  for (int i = 0; i < 70; ++i) tap(81, 152);
+  for (int i = 0; i < 70; ++i) tap(77, 131);
   assert(board.length == 63 && board.text[63] == 0);
+  board.begin(339, 350);
+  assert(board.length == 62 && board.text[62] == 0);
+  board.move(233, 350);
+  board.release();
+  assert(board.length == 62 && board.layout == 0);
+  for (int control = Keyboard::First; control <= Keyboard::Erase; ++control)
+    for (int x = -49; x <= 49; ++x)
+      for (int y = -31; y <= 31; ++y)
+        assert(board.hit(Keyboard::controlX(control) + x, Keyboard::controlsY + y) == control);
+
+  Alignment cal;
+  int xs[] = {100, 366, 366, 100}, ys[] = {108, 108, 358, 358};
+  assert(cal.fit(xs, ys) && cal.y(350) == 350);
+  for (int scale : {1, 2}) {
+    for (int i = 0; i < 4; ++i) {
+      xs[i] = Alignment::targetX(i) * scale + 4;
+      ys[i] = Alignment::targetY(i) * scale + 25;
+    }
+    assert(cal.fit(xs, ys));
+    for (int control = Keyboard::First; control <= Keyboard::Erase; ++control) {
+      int x = Keyboard::controlX(control) * scale + 4;
+      assert(board.hit(cal.x(x), cal.y(350 * scale + 25)) == control);
+    }
+  }
+  xs[0] = xs[1];
+  assert(!cal.fit(xs, ys) && cal.y(725) == 350);
   board.clear();
   for (char c : board.text) assert(!c);
   Network test;

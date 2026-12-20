@@ -127,6 +127,12 @@ void readLevel() {
 }
 
 charm::Keyboard keyboard;
+charm::Alignment alignment;
+int alignX[4], alignY[4], step = 0;
+uint32_t readyAt = 0;
+int flashKey = charm::Keyboard::None;
+uint32_t flashStart = 0;
+bool controlFeedback = false;
 String selected;
 bool unsecured = false, supported = true;
 int listPage = 0, region = 0;
@@ -205,7 +211,7 @@ void drawPassword() {
     return;
   }
   using Key = charm::Keyboard;
-  const int hit = keyboard.candidate;
+  const int hit = controlFeedback ? flashKey : keyboard.candidate;
   const char* keys = keyboard.keys();
   if (Key::isLetterKey(hit)) {
     frame.fillRoundRect(180, 17, 106, 91, 29, mint);
@@ -213,49 +219,52 @@ void drawPassword() {
     if (keys[hit] == ' ') ascii("[ ]", center, 62, 3, ink);
     else ascii(enlarged, center, 61, 5, ink);
   } else {
-    networkName(selected, center, 39, 202);
-    if (keyboard.length == 0) label(Password, center, 83, pale);
+    networkName(selected, center, 34, 196);
+    if (keyboard.length == 0) label(Password, center, 74, pale);
     else if (keyboard.visible) {
-      frame.setClipRect(145, 63, 176, 40);
+      frame.setClipRect(145, 54, 176, 40);
       frame.setTextDatum(middle_right);
       frame.setFont(&fonts::Font2);
       frame.setTextSize(2);
       frame.setTextColor(TFT_WHITE);
-      frame.drawString(keyboard.text, 320, 83);
+      frame.drawString(keyboard.text, 320, 74);
       frame.clearClipRect();
     } else {
       int count = min(12, keyboard.length);
       for (int i = 0; i < count; ++i)
-        frame.fillCircle(center - 7 * (count - 1) + i * 14, 83, 4, pale);
+        frame.fillCircle(center - 7 * (count - 1) + i * 14, 74, 4, pale);
     }
   }
   for (int d : {-1, 1}) {
-    for (int i = 0; i < 4; ++i) frame.drawLine(97 + i, 84, 110 + i, 84 + d * 13, mint);
+    for (int i = 0; i < 4; ++i) frame.drawLine(97 + i, 74, 110 + i, 74 + d * 13, mint);
   }
-  frame.drawEllipse(361, 84, 20, 12, mint);
-  frame.fillCircle(361, 84, 6, mint);
-  if (!keyboard.visible) frame.drawLine(345, 99, 376, 69, mint);
+  frame.drawEllipse(361, 74, 20, 12, mint);
+  frame.fillCircle(361, 74, 6, mint);
+  if (!keyboard.visible) frame.drawLine(345, 89, 376, 59, mint);
   for (int i = 0; i < int(strlen(keys)); ++i) {
     int x = Key::keyX(i), y = Key::keyY(i);
     uint16_t fg = hit == i ? ink : TFT_WHITE;
-    frame.fillRoundRect(x - 35, y - 31, 70, 62, 14, hit == i ? mint : gray);
+    frame.fillRoundRect(x - 24, y - 24, 48, 48, 12, hit == i ? mint : gray);
     if (keys[i] == ' ') {
       frame.fillRect(x - 14, y + 6, 28, 3, fg);
       for (int s : {-1, 1}) frame.fillRect(x + 13 * s, y - 2, 3, 10, fg);
     } else {
       char value[] = {keys[i], 0};
-      ascii(value, x, y, 3, fg);
+      ascii(value, x, y, 2, fg);
     }
   }
   for (int i = Key::First; i <= Key::Erase; ++i) {
     const int x = Key::controlX(i);
-    frame.fillRoundRect(x - 35, 327, 70, 54, 15, hit == i ? mint : gray);
+    int y = Key::controlsY;
+    frame.fillRoundRect(x - 49, y - 31, 98, 62, 17, hit == i ? mint : gray);
     const uint16_t fg = hit == i ? ink : mint;
     if (i == Key::Erase) {
-      frame.drawLine(x - 13, 354, x + 12, 354, fg);
-      frame.drawLine(x - 13, 354, x - 3, 344, fg);
-      frame.drawLine(x - 13, 354, x - 3, 364, fg);
-    } else ascii(keyboard.modeLabel(i), x, 354, 2, fg);
+      frame.drawRoundRect(x - 12, y - 13, 33, 26, 5, fg);
+      frame.drawLine(x - 23, y, x - 12, y - 12, fg);
+      frame.drawLine(x - 23, y, x - 12, y + 12, fg);
+      frame.drawLine(x - 2, y - 6, x + 10, y + 6, fg);
+      frame.drawLine(x - 2, y + 6, x + 10, y - 6, fg);
+    } else ascii(keyboard.modeLabel(i), x, y, 2, fg);
   }
   button(center, 415, 178, Join, keyboard.length >= 8);
 }
@@ -467,6 +476,15 @@ void draw(uint32_t now) {
       break;
     case Screen::WiFi: drawWifi(); break;
     case Screen::Password: drawPassword(); break;
+    case Screen::Calibrate: {
+      char progress[8];
+      snprintf(progress, sizeof(progress), "%d / 4", step + 1);
+      ascii(progress, center, center, 3);
+      const int x = charm::Alignment::targetX(step), y = charm::Alignment::targetY(step);
+      frame.drawCircle(x, y, 28, mint);
+      frame.fillCircle(x, y, 8, mint);
+      break;
+    }
     case Screen::Forget:
     case Screen::Connection: drawConnection(); break;
     case Screen::Clock: drawClock(); break;
@@ -499,13 +517,52 @@ void handleInput(uint32_t now) {
   if (M5.BtnB.wasPressed()) ui.press(Source::Button, now);
   if (M5.BtnB.wasReleased()) ui.release(Source::Button, now);
   auto detail = M5.Touch.getDetail();
-  int x = detail.x;
-  int y = detail.y;
+  if (ui.screen == Screen::Calibrate) {
+    if (detail.wasPressed() && int32_t(now - readyAt) >= 0) {
+      alignX[step] = detail.x;
+      alignY[step] = detail.y;
+      readyAt = now + 250;
+      redraw = true;
+      if (++step == 4) {
+        bool ok = alignment.fit(alignX, alignY);
+        if (ok && persistent) prefs.putBytes("alignment", &alignment, sizeof(alignment));
+        Serial.printf("charm: calibration=%s\n", ok ? "ok" : "retry");
+        step = 0;
+        if (ok) ui.home();
+      }
+    }
+    return;
+  }
+  int x = alignment.x(detail.x);
+  int y = alignment.y(detail.y);
+  if (ui.screen == Screen::Settings && detail.isPressed() && detail.distanceX() > -25 &&
+      detail.distanceX() < 25 && detail.distanceY() > -25 && detail.distanceY() < 25 &&
+      y < 140 && abs(x - center) < 105 && now - detail.base_msec >= 900) {
+    ui.screen = Screen::Calibrate;
+    step = 0;
+    readyAt = now + 250;
+    touching = false;
+    return;
+  }
   if (ui.screen == Screen::Password && supported && !unsecured) {
     using Key = charm::Keyboard;
     const int old = keyboard.candidate;
-    if (detail.wasPressed()) keyboard.begin(x, y);
-    else if (detail.isPressed()) keyboard.move(x, y);
+    if (controlFeedback && now - flashStart >= 140) {
+      controlFeedback = false;
+      redraw = true;
+    }
+    if (detail.wasPressed()) {
+      int touched = keyboard.hit(x, y);
+      bool bounce = controlFeedback && touched == flashKey && now - flashStart < 85;
+      if (!bounce) {
+        keyboard.begin(x, y);
+        controlFeedback = Key::isControl(touched);
+        if (controlFeedback) {
+          flashKey = touched;
+          flashStart = now;
+        }
+      }
+    } else if (detail.isPressed()) keyboard.move(x, y);
     if (detail.wasReleased()) {
       int action = keyboard.release();
       if (action == Key::Back) ui.screen = Screen::WiFi;
@@ -549,6 +606,10 @@ void setup() {
   }
   persistent = prefs.begin("charm", false);
   if (persistent) {
+    charm::Alignment stored;
+    if (prefs.getBytesLength("alignment") == sizeof(stored) &&
+        prefs.getBytes("alignment", &stored, sizeof(stored)) == sizeof(stored) && stored.valid())
+      alignment = stored;
     ui.language = prefs.getUChar("language", 0) % 9;
     ui.size = prefs.getUChar("size", 1) % 3;
   }
@@ -569,6 +630,7 @@ void loop() {
     if (before.screen == Screen::Level) stopMeter();
     if (before.screen == Screen::WiFi) device::leaveScan();
     if (before.screen == Screen::Password) {
+      controlFeedback = false;
       keyboard.clear();
       selected = "";
     }

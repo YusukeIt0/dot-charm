@@ -3,7 +3,7 @@
 
 namespace charm {
 enum class Screen { Home, Sample, Settings, Size, Language, WiFi, Level,
-                    Password, Connection, Forget, Clock, Region, Cities };
+                    Password, Connection, Forget, Clock, Region, Cities, Calibrate };
 enum class Source { None, Button, Touch };
 
 inline bool validClock(int year, int hours, int minutes) {
