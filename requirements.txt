@@ -2,3 +2,4 @@ Pillow==13.0.0
 freetype-py==2.5.1
 uharfbuzz==0.57.0
 tzdata==2026.6
+platformio==6.1.18
