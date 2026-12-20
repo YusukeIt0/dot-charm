@@ -38,25 +38,38 @@ VPNs and roaming can put the network exit in another region. Tap the time zone r
 
 The firmware stores UTC on the RTC and applies zone offsets when drawing the clock. It can keep time offline while the clock has power. The build derives local offset changes from the pinned [IANA time zone data](https://www.iana.org/time-zones) for 2025 through early January 2038, limited by the SDK's signed 32-bit time. Changes to future daylight saving rules require updated zone data and a rebuild.
 
-## Build
+## Pull request checks
 
-Use Python 3.12, a native C++ compiler and a local copy of [Noto Sans CJK JP Medium](https://github.com/notofonts/noto-cjk/tree/main/Sans/OTF/Japanese) 2.004. The build converts every glyph in the face to a 34 px, four-level coverage mask. Each group of 32 glyphs is compressed independently. The watch caches decoded groups in PSRAM and scales them for labels, keys, the clock and other text. All locales share the same file. The build derives regional glyph substitutions and variation sequences from the source font. Review the [font license](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE) before distributing derived assets.
+Use a Git checkout, Python 3.12, curl, a C++11 compiler and zlib development headers. Run the same check locally as on GitHub.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install platformio==6.1.18 -r requirements.txt
+python -m pip install -r requirements.txt
+python tools/verify.py
+```
+
+The runner copies source files into a temporary directory. It includes new non-ignored tests and leaves your local Pet, recovery files and firmware untouched. It tests the build validator, downloads the pinned public font, checks its SHA-256, generates assets, runs the host tests and builds the default firmware. The final check validates the partition layout, capacity and the pairing of application and font. It never uploads a binary or flashes a device. Pass `--font /path/to/NotoSansCJKjp-Medium.otf` to use a matching local copy.
+
+### Extending the checks
+
+- Add a standalone C++ program with a `main` under `tests/`. Every `.cpp` there is compiled separately with warnings as errors. Use headers for shared helpers.
+- Put Python `unittest` cases in `tests/test_*.py`. Use packages for nested Python suites. Both suites must contain tests.
+- Keep shared build steps in [tools/verify.py](tools/verify.py). [GitHub Actions](.github/workflows/checks.yml) runs it on every pull request and on manual request. A new commit cancels an outdated run on the same PR.
+- Main requires the `StopWatch checks` result. Keep that job name stable and avoid filters that leave a required check pending. If a new job must replace it, run both first, verify the new result, update the rule, then retire the old job. Keep physical observations separate from automated checks.
+
+## Build for a watch
+
+Use the same virtual environment and a local copy of [Noto Sans CJK JP Medium](https://github.com/notofonts/noto-cjk/tree/main/Sans/OTF/Japanese) 2.004. Review the [font license](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE) before distributing derived assets.
+
+```sh
 python tools/prepare.py --font /path/to/NotoSansCJKjp-Medium.otf
-c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/interface.cpp -o .runtime/interface
-.runtime/interface
-c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/typeface.cpp -lz -o .runtime/typeface
-.runtime/typeface
 pio run -e stopwatch -t clean
 pio run -e stopwatch
 python tools/check_build.py
 ```
 
-The host text test needs zlib development headers. It checks every glyph, localized strings, sample sizes, keyboard bounds, malformed UTF-8 and the fallback path. The watch maps one Unicode scalar at a time, with support for variation selectors. It does not perform general complex-script shaping. Unsupported characters display as an outline square without changing the source text.
+The build converts every glyph to a 34 px, four-level coverage mask. Each group of 32 glyphs is compressed independently. The watch caches decoded groups in PSRAM and scales them for labels, keys, the clock and other text. All locales share the same file. The build derives regional glyph substitutions and variation sequences from the source font. The renderer maps one Unicode scalar at a time, with support for variation selectors. It does not perform general complex-script shaping. Unsupported characters display as an outline square without changing the source text.
 
 The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet must be 1536 × 2288 with eight columns and eleven rows of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
 
