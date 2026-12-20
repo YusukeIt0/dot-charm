@@ -14,3 +14,4 @@ __pycache__/
 *.log
 .env*
 include/charm_assets.h
+include/charm_zones.h

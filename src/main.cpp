@@ -1,7 +1,8 @@
 #include <Arduino.h>
 #include <M5Unified.h>
 #include <Preferences.h>
-#include <WiFi.h>
+#include "connectivity.h"
+#include "zone.h"
 #include "interface.h"
 #include "charm_assets.h"
 
@@ -18,7 +19,10 @@ constexpr uint16_t mint = 0x7f79, pale = 0xe73c, ink = 0x0944, gray = 0x2945;
 constexpr int center = 233;
 enum Copy {
   Native, Settings, Language, TextSize, Small, Medium, Large, Example, Question, Answer,
-  MicTest, LocalOnly, MicError, Searching, Empty, ScanOnly, Back, TimeNotSet
+  MicTest, LocalOnly, MicError, Searching, Empty, ScanOnly, Back, TimeNotSet,
+  Question30, Answer30, Question34, Answer34, DateTime, Join, Joining, Connected, JoinFailed,
+  Password, Forget, SyncNow, Zone, Auto, Syncing, Synced, SyncFailed, Offline, Rescan,
+  ForgetPrompt, AutoTime, PickRegion, Unsupported, ZoneUnset, Reconnect, SaveFailed, Saved
 };
 
 uint16_t mix565(uint16_t fg, uint16_t bg, int weight) {
@@ -122,32 +126,284 @@ void readLevel() {
   if (!M5.Mic.record(samples, 160, 16000)) stopMeter();
 }
 
-int found = -1;
-String nearby[3];
-void scan() {
-  WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(false);
-  found = WiFi.scanNetworks(true, false, true, 240) == WIFI_SCAN_RUNNING ? -1 : 0;
-  if (found == 0) WiFi.mode(WIFI_OFF);
+charm::Keyboard keyboard;
+String selected;
+bool unsecured = false, supported = true;
+int listPage = 0, region = 0;
+bool redraw = false;
+
+void button(int x, int y, int w, int index, bool active = false) {
+  frame.fillRoundRect(x - w / 2, y - 24, w, 49, 22, active ? mint : gray);
+  if (index >= 0) label(index, x, y, active ? ink : TFT_WHITE, active ? mint : gray);
 }
-void radioOff() {
-  WiFi.scanDelete();
-  WiFi.mode(WIFI_OFF);
+
+// Network names are untrusted UTF-8. Do not pass them to a printf-style API.
+void networkName(String name, int x, int y, int width) {
+  for (unsigned i = 0; i < name.length(); ++i)
+    if (uint8_t(name[i]) < 32 || name[i] == 127) name[i] = ' ';
+  frame.setTextDatum(middle_center);
+  frame.setFont(&fonts::efontJA_16);
+  frame.setTextColor(TFT_WHITE);
+  frame.setTextSize(1.5f);
+  if (frame.textWidth(name.c_str()) > width) frame.setTextSize(1);
+  frame.setClipRect(x - width / 2, y - 17, width, 34);
+  frame.drawString(name.c_str(), x, y);
+  frame.clearClipRect();
 }
-void pollScan() {
-  if (found != -1) return;
-  int count = WiFi.scanComplete();
-  if (count == WIFI_SCAN_RUNNING) return;
-  found = 0;
-  for (int index = 0; index < count && found < 3; ++index) {
-    String name = WiFi.SSID(index);
-    if (name.isEmpty()) continue;
-    bool duplicate = false;
-    for (int previous = 0; previous < found; ++previous) duplicate |= name == nearby[previous];
-    if (!duplicate) nearby[found++] = name;
+
+void pageBar(int count) {
+  const int pages = charm::pageCount(count);
+  if (pages > 1) {
+    char num[16];
+    snprintf(num, sizeof(num), "%d/%d", listPage + 1, pages);
+    ascii("<", 124, 339);
+    ascii(num, center, 339, 2, pale);
+    ascii(">", 342, 339);
   }
-  radioOff();
+  label(Back, center, 395, mint);
+}
+
+int linkText() {
+  switch (device::link) {
+    case device::Link::Joining: return Joining;
+    case device::Link::Online: return Connected;
+    case device::Link::Failed: return JoinFailed;
+    case device::Link::SaveError: return SaveFailed;
+    default: return Offline;
+  }
+}
+
+void drawWifi() {
+  ascii("Wi-Fi  2.4 GHz", center, 49);
+  if (device::activeName.length()) {
+    button(center, 100, 312, -1);
+    networkName(device::activeName, 218, 100, 244);
+    frame.fillCircle(363, 100, 6, device::link == device::Link::Online ? mint : pale);
+  } else label(Rescan, center, 100, mint);
+  if (device::found <= 0) label(device::found < 0 ? Searching : Empty, center, 218);
+  for (int row = 0; row < 3; ++row) {
+    int idx = listPage * 3 + row;
+    if (idx >= device::found) break;
+    const auto& network = device::nearby[idx];
+    int y = 161 + row * 58;
+    button(center, y, 350, -1);
+    networkName(network.name, 215, y, 284);
+    if (!network.open) {
+      frame.drawRoundRect(373, y - 11, 12, 15, 6, pale);
+      frame.fillRoundRect(370, y - 3, 18, 14, 4, pale);
+    }
+  }
+  pageBar(device::found);
+}
+
+void drawPassword() {
+  networkName(selected, center, 52, 226);
+  if (!supported || unsecured) {
+    if (!supported) label(Unsupported, center, 210);
+    else button(center, 220, 244, Join, true);
+    label(Back, center, 395, mint);
+    return;
+  }
+  if (keyboard.length == 0) label(Password, 210, 100, pale);
+  else {
+    int count = min(14, keyboard.length);
+    if (keyboard.visible) {
+      frame.setClipRect(90, 80, 235, 40);
+      ascii(keyboard.text + keyboard.length - count, 208, 100, 2);
+      frame.clearClipRect();
+    } else {
+      for (int i = 0; i < count; ++i)
+        frame.fillCircle(208 - 7 * (count - 1) + i * 14, 100, 4, pale);
+    }
+  }
+  frame.drawEllipse(363, 100, 19, 11, mint);
+  frame.fillCircle(363, 100, 6, mint);
+  if (!keyboard.visible) frame.drawLine(347, 115, 378, 85, mint);
+  const char* keys = keyboard.keys();
+  for (int i = 0; i < 28; ++i) {
+    if (i != 27 && i >= int(strlen(keys))) continue;
+    int x = keyboard.keyX(i), y = keyboard.keyY(i);
+    frame.fillRoundRect(x - 24, y - 23, 48, 46, 12, gray);
+    if (i == 27) {
+      frame.drawLine(x - 13, y, x + 12, y, mint);
+      frame.drawLine(x - 13, y, x - 3, y - 10, mint);
+      frame.drawLine(x - 13, y, x - 3, y + 10, mint);
+    } else if (keys[i] == ' ') {
+      frame.fillRect(x - 12, y + 6, 24, 2, pale);
+      for (int s : {-1, 1}) frame.fillRect(x + 11 * s, y, 2, 8, pale);
+    } else {
+      char value[] = {keys[i], 0};
+      ascii(value, x, y);
+    }
+  }
+  button(139, 366, 86, -1);
+  button(233, 366, 86, -1);
+  const char* switches[] = {"ABC", "abc", "#+=", "123"};
+  ascii(switches[keyboard.layout], 139, 366);
+  ascii(keyboard.layout < 2 ? "123" : "abc", 233, 366);
+  button(327, 366, 86, Join, keyboard.length >= 8);
+  label(Back, center, 421, mint);
+}
+
+void drawConnection() {
+  if (ui.screen == Screen::Forget) {
+    networkName(device::savedName, center, 105, 320);
+    label(ForgetPrompt, center, 183);
+    button(center, 275, 268, Forget);
+  } else {
+    ascii("Wi-Fi", center, 55);
+    networkName(device::activeName, center, 115, 324);
+    label(linkText(), center, 170, mint);
+    if (device::link != device::Link::Joining) {
+      button(center, 229, 292, Rescan);
+      if (device::savedName.length()) {
+        button(center, 294, 298, Forget);
+        if (device::link != device::Link::Online) label(Reconnect, center, 349, mint);
+        else label(Saved, center, 349, mint);
+      }
+    }
+  }
+  label(Back, center, 399, mint);
+}
+
+void drawClock() {
+  tm local = {};
+  if (device::localTime(local)) {
+    char value[24];
+    strftime(value, sizeof(value), "%H:%M", &local);
+    ascii(value, center, 52, 3);
+    strftime(value, sizeof(value), "%Y/%m/%d", &local);
+    ascii(value, center, 95, 2, pale);
+  } else label(TimeNotSet, center, 70);
+  button(center, 145, 330, -1);
+  label(AutoTime, 199, 145, TFT_WHITE, gray);
+  ascii(device::autoTime ? "ON" : "OFF", 351, 145, 2, device::autoTime ? mint : pale);
+  frame.fillRoundRect(57, 184, 352, 83, 24, gray);
+  label(Zone, 193, 209, TFT_WHITE, gray);
+  if (device::autoZone) label(Auto, 339, 209, mint, gray);
+  if (device::zone < 0) label(ZoneUnset, center, 243, pale, gray);
+  else {
+    String name = charm::zones[device::zone].name;
+    time_t now = time(nullptr);
+    if (charm::validEpoch(now)) {
+      int minutes = charm::offsetMinutes(device::zone, now);
+      char offset[18];
+      snprintf(offset, sizeof(offset), "  UTC%c%d:%02d",
+               minutes < 0 ? '-' : '+', abs(minutes) / 60, abs(minutes) % 60);
+      name = name.substring(name.lastIndexOf('/') + 1) + offset;
+    }
+    name.replace('_', ' ');
+    ascii(name.c_str(), center, 243, name.length() > 18 ? 1 : 2, pale);
+  }
+  button(center, 306, 298, SyncNow);
+  int status = Offline;
+  if (device::link == device::Link::Online || device::link == device::Link::SaveError) {
+    status = device::sync == device::Sync::Busy ? Syncing :
+             device::sync == device::Sync::Failed ? SyncFailed :
+             device::sync == device::Sync::Done ? Synced : Connected;
+  }
+  label(status, center, 357, pale);
+  label(Back, center, 407, mint);
+}
+
+int listCount() {
+  if (ui.screen == Screen::WiFi) return device::found;
+  if (ui.screen == Screen::Region) return charm::regionCount;
+  return charm::regions[region].count;
+}
+void drawZones() {
+  const bool regions = ui.screen == Screen::Region;
+  label(regions ? Zone : PickRegion, center, 57);
+  if (regions) button(center, 107, 275, Auto, device::autoZone);
+  else ascii(charm::regions[region].name, center, 107, 2, mint);
+  for (int row = 0; row < 3; ++row) {
+    int pos = listPage * 3 + row;
+    if (pos >= listCount()) break;
+    int y = 168 + row * 58;
+    int id = regions ? -1 : charm::cities[charm::regions[region].start + pos];
+    String name = regions ? charm::regions[pos].name : charm::zones[id].name;
+    if (regions && pos == 0) name = "UTC / Tokyo / Bangkok";
+    if (!regions) name = name.substring(name.indexOf('/') + 1);
+    name.replace('_', ' ');
+    bool current = id >= 0 && id == device::zone;
+    button(center, y, 334, -1, current);
+    ascii(name.c_str(), center, y, name.length() > 17 ? 1 : 2, current ? ink : TFT_WHITE);
+  }
+  pageBar(listCount());
+}
+
+void tapPanel(int x, int y) {
+  redraw = true;
+  if (ui.screen == Screen::Password) {
+    if (y >= (unsecured || !supported ? 360 : 397)) { ui.screen = Screen::WiFi; return; }
+    if (supported && (unsecured ? (y >= 192 && y <= 248 && abs(x - center) < 125)
+                               : keyboard.tap(x, y))) {
+      device::connect(selected.c_str(), keyboard.text);
+      ui.screen = Screen::Connection;
+    }
+    return;
+  }
+  if (ui.screen == Screen::Clock) {
+    if (y >= 381) ui.screen = Screen::Settings;
+    else if (y >= 119 && y < 173) device::setAutoTime(!device::autoTime);
+    else if (y >= 180 && y < 270) { ui.screen = Screen::Region; listPage = 0; }
+    else if (y >= 278 && y <= 333 && device::sync != device::Sync::Busy) device::syncNow();
+    return;
+  }
+  if (ui.screen == Screen::Connection) {
+    if (y >= 375) ui.screen = Screen::Settings;
+    else if (device::link != device::Link::Joining) {
+      if (y >= 202 && y <= 257) ui.screen = Screen::WiFi;
+      else if (device::savedName.length()) {
+        if (y >= 267 && y <= 321) ui.screen = Screen::Forget;
+        else if (y >= 325 && y < 375 && device::link != device::Link::Online) device::reconnect();
+      }
+    }
+    return;
+  }
+  if (ui.screen == Screen::Forget) {
+    if (y >= 375) ui.screen = Screen::Connection;
+    else if (y >= 247 && y < 302 && abs(x - center) < 140)
+      ui.screen = device::forget() ? Screen::Settings : Screen::Connection;
+    return;
+  }
+  if (ui.screen == Screen::Region || ui.screen == Screen::Cities || ui.screen == Screen::WiFi) {
+    if (y >= 370) {
+      ui.screen = ui.screen == Screen::WiFi ? Screen::Settings :
+                  ui.screen == Screen::Region ? Screen::Clock : Screen::Region;
+      listPage = ui.screen == Screen::Region ? region / 3 : 0;
+    } else if (y >= 312) {
+      if (x < 184 || x > 282) listPage = charm::pageStep(listPage, listCount(), x < center ? -1 : 1);
+    } else if (y >= 76 && y < 134 && abs(x - center) <= 159) {
+      if (ui.screen == Screen::WiFi) {
+        if (device::activeName.length()) ui.screen = Screen::Connection;
+        else { device::scan(); listPage = 0; }
+      } else if (ui.screen == Screen::Region) {
+        device::selectZone(-1);
+        ui.screen = Screen::Clock;
+      }
+    } else if (y >= 134 && abs(x - center) < 178) {
+      int pos = listPage * 3 + (y - 134) / 59;
+      if (pos >= listCount() || y >= 311) return;
+      if (ui.screen == Screen::Region) {
+        region = pos;
+        ui.screen = Screen::Cities;
+        listPage = 0;
+      } else if (ui.screen == Screen::Cities) {
+        device::selectZone(charm::cities[charm::regions[region].start + pos]);
+        ui.screen = Screen::Clock;
+      } else {
+        const auto& network = device::nearby[pos];
+        selected = network.name;
+        unsecured = network.open;
+        supported = network.supported;
+        ui.screen = Screen::Password;
+      }
+    }
+    return;
+  }
+  ui.tap(x, y);
+  if (ui.screen == Screen::WiFi && device::activeName.length()) ui.screen = Screen::Connection;
 }
 
 void draw(uint32_t now) {
@@ -156,14 +412,14 @@ void draw(uint32_t now) {
   switch (ui.screen) {
     case Screen::Home: {
       companion(220, 320, pose);
-      const auto date = M5.Rtc.getDateTime();
-      clockSet = charm::validClock(date.date.year, date.time.hours, date.time.minutes);
+      tm local = {};
+      clockSet = device::localTime(local);
       if (clockSet) {
         char clock[12];
-        snprintf(clock, sizeof(clock), "%02d:%02d", date.time.hours, date.time.minutes);
+        strftime(clock, sizeof(clock), "%H:%M", &local);
         ascii(clock, center, 54);
       } else {
-        label(TimeNotSet, center, 54);
+        label(device::needsZone() ? ZoneUnset : TimeNotSet, center, 54);
       }
       micIcon();
       break;
@@ -172,9 +428,12 @@ void draw(uint32_t now) {
     case Screen::Settings:
       companion(63, 102, pose);
       label(Settings, center, 126);
-      item(183, -1);
-      item(261, Language);
-      item(339, TextSize);
+      button(center, 174, 310, -1);
+      ascii("Wi-Fi", center, 174);
+      if (device::link == device::Link::Online) frame.fillCircle(356, 174, 5, mint);
+      button(center, 238, 310, Language);
+      button(center, 302, 310, TextSize);
+      button(center, 366, 310, DateTime);
       break;
     case Screen::Language:
       companion(50, 83, pose);
@@ -192,21 +451,13 @@ void draw(uint32_t now) {
       label(TextSize, center, 126);
       for (int row = 0; row < 3; ++row) item(183 + row * 78, Small + row, row == ui.size);
       break;
-    case Screen::WiFi:
-      ascii("Wi-Fi  2.4 GHz", center, 76);
-      label(ScanOnly, center, 118, mint);
-      if (found <= 0) label(found < 0 ? Searching : Empty, center, 229);
-      for (int row = 0; row < found; ++row) {
-        frame.fillRoundRect(64, 149 + row * 65, 338, 54, 25, gray);
-        String line = nearby[row];
-        line.replace("\n", " ");
-        line.replace("\r", " ");
-        frame.setClipRect(75, 149 + row * 65, 316, 54);
-        ascii(line.c_str(), center, 176 + row * 65, line.length() > 14 ? 1 : 2);
-        frame.clearClipRect();
-      }
-      label(Back, center, 389, mint);
-      break;
+    case Screen::WiFi: drawWifi(); break;
+    case Screen::Password: drawPassword(); break;
+    case Screen::Forget:
+    case Screen::Connection: drawConnection(); break;
+    case Screen::Clock: drawClock(); break;
+    case Screen::Region:
+    case Screen::Cities: drawZones(); break;
     case Screen::Level:
       frame.drawCircle(center, center, 224, mint);
       frame.drawCircle(center, center, 225, mint);
@@ -236,6 +487,12 @@ void handleInput(uint32_t now) {
   auto detail = M5.Touch.getDetail();
   int x = detail.x;
   int y = detail.y;
+  bool show = ui.screen == Screen::Password && detail.isPressed() &&
+              keyboard.eye(x, y) && (detail.wasPressed() || keyboard.eye(startX, startY));
+  if (show != keyboard.visible) {
+    keyboard.visible = show;
+    redraw = true;
+  }
   if (detail.wasPressed()) {
     touching = true;
     startX = x;
@@ -246,7 +503,7 @@ void handleInput(uint32_t now) {
     touching = false;
     if (ui.held == Source::Touch) ui.release(Source::Touch, now);
     else if (y - startY > 60 && abs(x - startX) < y - startY) ui.swipeDown();
-    else if (abs(x - startX) < 24 && abs(y - startY) < 24) ui.tap(startX, startY);
+    else if (abs(x - startX) < 24 && abs(y - startY) < 24) tapPanel(startX, startY);
   }
   ui.tick(now);
 }
@@ -269,6 +526,7 @@ void setup() {
     ui.language = prefs.getUChar("language", 0) % 9;
     ui.size = prefs.getUChar("size", 1) % 3;
   }
+  device::begin(persistent ? &prefs : nullptr);
   draw(millis());
 }
 
@@ -277,31 +535,39 @@ void loop() {
   M5.update();
   uint32_t now = millis();
   const auto before = ui;
-  const int oldCount = found;
+  const int oldCount = device::found;
+  const auto oldLink = device::link;
+  const auto oldSync = device::sync;
   handleInput(now);
   if (ui.screen != before.screen) {
     if (before.screen == Screen::Level) stopMeter();
-    if (before.screen == Screen::WiFi) {
-      if (found < 0) radioOff();
-      for (auto &name : nearby) name = "";
+    if (before.screen == Screen::WiFi) device::leaveScan();
+    if (before.screen == Screen::Password) {
+      keyboard.clear();
+      selected = "";
     }
-    if (ui.screen == Screen::WiFi) scan();
+    if (ui.screen == Screen::WiFi) {
+      listPage = 0;
+      device::scan();
+    }
     if (ui.screen == Screen::Level) metering = M5.Mic.begin();
   }
   if (persistent && ui.language != before.language) prefs.putUChar("language", ui.language);
   if (persistent && ui.size != before.size) prefs.putUChar("size", ui.size);
-  if (ui.screen == Screen::WiFi) pollScan();
+  device::poll(millis());
   if (ui.screen == Screen::Level) readLevel();
-  if (ui.screen != before.screen || ui.page != before.page || oldCount != found ||
+  if (ui.screen != before.screen || ui.page != before.page || redraw || oldCount != device::found ||
+      oldLink != device::link || oldSync != device::sync ||
       now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u)) {
     draw(now);
+    redraw = false;
     lastDraw = now;
   }
   if (now - reported >= 2500) {
-    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s\n",
+    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, hasPet,
-      static_cast<int>(ui.screen), clockSet ? "set" : "unset");
+      static_cast<int>(ui.screen), clockSet ? "set" : "unset", int(device::link), int(device::sync));
     reported = now;
   }
   delay(6);

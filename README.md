@@ -2,7 +2,7 @@
 
 An independent voice-first interface for the M5Stack StopWatch. The device UI pairs a local companion sprite with a round conversation display. No glasses or phone companion app is required for device setup.
 
-This is an offline hardware preview for the C152 StopWatch. The sample exchange is built into the firmware. There is no chat account, relay, wake word, or online voice service.
+This preview for the C152 StopWatch can join Wi-Fi and set its clock. The sample exchange is built into the firmware. There is no chat account, relay, wake word, or online voice service.
 
 ## Controls
 
@@ -13,11 +13,26 @@ This is an offline hardware preview for the C152 StopWatch. The sample exchange 
 | Blue button or on-screen microphone, hold for 350 ms | Show local microphone activity |
 | Release | Stop the meter and return to the previous screen |
 | Swipe down | Open settings |
-| Settings → Wi-Fi | Run a passive scan and show up to three nearby 2.4 GHz network names |
+| Settings → Wi-Fi | Pick a 2.4 GHz network or manage the saved connection |
+| Settings → Date & time | View local time, change time zone or sync now |
 
-The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The scan does not join a network, request a password, or store network names. The red button retains the device's power controls.
+The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
 
-The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The home screen reads the real-time clock and shows “Time not set” in the selected language if the time is unavailable. This preview does not set or synchronize the clock. The sample view demonstrates the selected text size. Live history and arbitrary text rendering are outside this preview.
+The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The sample view demonstrates the selected text size. Live history and arbitrary text rendering are outside this preview.
+
+## Wi-Fi
+
+Open Settings → Wi-Fi and choose an access point from the passive scan. Arrows move through up to 36 distinct names, three per page. For a saved connection, use **Rescan** to switch networks. Open networks require an explicit **Join** tap. For personal WPA2/WPA3 networks, enter 8–63 printable ASCII characters. Use the two lower left keys to switch case, numbers and symbols. Hold the eye to reveal the last characters. Tap **Join** to connect. A network that requires a browser sign-in or enterprise credentials is outside this preview.
+
+The watch saves one network name and password in local non-volatile storage after the selected network assigns an IP address. An unsuccessful join preserves the last working entry. On power-up the watch tries that entry and retries if the connection drops. To stop reconnecting, select **Forget** in the Wi-Fi status screen and confirm. This removes the saved entry without securely erasing the entire flash. On a device without flash encryption, someone with physical access may read saved credentials. Keep flash dumps private. USB status excludes network names and secrets.
+
+## Date and time
+
+Automatic time and automatic zone selection are enabled by default. After connecting, the watch asks [Google Public NTP](https://developers.google.com/time/faq) for UTC and uses the [World Time API by Time.Now](https://time.now) over HTTPS for the time zone. The latter sees the public IP of the connection. The watch sends no Wi-Fi credentials, access point list, coordinates or audio to these services. Automatic updates repeat every six hours and after reconnection. A failed sync is retried after five minutes. **Sync now** requests a fresh time even with automatic time disabled.
+
+VPNs and roaming can put the network exit in another region. Tap the time zone row and pick a region and city for a manual override. This stops automatic IP lookups until **Auto** is selected again. If the lookup fails, the last known zone stays in use. On first use, **Select zone** means UTC is available but no zone has been determined yet. **Time not set** means no usable time is available.
+
+The firmware stores UTC on the RTC and applies zone offsets when drawing the clock. It can keep time offline while the clock has power. The build derives local offset changes from the pinned [IANA time zone data](https://www.iana.org/time-zones) for 2025 through early January 2038, limited by the SDK's signed 32-bit time. Changes to future daylight saving rules require updated zone data and a rebuild.
 
 ## Build
 
@@ -35,7 +50,7 @@ pio run -e stopwatch
 
 The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet must be 1536 × 2288 with eight columns and eleven rows of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
 
-Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing or removing artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
+Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing the labels, zone data or artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
 
 ## Hardware precautions
 
@@ -43,4 +58,4 @@ This prototype uses a custom partition layout. Building does not flash a device.
 
 Before a hardware test, identify the board and inspect the installed partition table, security state and flash capacity. Keep a private, verified full-flash backup. Confirm the proposed application and data ranges are erased on that particular device. Check the new partition table and firmware against the expected offsets before any write. Do not erase the entire chip. Restore the original layout if startup fails.
 
-For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view. It does not log SSIDs, credentials or audio.
+For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. It does not log SSIDs, credentials or audio.

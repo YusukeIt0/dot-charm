@@ -8,9 +8,12 @@ import sys
 import freetype
 from PIL import Image
 import uharfbuzz as hb
+from zones import write_zones
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "tools/labels.json").read_text(encoding="utf-8"))
+NETWORK = json.loads((ROOT / "tools/network.json").read_text(encoding="utf-8"))
+NET_SIZES = (25, 21, 22, 22, 20, 21, 23, 23, 23, 22, 20, 20, 20, 20, 21, 23, 21, 24, 21, 21, 22, 19, 21)
 LOCALES = ("ja", "en", "ko", "zh-Hant", "zh-Hans", "fr", "de", "it", "es")
 SIZES = (27, 30, 28, 26, 26, 30, 34, 26, 26, 26, 26, 23, 24, 25, 25, 22, 24, 22)
 POSES = [(0, index) for index in range(6)] + [(6, index) for index in range(6)] + [(3, 2)]
@@ -58,9 +61,16 @@ def pack_font(path, store):
         words = CATALOG[locale]
         assert len(words) == len(SIZES)
         labels = []
-        for index, (text, pixels) in enumerate(zip(words + words[8:10] * 2, SIZES + (30, 30, 34, 34))):
+        assert len(NETWORK[locale]) == len(NET_SIZES)
+        strings = words + words[8:10] * 2 + NETWORK[locale]
+        for index, (text, pixels) in enumerate(zip(strings, SIZES + (30, 30, 34, 34) + NET_SIZES)):
             width, height, ink = render(font, reader, locale, text, pixels)
             limit = 340 if index not in (0, 2, 3) else 276
+            if index >= 22:
+                limit = {23: 79, 27: 180, 31: 105, 36: 158, 38: 213, 41: 232}.get(index, 282)
+                while width > limit and pixels > 16:
+                    pixels -= 1
+                    width, height, ink = render(font, reader, locale, text, pixels)
             if index == 17:
                 # Fit the clock status inside the top arc of the round panel.
                 limit = 232
@@ -101,6 +111,7 @@ def main():
     runtime.mkdir(exist_ok=True, mode=0o700)
     include = ROOT / "include"
     include.mkdir(exist_ok=True)
+    write_zones(include / "charm_zones.h")
     store = bytearray()
     labels = pack_font(args.font, store)
     store.extend(bytes(-len(store) % 4))
@@ -112,7 +123,7 @@ def main():
         "#pragma once\n#include <stdint.h>\n"
         'extern "C" const uint8_t charm_atlas[];\n'
         "struct Label { uint32_t offset; uint16_t width, height; };\n"
-        "static const Label labels[][22] = {\n" + labels + "\n};\n"
+        f"static const Label labels[][{22 + len(NET_SIZES)}] = {{\n" + labels + "\n};\n"
         f"constexpr uint32_t petOffset = {offset};\n"
         f"constexpr bool hasPet = {'true' if args.sprite else 'false'};\n"
     )

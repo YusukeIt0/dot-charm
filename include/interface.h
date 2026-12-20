@@ -2,7 +2,8 @@
 #include <stdint.h>
 
 namespace charm {
-enum class Screen { Home, Sample, Settings, Size, Language, WiFi, Level };
+enum class Screen { Home, Sample, Settings, Size, Language, WiFi, Level,
+                    Password, Connection, Forget, Clock, Region, Cities };
 enum class Source { None, Button, Touch };
 
 inline bool validClock(int year, int hours, int minutes) {
@@ -28,7 +29,7 @@ struct Interface {
   void press(Source source, uint32_t now) {
     if (held != Source::None) return;
     if (source == Source::Touch && screen != Screen::Home && screen != Screen::Sample) return;
-    resume = screen;
+    resume = screen == Screen::Password ? Screen::WiFi : screen;
     since = now;
     held = source;
   }
@@ -62,14 +63,18 @@ struct Interface {
       screen = Screen::Settings;
       return;
     }
+    if (screen == Screen::Settings) {
+      if (x < 78 || x > 388 || y < 142 || y >= 398) return;
+      page = language / 3;
+      const Screen choices[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock};
+      screen = choices[(y - 142) / 64];
+      return;
+    }
     const int start = screen == Screen::Language ? 132 : 150;
     const int pitch = screen == Screen::Language ? 66 : 78;
     if (x < 62 || x > 404 || y < start || y >= start + pitch * 3) return;
     const int index = (y - start) / pitch;
-    if (screen == Screen::Settings) {
-      page = language / 3;
-      screen = index == 0 ? Screen::WiFi : index == 1 ? Screen::Language : Screen::Size;
-    } else if (screen == Screen::Language) {
+    if (screen == Screen::Language) {
       language = page * 3 + index;
       screen = Screen::Settings;
     } else if (screen == Screen::Size) {
