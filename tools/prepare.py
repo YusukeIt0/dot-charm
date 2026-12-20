@@ -1,13 +1,12 @@
-"""Pack fixed UI copy and an optional local sprite sheet for flash."""
+"""Pack a complete font, UI copy and an optional local sprite sheet for flash."""
 from argparse import ArgumentParser
 from pathlib import Path
 import json
 from array import array
 import sys
 
-import freetype
+from font_pack import build_font
 from PIL import Image
-import uharfbuzz as hb
 from zones import write_zones
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,69 +18,23 @@ SIZES = (27, 30, 28, 26, 26, 30, 34, 26, 26, 26, 26, 23, 24, 25, 25, 22, 24, 22)
 POSES = [(0, index) for index in range(6)] + [(6, index) for index in range(6)] + [(3, 2)]
 
 
-def render(font, reader, locale, text, pixels):
-    font.scale = (pixels * 64, pixels * 64)
-    reader.set_pixel_sizes(0, pixels)
-    buffer = hb.Buffer()
-    buffer.add_str(text)
-    buffer.guess_segment_properties()
-    buffer.language = locale
-    hb.shape(font, buffer)
-    cursor = 0
-    outlines = []
-    for info, position in zip(buffer.glyph_infos, buffer.glyph_positions):
-        if not info.codepoint:
-            raise ValueError(f"Missing glyph in {locale}: {text}")
-        reader.load_glyph(info.codepoint, freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_HINTING)
-        glyph = reader.glyph
-        bitmap = glyph.bitmap
-        left = (cursor + position.x_offset + 32) // 64 + glyph.bitmap_left
-        top = -glyph.bitmap_top - position.y_offset // 64
-        outlines.append((left, top, bitmap.width, bitmap.rows, bitmap.pitch, bytes(bitmap.buffer)))
-        cursor += position.x_advance
-    xmin = min(part[0] for part in outlines)
-    ymin = min(part[1] for part in outlines)
-    width = max(left + span for left, _, span, *_ in outlines) - xmin
-    height = max(top + rows for _, top, _, rows, *_ in outlines) - ymin
-    ink = bytearray((width * height + 1) // 2)
-    for left, top, span, rows, pitch, coverage in outlines:
-        for row in range(rows):
-            for column in range(span):
-                index = (top - ymin + row) * width + left - xmin + column
-                value = coverage[row * pitch + column] >> 4
-                ink[index // 2] |= value << (4 * (index % 2))
-    return width, height, ink
-
-
-def pack_font(path, store):
-    font = hb.Font(hb.Face(path.read_bytes()))
-    reader = freetype.Face(str(path))
-    result = []
+def labels():
+    rows = []
     for locale in LOCALES:
         words = CATALOG[locale]
-        assert len(words) == len(SIZES)
-        labels = []
-        assert len(NETWORK[locale]) == len(NET_SIZES)
+        assert len(words) == len(SIZES) and len(NETWORK[locale]) == len(NET_SIZES)
+        sizes = SIZES + (30, 30, 34, 34) + NET_SIZES
         strings = words + words[8:10] * 2 + NETWORK[locale]
-        for index, (text, pixels) in enumerate(zip(strings, SIZES + (30, 30, 34, 34) + NET_SIZES)):
-            width, height, ink = render(font, reader, locale, text, pixels)
-            limit = 340 if index not in (0, 2, 3) else 276
-            if index >= 22:
-                limit = {23: 79, 27: 180, 31: 105, 36: 158, 38: 213, 41: 232}.get(index, 282)
-                while width > limit and pixels > 16:
-                    pixels -= 1
-                    width, height, ink = render(font, reader, locale, text, pixels)
-            if index == 17:
-                # Fit the clock status inside the top arc of the round panel.
+        items = []
+        for i, (text, px) in enumerate(zip(strings, sizes)):
+            limit = 276 if i in (0, 2, 3) else 340
+            if i >= 22:
+                limit = {23: 79, 27: 180, 31: 105, 36: 158, 38: 213, 41: 232}.get(i, 282)
+            if i == 17:
                 limit = 232
-                if height > 30:
-                    raise ValueError(f"Clock status too tall in {locale}")
-            if width > limit:
-                raise ValueError(f"Label too wide at {pixels}px: {locale}, {text}, {width}")
-            labels.append(f"{{{len(store)},{width},{height}}}")
-            store.extend(ink)
-        result.append("{" + ",".join(labels) + "}")
-    return ",\n".join(result)
+            items.append(f"{{{json.dumps(text, ensure_ascii=False)},{px},{limit}}}")
+        rows.append("{" + ",".join(items) + "}")
+    return ",\n".join(rows)
 
 
 def pack_companion(path):
@@ -112,22 +65,19 @@ def main():
     include = ROOT / "include"
     include.mkdir(exist_ok=True)
     write_zones(include / "charm_zones.h")
-    store = bytearray()
-    labels = pack_font(args.font, store)
-    store.extend(bytes(-len(store) % 4))
-    offset = len(store)
-    if args.sprite:
-        store.extend(pack_companion(args.sprite))
+    data, spec = build_font(args.font, LOCALES)
+    (runtime / "font.bin").write_bytes(data)
+    (include / "charm_font.h").write_text(spec)
+    store = pack_companion(args.sprite) if args.sprite else b""
     (runtime / "atlas.bin").write_bytes(store)
     (include / "charm_assets.h").write_text(
         "#pragma once\n#include <stdint.h>\n"
         'extern "C" const uint8_t charm_atlas[];\n'
-        "struct Label { uint32_t offset; uint16_t width, height; };\n"
-        f"static const Label labels[][{22 + len(NET_SIZES)}] = {{\n" + labels + "\n};\n"
-        f"constexpr uint32_t petOffset = {offset};\n"
+        "struct Label { const char *text; uint16_t size, limit; };\n"
+        f"static const Label labels[][{22 + len(NET_SIZES)}] = {{\n" + labels() + "\n};\n"
         f"constexpr bool hasPet = {'true' if args.sprite else 'false'};\n"
     )
-    print(f"{len(LOCALES)} locales, {offset} text bytes, {len(store) - offset} sprite bytes")
+    print(f"{len(LOCALES)} locales, {len(store)} sprite bytes")
 
 
 if __name__ == "__main__":
