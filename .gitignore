@@ -1,0 +1,16 @@
+.runtime/
+.pio/
+.venv/
+__pycache__/
+.vscode/
+.DS_Store
+*.bin
+*.elf
+*.map
+*.otf
+*.ttf
+*.webp
+*.png
+*.log
+.env*
+include/charm_assets.h
