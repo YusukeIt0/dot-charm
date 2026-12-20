@@ -2,7 +2,7 @@
 #include <M5Unified.h>
 #include <Preferences.h>
 #include "connectivity.h"
-#include "zone.h"
+#include "clock_editor.h"
 #include "interface.h"
 #include "charm_assets.h"
 #include "typeface.h"
@@ -24,8 +24,8 @@ enum Copy {
   Native, Settings, Language, TextSize, Small, Medium, Large, Example, Question, Answer,
   MicTest, LocalOnly, MicError, Searching, Empty, ScanOnly, Back, TimeNotSet,
   Question30, Answer30, Question34, Answer34, DateTime, Join, Joining, Connected, JoinFailed,
-  Password, Forget, SyncNow, Zone, Auto, Syncing, Synced, SyncFailed, Offline, Rescan,
-  ForgetPrompt, AutoTime, PickRegion, Unsupported, ZoneUnset, Reconnect, SaveFailed, Saved
+  Password, Forget, Offline, Rescan, ForgetPrompt, PickRegion, Unsupported, Reconnect,
+  SaveFailed, Automatic, City, DateLabel, TimeLabel, Done, InvalidTime, ZoneUnset
 };
 
 uint16_t mix565(uint16_t fg, uint16_t bg, int weight) {
@@ -63,7 +63,7 @@ bool startTypeface() {
   return true;
 }
 
-enum class Alignment { Center, Right, Key };
+enum class Alignment { Center, Left, Right, Key };
 void textLine(const char *text, int x, int y, int pixels = 30, uint16_t fg = TFT_WHITE,
               uint16_t bg = TFT_BLACK, int limit = 340, int locale = -1, Alignment align = Alignment::Center) {
   if (locale < 0) locale = ui.language;
@@ -72,6 +72,7 @@ void textLine(const char *text, int x, int y, int pixels = 30, uint16_t fg = TFT
   for (int i = 1; i < 16; ++i) shades[i] = mix565(fg, bg, i);
   if (align == Alignment::Key) y = charm::Typeface::keyCenterY(line, y);
   const bool right = align == Alignment::Right;
+  if (align == Alignment::Left) x += line.width / 2;
   int left = right ? x - limit : x - limit / 2;
   if (right) x -= (line.width + 1) / 2;
   typeface.paint(text, locale, line, x, y, [&](int col, int row, int level) {
@@ -175,10 +176,10 @@ void button(int x, int y, int w, int index, bool active = false) {
 }
 
 // Network names are untrusted UTF-8. Do not pass them to a printf-style API.
-void networkName(String name, int x, int y, int width, uint16_t bg = TFT_BLACK) {
+void networkName(String name, int x, int y, int width, uint16_t bg = TFT_BLACK, int pixels = 24) {
   for (unsigned i = 0; i < name.length(); ++i)
     if (uint8_t(name[i]) < 32 || name[i] == 127) name[i] = ' ';
-  textLine(name.c_str(), x, y, 24, TFT_WHITE, bg, width);
+  textLine(name.c_str(), x, y, pixels, TFT_WHITE, bg, width);
 }
 
 void pageBar(int count) {
@@ -287,65 +288,123 @@ void drawPassword() {
   button(center, 415, 178, Join, keyboard.length >= 8);
 }
 
+charm::ClockEditor editor;
+int clockError = -1;
+
+void option(int y, int index) {
+  frame.fillRoundRect(77, y - 29, 312, 59, 28, gray);
+  label(index, center, y, TFT_WHITE, gray);
+}
+
 void drawConnection() {
+  textLine("Wi-Fi", center, 57);
   if (ui.screen == Screen::Forget) {
-    networkName(device::savedName, center, 105, 320);
-    label(ForgetPrompt, center, 183);
-    button(center, 275, 268, Forget);
+    networkName(device::savedName, center, 130, 320, TFT_BLACK, 33);
+    label(ForgetPrompt, center, 195);
+    option(288, Forget);
   } else {
-    textLine("Wi-Fi", center, 55);
-    networkName(device::activeName, center, 115, 324);
-    label(linkText(), center, 170, mint);
+    networkName(device::activeName, center, 132, 340, TFT_BLACK, 34);
+    label(linkText(), center, 180, mint);
     if (device::link != device::Link::Joining) {
-      button(center, 229, 292, Rescan);
+      bool retry = device::savedName.length() && device::link != device::Link::Online;
+      option(retry ? 230 : 249, Rescan);
       if (device::savedName.length()) {
-        button(center, 294, 298, Forget);
-        if (device::link != device::Link::Online) label(Reconnect, center, 349, mint);
-        else label(Saved, center, 349, mint);
+        option(retry ? 296 : 322, Forget);
+        if (retry) label(Reconnect, center, 355, mint);
       }
     }
   }
-  label(Back, center, 399, mint);
+  label(Back, center, 405, mint);
+}
+
+void clockField(int y, int caption, const char *value) {
+  frame.fillRoundRect(61, y - 30, 344, 60, 27, gray);
+  const auto &run = labels[ui.language][caption];
+  textLine(run.text, 88, y, 26, TFT_WHITE, gray, 104, -1, Alignment::Left);
+  if (value) {
+    int limit = 353 - 104 - typeface.measure(run.text, ui.language, 26, 104).width;
+    textLine(value, 353, y, 25, pale, gray, limit, -1, Alignment::Right);
+    for (int i = -1; i <= 1; ++i) {
+      frame.drawLine(370 + i, y - 7, 377 + i, y, pale);
+      frame.drawLine(377 + i, y, 370 + i, y + 7, pale);
+    }
+  }
 }
 
 void drawClock() {
+  label(clockError < 0 ? DateTime : clockError, center, 57);
+  clockField(125, Automatic, nullptr);
+  frame.fillRoundRect(306, 105, 72, 40, 20, device::automatic ? mint : 0x632d);
+  frame.fillCircle(device::automatic ? 358 : 326, 125, 16, TFT_WHITE);
   tm local = {};
-  if (device::localTime(local)) {
-    char value[24];
-    strftime(value, sizeof(value), "%H:%M", &local);
-    textLine(value, center, 52, 42);
-    strftime(value, sizeof(value), "%Y/%m/%d", &local);
-    textLine(value, center, 95, 26, pale);
-  } else label(TimeNotSet, center, 70);
-  button(center, 145, 330, -1);
-  label(AutoTime, 199, 145, TFT_WHITE, gray);
-  textLine(device::autoTime ? "ON" : "OFF", 351, 145, 24, device::autoTime ? mint : pale, gray, 65);
-  frame.fillRoundRect(57, 184, 352, 83, 24, gray);
-  label(Zone, 193, 209, TFT_WHITE, gray);
-  if (device::autoZone) label(Auto, 339, 209, mint, gray);
-  if (device::zone < 0) label(ZoneUnset, center, 243, pale, gray);
-  else {
-    String name = charm::zones[device::zone].name;
-    time_t now = time(nullptr);
-    if (charm::validEpoch(now)) {
-      int minutes = charm::offsetMinutes(device::zone, now);
-      char offset[18];
-      snprintf(offset, sizeof(offset), "  UTC%c%d:%02d",
-               minutes < 0 ? '-' : '+', abs(minutes) / 60, abs(minutes) % 60);
-      name = name.substring(name.lastIndexOf('/') + 1) + offset;
+  bool valid = device::localTime(local);
+  char clock[12] = "--:--", date[20] = "----/--/--";
+  if (valid) {
+    strftime(clock, sizeof(clock), "%H:%M", &local);
+    strftime(date, sizeof(date), "%Y/%m/%d", &local);
+  }
+  const char *city = device::zone >= 0 ? charm::cityNames[ui.language][device::zone] :
+                                        labels[ui.language][ZoneUnset].text;
+  if (device::automatic) {
+    if (valid) {
+      textLine(clock, center, 225, 70);
+      textLine(date, center, 290, 28, pale);
+    } else label(TimeNotSet, center, 240);
+    textLine(city, center, 337, 26, mint, TFT_BLACK, 332);
+  } else {
+    clockField(196, City, city);
+    clockField(267, DateLabel, date);
+    clockField(338, TimeLabel, clock);
+  }
+  label(Back, center, 405, mint);
+}
+
+void drawEditor() {
+  label(clockError >= 0 ? clockError : (editor.date ? DateLabel : TimeLabel), center, 57);
+  const auto &t = editor.value;
+  const int values[] = {editor.date ? t.tm_year + 1900 : t.tm_hour,
+                        editor.date ? t.tm_mon + 1 : t.tm_min, t.tm_mday};
+  for (int i = 0; i < editor.count(); ++i) {
+    int x = editor.x(i), w = editor.width(i);
+    char number[12];
+    snprintf(number, sizeof(number), "%02d", values[i]);
+    textLine(number, x, 204, editor.date && i == 0 ? 39 : 44);
+    for (int sign : {-1, 1}) {
+      int y = 204 + 68 * sign;
+      frame.fillRoundRect(x - w / 2, y - 26, w, 52, 24, gray);
+      for (int j = -1; j <= 1; ++j) {
+        frame.drawLine(x - 10, y - sign * 4 + j, x, y + sign * 6 + j, mint);
+        frame.drawLine(x, y + sign * 6 + j, x + 10, y - sign * 4 + j, mint);
+      }
     }
-    name.replace('_', ' ');
-    textLine(name.c_str(), center, 243, 24, pale, gray, 320);
   }
-  button(center, 306, 298, SyncNow);
-  int status = Offline;
-  if (device::link == device::Link::Online || device::link == device::Link::SaveError) {
-    status = device::sync == device::Sync::Busy ? Syncing :
-             device::sync == device::Sync::Failed ? SyncFailed :
-             device::sync == device::Sync::Done ? Synced : Connected;
+  if (editor.date) {
+    textLine("/", 181, 204, 27, pale);
+    textLine("/", 301, 204, 27, pale);
+  } else textLine(":", center, 204, 41);
+  frame.fillRoundRect(77, 309, 312, 59, 28, gray);
+  label(Done, center, 338, mint, gray);
+  label(Back, center, 405, mint);
+}
+
+void drawCityMenu() {
+  label(clockError >= 0 ? clockError : City, center, 57);
+  for (int i = 0; i < 3; ++i) {
+    int id = charm::quickCity(i, device::zone);
+    int y = 146 + 85 * i;
+    bool selectedCity = id == device::zone;
+    frame.fillRoundRect(77, y - 29, 312, 59, 28, gray);
+    textLine(charm::cityNames[ui.language][id], center, y, 26,
+             selectedCity ? mint : TFT_WHITE, gray, 206);
+    if (selectedCity) {
+      for (int j = -1; j <= 1; ++j) {
+        frame.drawLine(343, y + j, 350, y + 7 + j, mint);
+        frame.drawLine(350, y + 7 + j, 364, y - 8 + j, mint);
+      }
+    }
   }
-  label(status, center, 357, pale);
-  label(Back, center, 407, mint);
+  label(Back, center, 405, mint);
+  for (int i = -1; i <= 1; ++i) frame.fillCircle(334 + i * 10, 405, 3, mint);
 }
 
 int listCount() {
@@ -353,28 +412,80 @@ int listCount() {
   if (ui.screen == Screen::Region) return charm::regionCount;
   return charm::regions[region].count;
 }
+
 void drawZones() {
   const bool regions = ui.screen == Screen::Region;
-  label(regions ? Zone : PickRegion, center, 57);
-  if (regions) button(center, 107, 275, Auto, device::autoZone);
-  else textLine(charm::regions[region].name, center, 107, 26, mint);
+  if (clockError >= 0) label(clockError, center, 65);
+  else if (regions) label(PickRegion, center, 65);
+  else textLine(charm::regions[region].name, center, 65, 27);
   for (int row = 0; row < 3; ++row) {
     int pos = listPage * 3 + row;
     if (pos >= listCount()) break;
-    int y = 168 + row * 58;
+    int y = 128 + row * 70;
     int id = regions ? -1 : charm::cities[charm::regions[region].start + pos];
-    String name = regions ? charm::regions[pos].name : charm::zones[id].name;
-    if (regions && pos == 0) name = "UTC / Tokyo / Bangkok";
-    if (!regions) name = name.substring(name.indexOf('/') + 1);
-    name.replace('_', ' ');
+    const char *name = regions ? (pos ? charm::regions[pos].name : "UTC") :
+                                charm::cityNames[ui.language][id];
     bool current = id >= 0 && id == device::zone;
-    button(center, y, 334, -1, current);
-    textLine(name.c_str(), center, y, 26, current ? ink : TFT_WHITE, current ? mint : gray, 302);
+    frame.fillRoundRect(66, y - 29, 334, 59, 27, gray);
+    textLine(name, center, y, 26, current ? mint : TFT_WHITE, gray, 302);
   }
   pageBar(listCount());
 }
 
+void chooseCity(int id) {
+  if (device::selectZone(id)) ui.screen = Screen::Clock;
+  else clockError = SaveFailed;
+}
+
+tm editableTime() {
+  tm value = {};
+  if (!device::localTime(value)) {
+    value.tm_year = atoi(__DATE__ + 7) - 1900;
+    value.tm_mday = 1;
+  }
+  return value;
+}
+
+void tapClock(int x, int y) {
+  if (y >= 375) {
+    if (ui.screen == Screen::CityMenu && x >= 301) {
+      listPage = 0;
+      ui.screen = Screen::Region;
+    } else ui.screen = ui.screen == Screen::Clock ? Screen::Settings : Screen::Clock;
+    return;
+  }
+  if (ui.screen == Screen::CityMenu) {
+    for (int i = 0; i < 3; ++i)
+      if (abs(x - center) <= 156 && abs(y - 146 - 85 * i) <= 32)
+        chooseCity(charm::quickCity(i, device::zone));
+    return;
+  }
+  if (ui.screen == Screen::Clock) {
+    if (abs(x - center) > 172) return;
+    if (abs(y - 125) <= 30) {
+      if (!device::setAutomatic(!device::automatic)) clockError = SaveFailed;
+    } else if (!device::automatic) {
+      if (abs(y - 196) <= 30) ui.screen = Screen::CityMenu;
+      else if (abs(y - 267) <= 30 || abs(y - 338) <= 30) {
+        if (device::zone < 0) { ui.screen = Screen::CityMenu; return; }
+        editor.start(y < 303, editableTime());
+        ui.screen = editor.date ? Screen::EditDate : Screen::EditTime;
+      }
+    }
+    return;
+  }
+  if (editor.adjust(x, y)) return;
+  if (abs(x - center) <= 156 && abs(y - 338) <= 29) {
+    time_t utc;
+    if (!charm::wallToUtc(editor.apply(editableTime()), device::zone, time(nullptr), utc))
+      clockError = InvalidTime;
+    else if (!device::setManualUtc(utc)) clockError = SaveFailed;
+    else ui.screen = Screen::Clock;
+  }
+}
+
 void tapPanel(int x, int y) {
+  clockError = -1;
   redraw = true;
   if (ui.screen == Screen::Password) {
     if (y >= 360) { ui.screen = Screen::WiFi; return; }
@@ -384,62 +495,59 @@ void tapPanel(int x, int y) {
     }
     return;
   }
-  if (ui.screen == Screen::Clock) {
-    if (y >= 381) ui.screen = Screen::Settings;
-    else if (y >= 119 && y < 173) device::setAutoTime(!device::autoTime);
-    else if (y >= 180 && y < 270) { ui.screen = Screen::Region; listPage = 0; }
-    else if (y >= 278 && y <= 333 && device::sync != device::Sync::Busy) device::syncNow();
+  if (ui.screen == Screen::Clock || ui.screen == Screen::EditDate ||
+      ui.screen == Screen::EditTime || ui.screen == Screen::CityMenu) {
+    tapClock(x, y);
     return;
   }
   if (ui.screen == Screen::Connection) {
     if (y >= 375) ui.screen = Screen::Settings;
-    else if (device::link != device::Link::Joining) {
-      if (y >= 202 && y <= 257) ui.screen = Screen::WiFi;
-      else if (device::savedName.length()) {
-        if (y >= 267 && y <= 321) ui.screen = Screen::Forget;
-        else if (y >= 325 && y < 375 && device::link != device::Link::Online) device::reconnect();
-      }
+    else if (device::link != device::Link::Joining && abs(x - center) <= 156) {
+      bool retry = device::savedName.length() && device::link != device::Link::Online;
+      if (abs(y - (retry ? 230 : 249)) <= 30) ui.screen = Screen::WiFi;
+      else if (device::savedName.length() && abs(y - (retry ? 296 : 322)) <= 30)
+        ui.screen = Screen::Forget;
+      else if (retry && y >= 332) device::reconnect();
     }
     return;
   }
   if (ui.screen == Screen::Forget) {
     if (y >= 375) ui.screen = Screen::Connection;
-    else if (y >= 247 && y < 302 && abs(x - center) < 140)
+    else if (abs(y - 288) <= 30 && abs(x - center) <= 156)
       ui.screen = device::forget() ? Screen::Settings : Screen::Connection;
     return;
   }
   if (ui.screen == Screen::Region || ui.screen == Screen::Cities || ui.screen == Screen::WiFi) {
     if (y >= 370) {
       ui.screen = ui.screen == Screen::WiFi ? Screen::Settings :
-                  ui.screen == Screen::Region ? Screen::Clock : Screen::Region;
+                  ui.screen == Screen::Region ? Screen::CityMenu : Screen::Region;
       listPage = ui.screen == Screen::Region ? region / 3 : 0;
     } else if (y >= 312) {
       if (x < 184 || x > 282) listPage = charm::pageStep(listPage, listCount(), x < center ? -1 : 1);
-    } else if (y >= 76 && y < 134 && abs(x - center) <= 159) {
-      if (ui.screen == Screen::WiFi) {
-        if (device::activeName.length()) ui.screen = Screen::Connection;
-        else { device::scan(); listPage = 0; }
-      } else if (ui.screen == Screen::Region) {
-        device::selectZone(-1);
-        ui.screen = Screen::Clock;
-      }
-    } else if (y >= 134 && abs(x - center) < 178) {
-      int pos = listPage * 3 + (y - 134) / 59;
-      if (pos >= listCount() || y >= 311) return;
-      if (ui.screen == Screen::Region) {
+    } else if (ui.screen != Screen::WiFi) {
+      if (abs(x - center) > 167 || y < 98 || y > 298) return;
+      int row = (y - 93) / 70;
+      int pos = listPage * 3 + row;
+      if (abs(y - 128 - row * 70) > 30 || pos >= listCount()) return;
+      if (ui.screen == Screen::Cities)
+        chooseCity(charm::cities[charm::regions[region].start + pos]);
+      else if (pos == 0) chooseCity(charm::zoneFromName("UTC"));
+      else {
         region = pos;
         ui.screen = Screen::Cities;
         listPage = 0;
-      } else if (ui.screen == Screen::Cities) {
-        device::selectZone(charm::cities[charm::regions[region].start + pos]);
-        ui.screen = Screen::Clock;
-      } else {
-        const auto& network = device::nearby[pos];
-        selected = network.name;
-        unsecured = network.open;
-        supported = network.supported;
-        ui.screen = Screen::Password;
       }
+    } else if (y >= 76 && y < 134 && abs(x - center) <= 159) {
+      if (device::activeName.length()) ui.screen = Screen::Connection;
+      else { device::scan(); listPage = 0; }
+    } else if (y >= 134 && abs(x - center) < 178) {
+      int pos = listPage * 3 + (y - 134) / 59;
+      if (pos >= listCount() || y >= 311) return;
+      const auto& network = device::nearby[pos];
+      selected = network.name;
+      unsecured = network.open;
+      supported = network.supported;
+      ui.screen = Screen::Password;
     }
     return;
   }
@@ -506,6 +614,9 @@ void draw(uint32_t now) {
     case Screen::Forget:
     case Screen::Connection: drawConnection(); break;
     case Screen::Clock: drawClock(); break;
+    case Screen::CityMenu: drawCityMenu(); break;
+    case Screen::EditDate:
+    case Screen::EditTime: drawEditor(); break;
     case Screen::Region:
     case Screen::Cities: drawZones(); break;
     case Screen::Level:

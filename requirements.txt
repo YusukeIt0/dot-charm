@@ -3,3 +3,4 @@ freetype-py==2.5.1
 uharfbuzz==0.57.0
 tzdata==2026.6
 platformio==6.1.18
+Babel==2.17.0

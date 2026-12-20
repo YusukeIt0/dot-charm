@@ -6,6 +6,7 @@
 #include <zlib.h>
 #include "typeface.h"
 #include "charm_assets.h"
+#include "zone.h"
 
 using namespace charm;
 static size_t decode(uint8_t *out, size_t capacity, const uint8_t *data, size_t size) {
@@ -57,6 +58,10 @@ int main() {
     return line;
   };
   for (int locale = 0; locale < 9; ++locale) {
+    for (auto name : cityNames[locale]) {
+      assert(*name);
+      while (*name) assert(font.lookup(nextChar(name), locale));
+    }
     for (auto &label : labels[locale]) {
       const char *p = label.text;
       while (*p) assert(font.lookup(nextChar(p), locale));

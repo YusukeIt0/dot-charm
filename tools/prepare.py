@@ -5,6 +5,7 @@ import json
 from array import array
 import sys
 
+import uharfbuzz as hb
 from font_pack import build_font
 from PIL import Image
 from zones import write_zones
@@ -12,7 +13,7 @@ from zones import write_zones
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "tools/labels.json").read_text(encoding="utf-8"))
 NETWORK = json.loads((ROOT / "tools/network.json").read_text(encoding="utf-8"))
-NET_SIZES = (25, 21, 22, 22, 20, 21, 23, 23, 23, 22, 20, 20, 20, 20, 21, 23, 21, 24, 21, 21, 22, 19, 21)
+NET_SIZES = (30, 21, 25, 25, 25, 21, 26, 25, 26, 24, 27, 21, 22, 22, 26, 26, 26, 26, 26, 22, 22)
 LOCALES = ("ja", "en", "ko", "zh-Hant", "zh-Hans", "fr", "de", "it", "es")
 SIZES = (27, 30, 28, 26, 26, 30, 34, 26, 26, 26, 26, 23, 24, 25, 25, 22, 24, 22)
 POSES = [(0, index) for index in range(6)] + [(6, index) for index in range(6)] + [(3, 2)]
@@ -29,7 +30,7 @@ def labels():
         for i, (text, px) in enumerate(zip(strings, sizes)):
             limit = 276 if i in (0, 2, 3) else 340
             if i >= 22:
-                limit = {23: 79, 27: 180, 31: 105, 36: 158, 38: 213, 41: 232}.get(i, 282)
+                limit = {23: 79, 27: 180, 36: 205, 37: 104, 38: 104, 39: 104, 42: 178}.get(i, 282)
             if i == 17:
                 limit = 232
             items.append(f"{{{json.dumps(text, ensure_ascii=False)},{px},{limit}}}")
@@ -64,7 +65,7 @@ def main():
     runtime.mkdir(exist_ok=True, mode=0o700)
     include = ROOT / "include"
     include.mkdir(exist_ok=True)
-    write_zones(include / "charm_zones.h")
+    write_zones(include / "charm_zones.h", LOCALES, hb.Face(args.font.read_bytes()).unicodes)
     data, spec = build_font(args.font, LOCALES)
     (runtime / "font.bin").write_bytes(data)
     (include / "charm_font.h").write_text(spec)
