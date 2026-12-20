@@ -18,7 +18,7 @@ This preview for the C152 StopWatch can join Wi-Fi and set its clock. The sample
 
 The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
 
-The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The sample view demonstrates the selected text size. Live history and arbitrary text rendering are outside this preview.
+The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The sample view demonstrates the selected text size. The keyboard, network names and clock share the same local font as the settings and conversation sample. The conversation is still a fixed example with no live history.
 
 ## Wi-Fi
 
