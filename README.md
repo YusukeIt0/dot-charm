@@ -33,7 +33,9 @@ c++ -std=c++11 -Wall -Wextra -Werror -Iinclude tests/interface.cpp -o .runtime/i
 pio run -e stopwatch
 ```
 
-The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet must be 1536 × 2288 with eight columns and eleven rows of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting. Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork.
+The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet must be 1536 × 2288 with eight columns and eleven rows of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
+
+Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing or removing artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
 
 ## Hardware precautions
 

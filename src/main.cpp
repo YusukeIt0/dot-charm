@@ -59,7 +59,8 @@ void companion(int y, int width, int pose) {
   }
   const auto *pixels = reinterpret_cast<const uint16_t *>(charm_atlas + petOffset)
                        + pose * 192 * 208;
-  uint16_t line[340];
+  // The atlas stores native RGB565. An untyped uint16_t row defaults to wire byte order.
+  lgfx::rgb565_t line[340];
   for (int row = 0; row < width * 208 / 192; ++row) {
     int source = row * 192 / width * 192;
     for (int col = 0; col < width; ++col) line[col] = pixels[source + col * 192 / width];
@@ -160,8 +161,8 @@ void draw(uint32_t now) {
             date.time.minutes < 60)
           snprintf(clock, sizeof(clock), "%02d:%02d", date.time.hours, date.time.minutes);
       }
-      ascii(clock, center, 54);
       companion(220, 320, pose);
+      ascii(clock, center, 54);
       micIcon();
       break;
     }
@@ -207,8 +208,8 @@ void draw(uint32_t now) {
     case Screen::Level:
       frame.drawCircle(center, center, 224, mint);
       frame.drawCircle(center, center, 225, mint);
-      label(metering ? MicTest : MicError, center, 62);
       companion(203, 256, 6 + pose);
+      label(metering ? MicTest : MicError, center, 62);
       for (int column = -6; column <= 6; ++column) {
         int height = 4 + level * (9 - abs(column)) / 10;
         frame.fillRoundRect(230 + column * 12, 342 - height / 2, 7, height, 3, mint);
