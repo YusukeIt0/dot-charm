@@ -14,7 +14,7 @@ This preview for the C152 StopWatch can join Wi-Fi and set its clock. The sample
 | Release | Stop the meter and return to the previous screen |
 | Swipe down | Open settings |
 | Settings → Wi-Fi | Pick a 2.4 GHz network or manage the saved connection |
-| Settings → Date & time | View local time, change time zone or sync now |
+| Settings → Date & time | Use automatic settings or edit the city, date and time |
 
 The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
 
@@ -28,15 +28,17 @@ The lower row responds on contact. **ABC** toggles case, **123** selects numbers
 
 If touches consistently land away from their displayed targets, swipe down to Settings and hold its heading for one second. Tap the center of each of the four highlighted dots in order. A consistent set of readings applies a local correction and returns home. Inconsistent samples repeat the check. Yellow cancels without changing the saved calibration. No keyboard coordinates are logged. A network that requires a browser sign-in or enterprise credentials is outside this preview.
 
-The watch saves one network name and password in local non-volatile storage after the selected network assigns an IP address. An unsuccessful join preserves the last working entry. On power-up the watch tries that entry and retries if the connection drops. To stop reconnecting, select **Forget** in the Wi-Fi status screen and confirm. This removes the saved entry without securely erasing the entire flash. On a device without flash encryption, someone with physical access may read saved credentials. Keep flash dumps private. USB status excludes network names and secrets.
+The watch saves one network name and password in local non-volatile storage after the selected network assigns an IP address. The Wi-Fi screen shows the connection state without a separate saved indicator. An unsuccessful join preserves the last working entry. On power-up the watch tries that entry and retries if the connection drops. To stop reconnecting, select **Forget** in the Wi-Fi status screen and confirm. This removes the saved entry without securely erasing the entire flash. On a device without flash encryption, someone with physical access may read saved credentials. Keep flash dumps private. USB status excludes network names and secrets.
 
 ## Date and time
 
-Automatic time and automatic zone selection are enabled by default. After connecting, the watch asks [Google Public NTP](https://developers.google.com/time/faq) for UTC and uses the [World Time API by Time.Now](https://time.now) over HTTPS for the time zone. The latter sees the public IP of the connection. The watch sends no Wi-Fi credentials, access point list, coordinates or audio to these services. Automatic updates repeat every six hours and after reconnection. A failed sync is retried after five minutes. **Sync now** requests a fresh time even with automatic time disabled.
+**Automatic** is on by default. The watch shows local time, date and city. After connecting, it requests UTC from [Google Public NTP](https://developers.google.com/time/faq) and a time zone from the [World Time API by Time.Now](https://time.now) over HTTPS. The latter sees the public IP of the connection. The watch sends no Wi-Fi credentials, access point list, coordinates or audio to these services. Updates run in the background after reconnecting and every six hours. A failed update is retried after five minutes.
 
-VPNs and roaming can put the network exit in another region. Tap the time zone row and pick a region and city for a manual override. This stops automatic IP lookups until **Auto** is selected again. If the lookup fails, the last known zone stays in use. On first use, **Select zone** means UTC is available but no zone has been determined yet. **Time not set** means no usable time is available.
+If roaming or a VPN causes a wrong time zone, switch **Automatic** off and select **City**. Changing the city preserves UTC and adjusts the local date and time. Tap the ellipsis for the full list by region or UTC. The first page shows three shortcuts and includes the current selection. City names use local translations where available.
 
-The firmware stores UTC on the RTC and applies zone offsets when drawing the clock. It can keep time offline while the clock has power. The build derives local offset changes from the pinned [IANA time zone data](https://www.iana.org/time-zones) for 2025 through early January 2038, limited by the SDK's signed 32-bit time. Changes to future daylight saving rules require updated zone data and a rebuild.
+In manual mode, use **Date** or **Time**, tap the arrows and choose **Done** to save. **Back** discards the edit. If the city is unknown, select it first. The supported editing years are 2025–2037. During daylight saving changes, a nonexistent time is rejected and a repeated time uses the current offset when possible. Turning **Automatic** back on resumes both network updates and keeps the previous clock until a new reading arrives.
+
+The switch and city persist on the watch. An older preview with either automatic setting disabled starts in manual mode. The RTC stores UTC and keeps time offline while powered. The build derives local offsets from the pinned IANA data through early January 2038, limited by the SDK's signed 32-bit time. Changes to future daylight saving rules require updated zone data and a rebuild.
 
 ## Pull request checks
 

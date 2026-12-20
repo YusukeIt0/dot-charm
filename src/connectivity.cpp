@@ -18,7 +18,7 @@ AccessPoint nearby[maxNetworks];
 int found = 0;
 Link link = Link::Offline;
 Sync sync = Sync::Idle;
-bool autoTime = true, autoZone = true;
+bool automatic = true;
 int zone = -1;
 String savedName, activeName;
 
@@ -46,12 +46,13 @@ void receivedTime(timeval* value) {
   }
 }
 
-void rememberUtc(time_t epoch) {
+bool rememberUtc(time_t epoch) {
   tm utc = {};
   gmtime_r(&epoch, &utc);
-  if (M5.Rtc.setDateTime(m5::rtc_datetime_t(utc)) && prefs && !prefs->getBool("utcRTC", false))
-    prefs->putBool("utcRTC", true);
+  if (!M5.Rtc.setDateTime(m5::rtc_datetime_t(utc))) return false;
+  if (prefs && !prefs->getBool("utcRTC", false) && !prefs->putBool("utcRTC", true)) return false;
   synced = true;
+  return true;
 }
 
 // Only retain the validated IANA zone index. Never log a response or a network identifier.
@@ -107,7 +108,8 @@ void cancelSync() {
   sync = Sync::Idle;
 }
 
-void startSync(bool clock) {
+void startSync() {
+  if (!automatic) return;
   if (!WiFi.isConnected()) {
     sync = Sync::Failed;
     return;
@@ -116,14 +118,14 @@ void startSync(bool clock) {
   syncStart = lastSync = millis();
   sync = Sync::Busy;
   zoneError = false;
-  if (clock && timeResults) {
+  if (timeResults) {
     xQueueReset(timeResults);
     waitingTime = true;
     sntp_set_time_sync_notification_cb(receivedTime);
     configTime(0, 0, "time.google.com", "time1.google.com");
   }
-  waitingZone = autoZone;
-  if (clock && !timeResults) zoneError = true;
+  waitingZone = true;
+  if (!timeResults) zoneError = true;
 }
 
 void pollClock(uint32_t now) {
@@ -131,13 +133,12 @@ void pollClock(uint32_t now) {
   if (waitingTime && xQueueReceive(timeResults, &epoch, 0)) {
     esp_sntp_stop();
     waitingTime = false;
-    if (charm::validEpoch(epoch)) rememberUtc(epoch);
-    else zoneError = true;
+    if (!charm::validEpoch(epoch) || !rememberUtc(epoch)) zoneError = true;
   }
   ZoneResult result;
   if (zoneResults && xQueueReceive(zoneResults, &result, 0)) {
     lookupActive = false;
-    if (result.generation == generation && waitingZone && autoZone) {
+    if (result.generation == generation && waitingZone && automatic) {
       if (result.index >= 0) {
         if (zone != result.index && prefs) prefs->putString("zone", charm::zones[result.index].name);
         zone = result.index;
@@ -206,8 +207,9 @@ void begin(Preferences* storage) {
   setenv("TZ", "UTC0", 1);
   tzset();
   if (!prefs) return;
-  autoTime = prefs->getBool("autoTime", true);
-  autoZone = prefs->getBool("autoZone", true);
+  // Respect a manual choice made with either legacy switch.
+  automatic = prefs->getBool("automatic", prefs->getBool("autoTime", true) &&
+                                         prefs->getBool("autoZone", true));
   zone = charm::zoneFromName(prefs->getString("zone", "").c_str());
   if (prefs->getBool("utcRTC", false)) {
     auto date = M5.Rtc.getDateTime();
@@ -279,7 +281,7 @@ void poll(uint32_t now) {
         else link = Link::SaveError;
       }
       pending.clear();
-      if (autoTime || autoZone) startSync(autoTime);
+      if (automatic) startSync();
     } else if (now - joinStart >= 18000) {
       link = Link::Failed;
       WiFi.disconnect(false, true);
@@ -295,30 +297,32 @@ void poll(uint32_t now) {
     reconnect();
   }
   if ((link == Link::Online || link == Link::SaveError) &&
-      sync != Sync::Busy && (autoTime || autoZone) &&
-      now - lastSync >= (sync == Sync::Failed ? 300000u : 21600000u)) startSync(autoTime);
+      sync != Sync::Busy && automatic &&
+      now - lastSync >= (sync == Sync::Failed ? 300000u : 21600000u)) startSync();
   pollClock(millis());
 }
 
-void syncNow() { startSync(true); }
-void setAutoTime(bool enabled) {
-  autoTime = enabled;
-  if (prefs) prefs->putBool("autoTime", enabled);
+bool setAutomatic(bool enabled) {
+  if (!prefs || !prefs->putBool("automatic", enabled)) return false;
   cancelSync();
-  if (enabled && WiFi.isConnected()) startSync(true);
+  automatic = enabled;
+  if (enabled && WiFi.isConnected()) startSync();
+  return true;
 }
-void selectZone(int id) {
-  if (id >= charm::zoneCount) return;
-  autoZone = id < 0;
-  if (prefs) prefs->putBool("autoZone", autoZone);
-  if (!autoZone) {
-    zone = id;
-    if (prefs) prefs->putString("zone", charm::zones[id].name);
-  }
-  ++generation;
-  waitingZone = false;
-  if (autoZone && WiFi.isConnected()) startSync(autoTime);
+
+bool selectZone(int id) {
+  if (automatic || id < 0 || id >= charm::zoneCount || !prefs) return false;
+  if (zone != id && !prefs->putString("zone", charm::zones[id].name)) return false;
+  zone = id;
+  return true;
 }
+
+bool setManualUtc(time_t epoch) {
+  if (automatic || !charm::validEpoch(epoch) || !rememberUtc(epoch)) return false;
+  setUtc(epoch);
+  return true;
+}
+
 bool localTime(tm& out) {
   if (!synced || zone < 0) return false;
   time_t utc = time(nullptr);
