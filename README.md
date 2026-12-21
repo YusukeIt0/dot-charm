@@ -95,6 +95,10 @@ The runner copies source files into a temporary directory. It includes new non-i
 
 New public issues and ready pull requests to `main` get a static review from **charmsweeper**. New PR commits request a fresh review. Maintainers with write access can comment `/charm review` to repeat it after edits or new evidence. The result updates one comment. Never post credentials, personal data, private artwork, recordings or flash backups.
 
+When there are findings, the comment starts with severity counts. **High** covers data loss, privacy or security failures and blocked core use without recovery. **Medium** covers impaired behavior with a workaround or recoverable failures. **Low** covers minor, concrete problems. Each finding gives the trigger, user impact, suggested fix and a way to verify it. PR findings cite a file and line. Issues can omit unknown locations. The reviewer lists next steps and limitations separately when relevant.
+
+All three levels require resolution before merging. An incomplete or failed review also blocks the merge check.
+
 The reviewer uses Claude Opus 5.5 through a separate Claude subscription token. Reviews consume subscription usage. There is no API key fallback. No credentials or review software are required on the watch or in the Mac app.
 
 For maintainers, install the private `charmsweeper` GitHub App on this repository only with Issues and Pull requests read/write and no webhook. Use the Mac stopwatch icon from `mac/Icon.swift`. Set the Actions variable `CHARMSWEEPER_CLIENT_ID` and secrets `CHARMSWEEPER_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` using [subscription authentication](https://code.claude.com/docs/en/github-actions). Only the publisher requests a short-lived App token. It requests Pull requests write access only for PRs. The app needs no Contents write access. Keep all credentials out of comments, logs and the checkout.
