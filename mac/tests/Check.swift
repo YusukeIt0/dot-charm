@@ -264,7 +264,42 @@ private final class SampleStore: DotStore, @unchecked Sendable {
 }
 
 extension Check {
+    @MainActor static func checkDraftRecovery() async {
+        let suite = "DraftTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let setup = Setup(defaults: defaults)
+        let network = Connection(defaults: defaults)
+        let store = SampleStore()
+        let form = DotForm(store: store)
+        setup.bind(network, form)
+        defaults.set(true, forKey: "ResumeNetwork")
+        network.accept(Update(state: .ready))
+        setup.finishWatch(.current, beganReady: true)
+        setup.showDot()
+        await form.open()
+
+        let id = "tunnel_" + String(repeating: "d", count: 24)
+        let key = "sk-" + String(repeating: "k", count: 32)
+        for (step, value) in [(DotStep.tunnel, id), (.key, key)] {
+            precondition(form.step == step)
+            form.input = value
+            for state in [Stage.offline, .checking, .retry, .ready] {
+                network.accept(Update(state: state))
+                precondition(setup.page == .dot && form.step == step && form.input == value)
+                precondition(!setup.enabled && form.session.status == .idle && store.pair == nil)
+            }
+            if step == .tunnel { await form.advance() }
+        }
+        network.accept(Update(state: .offline))
+        form.back { preconditionFailure() }
+        precondition(form.step == .tunnel && form.input == id)
+        form.back { setup.showWiFi() }
+        precondition(setup.page == .network && form.input.isEmpty && store.pair == nil)
+    }
+
     @MainActor static func checkHome() async {
+        await checkDraftRecovery()
         let suite = "HomeTests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }

@@ -176,6 +176,9 @@ final class Setup: ObservableObject {
     }
 
     func networkChanged(_ stage: Stage, _ dot: DotForm) {
+        // First-time entry is local, too. Keep the open form and its in-memory
+        // draft on both loss and restoration of the relay connection.
+        if page == .dot && (dot.step == .tunnel || dot.step == .key) { return }
         if stage != .ready {
             // A local settings edit can finish reading even if the network drops.
             if !editing { pending?.cancel() }
@@ -329,7 +332,11 @@ final class Setup: ObservableObject {
     }
 
     func showWiFi() {
-        guard ready, watch.verified || paired else { return }
+        guard ready else {
+            if page == .dot && !stopped { showNetwork() }
+            return
+        }
+        guard watch.verified || paired else { return }
         defaults.set(true, forKey: Self.paired)
         maintenance = false
         page = .wifi
