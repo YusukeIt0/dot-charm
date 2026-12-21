@@ -253,6 +253,27 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(r.Blocked):
                 r.check(7)
 
+    def test_conflicting_fields_inside_one_finding_block_the_review(self):
+        # Both values are valid individually. A permissive parser could
+        # silently display a lower severity or attribute the wrong line.
+        for key, replacement in [("severity", "low"), ("line", 1)]:
+            with self.subTest(field=key):
+                item = json.dumps(finding(severity="high"))
+                duplicate = item[:-1] + ", " + json.dumps(key) + ": " + json.dumps(replacement) + "}"
+                payload = result(finding(severity="high")).replace(item, duplicate)
+                self.assertEqual(json.loads(payload)["findings"][0][key], replacement)
+                self.assertEqual(r.format_result("success", payload, "pull request")[0], "failed")
+
+    def test_all_six_findings_survive_at_the_schema_limit(self):
+        levels = ["low", "high", "medium"] * 2
+        items = [finding(title=f"Problem {i}", severity=level) for i, level in enumerate(levels)]
+        state, body = r.format_result("success", result(*items), "pull request")
+        self.assertEqual(state, "findings")
+        for level in set(levels):
+            self.assertIn(f"**{level.title()} 2**", body)
+        for item in items:
+            self.assertEqual(body.count("**" + item["title"] + "**"), 1)
+
     def test_severity_counts_order_and_details(self):
         items = [finding(severity=level, title=title) for level, title in
                  [("low", "First"), ("medium", "Second"), ("high", "Third"), ("low", "Fourth")]]
