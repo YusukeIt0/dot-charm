@@ -30,6 +30,7 @@ jobs:
       number: ${{ steps.select.outputs.number }}
       signature: ${{ steps.select.outputs.signature }}
       source: ${{ steps.select.outputs.source }}
+      kind: ${{ steps.select.outputs.kind }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -142,6 +143,8 @@ jobs:
           client-id: ${{ vars.CHARMSWEEPER_CLIENT_ID }}
           private-key: ${{ secrets.CHARMSWEEPER_PRIVATE_KEY }}
           permission-issues: write
+          # A PR timeline comment also needs pull request access.
+          permission-pull-requests: ${{ needs.select.outputs.kind == 'pull request' && 'write' || '' }}
       - name: Publish the verified comment
         env:
           GH_TOKEN: ${{ github.token }}

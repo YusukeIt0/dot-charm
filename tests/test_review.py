@@ -8,6 +8,20 @@ from tools import review as r
 
 
 class PublishingTests(unittest.TestCase):
+    def test_error_reports_only_phase_and_http_status(self):
+        with patch.dict(os.environ, {"PUBLISHER": r.APP, "PUBLISH_TOKEN": "publisher"}), \
+                patch.object(r.subprocess, "run") as request:
+            request.return_value.returncode = 1
+            request.return_value.stderr = b"gh: private server text (HTTP 403)"
+            with self.assertRaises(r.Blocked) as caught:
+                r.api("issues/7/comments", method="POST", body={"body": "private input"})
+            self.assertEqual(str(caught.exception),
+                             "GitHub comment publication failed (HTTP 403). Check access and input limits.")
+            request.return_value.stderr = b"gh: private details"
+            with self.assertRaises(r.Blocked) as caught:
+                r.api("issues/7")
+            self.assertEqual(str(caught.exception), "GitHub read failed. Check access and input limits.")
+
     def test_only_app_token_can_write_only_comments(self):
         with patch.dict(os.environ, {"PUBLISHER": "charmsweeper", "PUBLISH_TOKEN": "publisher",
                                     "GH_TOKEN": "reader"}), patch.object(r.subprocess, "run") as request:
@@ -103,6 +117,18 @@ class ReviewTests(unittest.TestCase):
             self.assertIsNone(r.match_request(dict(self.signal, **changed)))
         self.pr["draft"] = True
         self.assertIsNone(r.match_request(self.signal))
+
+    def test_publisher_scope_uses_the_fetched_item(self):
+        self.permission = "write"
+        event = dict(issue=dict(number=7), sender=self.actor, action="created",
+                     comment=dict(body=r.COMMAND, user=self.actor))
+        r.select("workflow_run", dict(sender=self.actor, workflow_run=self.signal))
+        self.assertEqual(self.values.pop("kind"), "pull request")
+        r.select("issue_comment", event)
+        self.assertEqual(self.values.pop("kind"), "pull request")
+        del self.item["pull_request"]
+        r.select("issue_comment", event)
+        self.assertEqual(self.values.pop("kind"), "issue")
 
     def test_public_limit_and_command_authority(self):
         event = dict(issue=dict(number=7), sender=self.actor, action="opened")
