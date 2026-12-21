@@ -7,31 +7,33 @@ using namespace charm;
 
 void motion() {
   Orientation o;
-  uint32_t now = 0xfffffe00u;
+  uint32_t now = 0xfffffe00u - 1500;
   auto sample = [&](float x, float y, float z) {
     now += 100;
     assert(o.due(now, Screen::Home, false, false));
     return o.sample(x, y, z);
   };
-  for (int i = 0; i < 10; ++i) assert(!sample(0, -1, 0));
-  assert(!o.inverted && sample(0, -1, 0) && o.inverted);  // millis wrap
+  // C152 measurements in sensor coordinates. Do not treat Y as screen up.
+  for (int i = 0; i < 15; ++i) assert(!sample(0, -1, 0));
+  for (int i = 0; i < 10; ++i) assert(!sample(1.01f, -.12f, -.09f));
+  assert(!o.inverted && sample(1.02f, -.12f, -.01f) && o.inverted);  // millis wrap
   for (int i = 0; i < 30; ++i) assert(!sample(0, 0.10f, 0.99f));  // flat
-  for (int i = 0; i < 30; ++i) assert(!sample(1, 0, 0));          // on edge
-  for (int i = 0; i < 30; ++i) assert(!sample(0, 1.5f, 0));       // jolts
-  for (int i = 0; i < 30; ++i) assert(!sample(i % 2 ? .3f : -.3f, .95f, 0));
+  for (int i = 0; i < 30; ++i) assert(!sample(0, 1, 0));          // on edge
+  for (int i = 0; i < 30; ++i) assert(!sample(-1.5f, 0, 0));       // jolts
+  for (int i = 0; i < 30; ++i) assert(!sample(-.95f, i % 2 ? .3f : -.3f, 0));
   assert(o.inverted && !sample(0, 0, 0));
 
   for (int lock = 0; lock < 4; ++lock) {
-    for (int i = 0; i < 10; ++i) assert(!sample(0, 1, 0));
+    for (int i = 0; i < 10; ++i) assert(!sample(-1, 0, 0));
     Screen s = lock == 2 ? Screen::Level : lock == 3 ? Screen::Calibrate : Screen::Home;
     assert(!o.due(now + 5, s, lock == 0, lock == 1));
   }
-  assert(!sample(0, 1, 0));
+  assert(!sample(-1, 0, 0));
   now += 1100;
-  assert(!sample(0, 1, 0)); // a missing second cannot complete a turn
+  assert(!sample(-1, 0, 0)); // a missing second cannot complete a turn
   assert(!sample(0, 0, 0));
-  for (int i = 0; i < 10; ++i) assert(!sample(.02f, .92f, .37f));
-  assert(o.inverted && sample(0, .93f, .36f) && !o.inverted);
+  for (int i = 0; i < 10; ++i) assert(!sample(-.81f, -.03f, .55f));
+  assert(o.inverted && sample(-.83f, -.01f, .53f) && !o.inverted);
 }
 
 void touch(int extent, bool flipped, int scale) {

@@ -32,13 +32,13 @@ struct Orientation {
     return true;
   }
 
-  // Acceleration in g, with positive Y upright. Require a near-vertical
-  // direction and a quiet second, not just two opposite readings a second apart.
+  // On the C152, M5Unified reports about +1 g on X with the strap hole
+  // at the top, and -1 g upright. Y runs across the screen.
   bool sample(float x, float y, float z) {
     const float length2 = x*x + y*y + z*z;
-    const float opposite = inverted ? y : -y;
+    const float opposite = inverted ? -x : x;
     if (!(length2 >= 0.8f*0.8f && length2 <= 1.2f*1.2f &&
-          opposite > 0 && y*y >= 0.60f * length2)) {
+          opposite > 0 && x*x >= 0.60f * length2)) {
       pending = false;
       return false;
     }
