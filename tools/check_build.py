@@ -6,9 +6,11 @@ from struct import unpack_from
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = 0x8000
 FONT = 0x10000
+HISTORY = 0x9a0000
 APP = 0xa10000
 LAYOUT = [
-    (1, 0x40, FONT, 0x9c0000, b"typeface"),
+    (1, 0x40, FONT, HISTORY - FONT, b"typeface"),
+    (1, 0x41, HISTORY, 192 * 1024, b"history"),
     (1, 2, 0x9d0000, 0x6000, b"nvs"),
     (1, 3, 0x9e0000, 0x10000, b"coredump"),
     (0, 0, APP, 0x3e0000, b"charm"),
@@ -21,7 +23,8 @@ def check_build(root=ROOT):
     font = (root / ".runtime/font.bin").read_bytes()
     app = (build / "firmware.bin").read_bytes()
     sprite = (root / ".runtime/atlas.bin").read_bytes()
-    if len(table) != 3072 or table[128:130] != b"\xeb\xeb":
+    end = len(LAYOUT) * 32
+    if len(table) != 3072 or table[end:end+2] != b"\xeb\xeb":
         raise ValueError("Unexpected partition table")
     for i, expected in enumerate(LAYOUT):
         magic, kind, subtype, start, size, name, flags = unpack_from("<HBBII16sI", table, i * 32)

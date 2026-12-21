@@ -4,6 +4,9 @@
 #include "connectivity.h"
 #include "clock_editor.h"
 #include "interface.h"
+#include "conversation.h"
+#include "watch_history.h"
+#include <new>
 #include "standby.h"
 #include "charm_assets.h"
 #include "typeface.h"
@@ -150,18 +153,61 @@ void item(int y, int index, bool selected = false, int locale = -1) {
   label(index, center, y, selected ? mint : TFT_WHITE, gray, locale);
 }
 
-void sample() {
-  companion(87, 140, 12);
-  label(Example, center, 166, mint);
-  for (int side = 0; side < 2; ++side) {
-    int index = (ui.size ? 16 + 2 * ui.size : int(Question)) + side;
-    const auto &run = labels[ui.language][index];
-    int width = typeface.measure(run.text, ui.language, run.size, run.limit).width + 32;
-    int x = side ? 48 : 418 - width;
-    int y = 228 + 79 * side;
-    uint16_t bg = side ? gray : mint;
-    frame.fillRoundRect(x, y - 31, width, 62, 28, bg);
-    label(index, x + width / 2, y, side ? TFT_WHITE : ink, bg);
+charm::Conversation* chat = nullptr;
+charm::Scroll scroll;
+bool chatReady = false, clearError = false;
+
+void openConversation() {
+  const auto* history = device::history();
+  if (!chat) {
+    void* memory = ps_malloc(sizeof(charm::Conversation));
+    if (memory) chat = new (memory) charm::Conversation;
+  }
+  chatReady = history && chat && chat->build(*history, typeface, ui.language, ui.size);
+  scroll.layout(chatReady ? chat->height : 0, true);
+}
+
+void drawConversation() {
+  using namespace charm;
+  const auto& copy = historyCopy[ui.language];
+  if (!chatReady || !chat->count) {
+    companion(158, 132, 12);
+    textLine(chatReady ? copy.empty : copy.error, center, 288, 26);
+    return;
+  }
+  // The Pet and title stay clear of the scrolling, clipped message area.
+  companion(27, 38, 12);
+  const char* title = chat->example ? labels[ui.language][Example].text : copy.title;
+  textLine(title, center, 58, 19, mint, TFT_BLACK, 210);
+  frame.setClipRect(0, chatTop, frame.width(), chatHeight);
+  int origin = chatTop + std::max(0, chatHeight - chat->height) - scroll.position;
+  for (int i = 0; i < chat->count; ++i) {
+    const auto& b = chat->bubbles[i];
+    int y = origin + b.top;
+    if (y >= chatBottom) break;
+    if (y + b.height <= chatTop) continue;
+    const bool answer = i % 2;
+    int x = answer ? 70 : 396 - b.width;
+    uint16_t bg = answer ? gray : mint;
+    frame.fillRoundRect(x, y, b.width, b.height, 21, bg);
+    int first = std::max(0, (chatTop - y - 10) / chat->pitch);
+    for (int j = first; j < b.lines; ++j) {
+      int cy = y + 10 + j * chat->pitch + chat->pitch / 2;
+      if (cy - chat->pitch / 2 >= chatBottom) break;
+      char line[Conversation::lineBytes + 1];
+      chat->line(b, j, line);
+      textLine(line, x + 16, cy, chat->pixels, answer ? TFT_WHITE : ink, bg,
+               b.width - 32, ui.language, Alignment::Left);
+    }
+  }
+  frame.clearClipRect();
+  if ((scroll.dragging || scroll.velocity) && scroll.end()) {
+    const int bar = std::max(18, 260 * chatHeight / chat->height);
+    int top = 103 + (260 - bar) * scroll.position / scroll.end();
+    for (int y = top; y < top + bar; ++y) {
+      int dx = int(sqrtf(224 * 224 - (y - center) * (y - center)));
+      frame.drawFastHLine(center + dx, y, 3, pale);
+    }
   }
 }
 
@@ -530,6 +576,17 @@ void tapClock(int x, int y) {
 void tapPanel(int x, int y) {
   clockError = -1;
   redraw = true;
+  if (ui.screen == Screen::ClearHistory) {
+    if (y >= 365) ui.screen = Screen::Settings;
+    else if (abs(y - 281) <= 29 && abs(x - center) <= 151) {
+      clearError = !device::clearHistory();
+      if (!clearError) {
+        chatReady = false;
+        ui.screen = Screen::Settings;
+      }
+    }
+    return;
+  }
   if (ui.screen == Screen::Password) {
     if (y >= 360) { ui.screen = Screen::WiFi; return; }
     if (supported && unsecured && y >= 192 && y <= 248 && abs(x - center) < 125) {
@@ -628,17 +685,28 @@ void draw(uint32_t now) {
       }
       break;
     }
-    case Screen::Sample: sample(); break;
+    case Screen::Conversation: drawConversation(); break;
     case Screen::Settings:
-      companion(63, 102, pose);
-      label(Settings, center, 126);
-      button(center, 174, 310, -1);
-      textLine("Wi-Fi", center, 174, 28, TFT_WHITE, gray);
-      if (device::link == device::Link::Online) frame.fillCircle(356, 174, 5, mint);
-      button(center, 238, 310, Language);
-      button(center, 302, 310, TextSize);
-      button(center, 366, 310, DateTime);
+      companion(47, 72, pose);
+      label(Settings, center, 91);
+      button(center, 145, 282, -1);
+      textLine("Wi-Fi", center, 145, 28, TFT_WHITE, gray);
+      if (device::link == device::Link::Online) frame.fillCircle(346, 145, 5, mint);
+      button(center, 205, 282, Language);
+      button(center, 265, 282, TextSize);
+      button(center, 325, 282, DateTime);
+      button(center, 385, 282, -1);
+      textLine(charm::historyCopy[ui.language].clear, center, 385, 25, TFT_WHITE, gray, 256);
       break;
+    case Screen::ClearHistory: {
+      const auto& copy = charm::historyCopy[ui.language];
+      companion(94, 108, 12);
+      textLine(clearError ? copy.error : copy.confirm, center, 193, 28);
+      button(center, 281, 302, -1);
+      textLine(copy.clear, center, 281, 25, 0xfacb, gray, 276);
+      label(Back, center, 393, mint);
+      break;
+    }
     case Screen::Language:
       companion(50, 83, pose);
       label(Language, center, 106);
@@ -693,13 +761,12 @@ void draw(uint32_t now) {
 int startX = 0, startY = 0;
 bool touching = false;
 void handleInput(uint32_t now) {
-  if (M5.BtnA.isPressed()) {
-    ui.home();
+  if (ui.buttons(now, M5.BtnA.isPressed(), M5.BtnB.isPressed())) {
     touching = false;
+    scroll.stop();
+    keyboard.cancel();
     return;
   }
-  if (M5.BtnB.wasPressed()) ui.pressButton(now);
-  if (M5.BtnB.wasReleased()) ui.releaseButton(now);
   auto detail = M5.Touch.getDetail();
   if (ui.screen == Screen::Calibrate) {
     if (detail.wasPressed() && int32_t(now - readyAt) >= 0) {
@@ -719,9 +786,16 @@ void handleInput(uint32_t now) {
   }
   int x = alignment.x(detail.x);
   int y = alignment.y(detail.y);
+  if (ui.screen == Screen::Conversation) {
+    if (detail.wasPressed()) scroll.press(y, now);
+    else if (detail.isPressed()) scroll.move(y, now);
+    if (detail.wasReleased()) scroll.release(now);
+    if (detail.isPressed() || detail.wasReleased() || scroll.tick(now)) redraw = true;
+    return;
+  }
   if (ui.screen == Screen::Settings && detail.isPressed() && detail.distanceX() > -25 &&
       detail.distanceX() < 25 && detail.distanceY() > -25 && detail.distanceY() < 25 &&
-      y < 140 && abs(x - center) < 105 && now - detail.base_msec >= 900) {
+      y < 115 && abs(x - center) < 105 && now - detail.base_msec >= 900) {
     ui.screen = Screen::Calibrate;
     step = 0;
     readyAt = now + 250;
@@ -757,7 +831,6 @@ void handleInput(uint32_t now) {
       redraw = true;
     }
     if (old != keyboard.candidate) redraw = true;
-    ui.tick(now);
     return;
   }
   if (detail.wasPressed()) {
@@ -767,10 +840,8 @@ void handleInput(uint32_t now) {
   }
   if (touching && detail.wasReleased()) {
     touching = false;
-    if (y - startY > 60 && abs(x - startX) < y - startY) ui.swipeDown();
-    else if (abs(x - startX) < 24 && abs(y - startY) < 24) tapPanel(startX, startY);
+    if (abs(x - startX) < 24 && abs(y - startY) < 24) tapPanel(startX, startY);
   }
-  ui.tick(now);
 }
 }  // namespace
 
@@ -800,6 +871,8 @@ void setup() {
   }
   device::begin(persistent ? &prefs : nullptr);
   draw(millis());
+  // Mount once at startup so a layout problem is visible during USB verification.
+  device::history();
 }
 
 void loop() {
@@ -813,6 +886,8 @@ void loop() {
   handleInput(now);
   if (ui.screen != before.screen) {
     if (before.screen == Screen::Level) stopMeter();
+    if (ui.screen == Screen::Conversation) openConversation();
+    if (ui.screen == Screen::ClearHistory) clearError = false;
     if (before.screen == Screen::WiFi) device::leaveScan();
     if (before.screen == Screen::Password) {
       controlFeedback = false;
@@ -837,6 +912,7 @@ void loop() {
     lastDraw = now;
   }
   if (now - reported >= 2500) {
+    if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
     if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, hasPet,

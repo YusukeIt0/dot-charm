@@ -1,0 +1,186 @@
+#include "conversation.h"
+#include <cassert>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <vector>
+#include <zlib.h>
+
+using namespace charm;
+
+struct MemoryStore {
+  std::map<uint32_t, std::vector<uint8_t>> records;
+  bool failWrite = false, failErase = false;
+  bool list(uint32_t* keys, size_t cap, size_t& count) {
+    for (auto it = records.rbegin(); it != records.rend(); ++it) {
+      if (count == cap) return false;
+      keys[count++] = it->first;
+    }
+    return true;
+  }
+  bool read(uint32_t id, void* data, size_t& size) {
+    const auto& record = records.at(id);
+    if (record.empty() || record.size() > size) return false;
+    size = record.size();
+    memcpy(data, record.data(), size);
+    return true;
+  }
+  bool write(uint32_t id, const uint8_t* data, size_t n) {
+    if (failWrite) return false;
+    assert(!records.count(id));
+    records[id].assign(data, data + n);
+    return true;
+  }
+  bool erase(uint32_t id) { return !failErase && records.erase(id) == 1; }
+  bool clear() {
+    if (failErase) return false;
+    records.clear();
+    return true;
+  }
+};
+
+static History history;
+static Conversation chat;
+
+void retention() {
+  MemoryStore store;
+  assert(history.restore(store) && !history.bytes());
+  std::string reply;
+  for (int i = 0; i < 499; ++i) reply += "字";
+  for (int i = 1; i <= 1000; ++i)
+    assert(history.append(store, "問", reply.c_str(), i + 100));
+  assert(store.records.size() > 90 && store.records.size() <= 105);
+  printf("500 Japanese characters per turn: %zu retained after 1000\n", store.records.size());
+  History reboot;
+  assert(reboot.restore(store) && reboot.bytes() == history.bytes());
+  size_t index = 0;
+  for (size_t offset = 0; offset < reboot.bytes();) {
+    Turn t = reboot.at(offset);
+    assert(t.header.sequence == 1001 - store.records.size() + index);
+    assert(t.header.utc == t.header.sequence + 100);
+    assert(!strcmp(t.question, "問") && reply == t.answer);
+    offset += t.bytes();
+    ++index;
+  }
+  assert(index == store.records.size());
+  auto previous = store.records;
+  store.failWrite = true;
+  assert(!history.append(store, "Question", "Answer", 0));
+  store.failWrite = false;
+  assert(!history.append(store, "X", std::string(maxTurnBytes, 'z').c_str(), 0));
+  assert(store.records == previous && history.bytes() == reboot.bytes());
+  // Power loss after committing a new exchange but before removing the oldest.
+  store.failErase = true;
+  assert(!history.append(store, "問", reply.c_str(), 1101));
+  assert(!history.available() && store.records.size() == index + 1);
+  store.failErase = false;
+  assert(reboot.restore(store) && store.records.size() == index);
+  assert(store.records.rbegin()->first == 1001);
+  assert(history.restore(store));
+  store.failErase = true;
+  assert(!history.clear(store) && history.bytes());
+  store.failErase = false;
+  assert(history.clear(store));
+  assert(reboot.restore(store) && !reboot.bytes() && store.records.empty());
+  for (int i = 0; i < 2000; ++i) assert(history.append(store, "x", "y", 0));
+  assert(store.records.size() > 1000 && reboot.restore(store));
+  store.records.rbegin()->second.back() = '!';
+  assert(!history.restore(store) && !history.clear(store));
+  assert(!history.append(store, "x", "y", 0));
+  store.records.rbegin()->second.back() = 0;
+  store.records.rbegin()->second[0] = 2;
+  assert(!history.restore(store) && !history.bytes());
+}
+
+void gestures() {
+  Scroll scroll;
+  scroll.layout(2000, true);
+  int bottom = scroll.end();
+  assert(scroll.position == bottom);
+  scroll.press(100, 0xfffffff0);
+  scroll.move(200, 16);
+  assert(scroll.position == bottom - 100);
+  scroll.release(20);
+  assert(scroll.tick(50) && scroll.position < bottom - 100);
+  for (int i = 1; i < 150; ++i) scroll.tick(50 + i * 15);
+  assert(!scroll.velocity);
+  int anchor = scroll.position;
+  scroll.layout(2200);
+  assert(scroll.position == anchor);
+  scroll.layout(2200, false, 80);
+  assert(scroll.position == anchor - 80);
+  scroll.press(200, 3000);
+  scroll.move(130, 3030);
+  scroll.release(3200);
+  assert(!scroll.velocity && scroll.position == anchor - 10);
+  scroll.layout(2300, true);
+  scroll.layout(2500);
+  assert(scroll.position == scroll.end());
+  scroll.press(200, 3201);
+  scroll.move(0, 3230);
+  assert(scroll.position == scroll.end());
+  scroll.layout(100, true);
+  assert(!scroll.position && !scroll.end() && !scroll.dragging);
+}
+
+size_t inflateBlock(uint8_t* out, size_t capacity, const uint8_t* data, size_t size) {
+  uLongf n = capacity;
+  return uncompress(out, &n, data, size) == Z_OK ? n : 0;
+}
+
+void layout() {
+  std::ifstream file(".runtime/font.bin", std::ios::binary);
+  std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), {});
+  std::vector<uint8_t> cache(Typeface::cacheBytes);
+  Typeface font;
+  assert(font.begin(bytes.data(), bytes.size(), cache.data(), inflateBlock));
+  MemoryStore store;
+  assert(history.restore(store));
+  int sample = 0;
+  for (const auto& pair : historyCopy[0].examples)
+    assert(history.append(store, pair.question, pair.answer, 0, ++sample));
+  for (int language = 0; language < 9; ++language) {
+    auto& copy = historyCopy[language];
+    for (auto label : {copy.clear, copy.confirm, copy.empty, copy.error, copy.title}) {
+      const char* p = label;
+      while (*p) assert(font.lookup(nextChar(p), language));
+    }
+    for (int size = 0; size < 3; ++size) {
+      assert(chat.build(history, font, language, size));
+      assert(chat.count == 20 && chat.height > chatHeight && chat.example);
+      for (int i = 0; i < chat.count; ++i) {
+        const auto& b = chat.bubbles[i];
+        assert(b.width <= 286 && b.height >= 52);
+        assert(!strcmp(b.text, i % 2 ? copy.examples[i/2].answer : copy.examples[i/2].question));
+        for (int j = 0; j < b.lines; ++j) {
+          char line[Conversation::lineBytes + 1];
+          chat.line(b, j, line);
+          const char* p = line;
+          while (*p) assert(font.lookup(nextChar(p), language));
+          auto measured = font.measure(line, language, chat.pixels, b.width - 32);
+          assert(measured.width <= b.width - 32 && measured.size == chat.pixels);
+        }
+      }
+    }
+  }
+  assert(history.clear(store));
+  assert(history.append(store, "line 1\nline 2", std::string(23000, 'W').c_str(), 0));
+  assert(chat.build(history, font, 1, 2) && !chat.example);
+  assert(chat.bubbles[0].lines == 2 && chat.bubbles[1].lines > 100);
+  std::string result;
+  const auto& b = chat.bubbles[1];
+  for (int i = 0; i < b.lines; ++i) {
+    char line[Conversation::lineBytes + 1];
+    chat.line(b, i, line);
+    result += line;
+  }
+  assert(result == std::string(23000, 'W'));
+}
+
+int main() {
+  retention();
+  gestures();
+  layout();
+}
