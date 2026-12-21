@@ -86,13 +86,17 @@ python -m pip install -r requirements.txt
 python tools/verify.py
 ```
 
-The runner copies source files into a temporary directory. It includes new non-ignored tests and leaves your local Pet, recovery files and firmware untouched. It tests the build validator, downloads the pinned public font, checks its SHA-256, generates assets, runs the host tests and builds the default and wireless firmware. The final check validates the partition layout, capacity and the pairing of application and font. It never uploads a binary or flashes a device. Pass `--font /path/to/NotoSansCJKjp-Medium.otf` to use a matching local copy.
+The required job always validates the workflow files and the structured review schema. To run those checks locally, install `check-jsonschema==0.38.2`, run `check-jsonschema --builtin-schema vendor.github-workflows .github/workflows/*.yml` and then `python -m tools.review_config`.
+
+[Check selection](tools/ci_scope.py) compares the checked-out pull request merge with its base. Only ordinary edits to the two review workflows, `tools/review.py`, `tests/test_review.py` and the body of **Independent review** below qualify for review tests alone. The job runs `python -m unittest discover -v -s tests -p test_review.py` without installing build tools or downloading the font. Mixed changes, additions, removals, shared CI edits, manual runs and missing or ambiguous evidence use the full suite.
+
+The full runner copies source files into a temporary directory. It includes new non-ignored tests and leaves your local Pet, recovery files and firmware untouched. It tests the build validator, downloads the pinned public font, checks its SHA-256, generates assets, runs the host tests and builds the default and wireless firmware. The final check validates the partition layout, capacity and the pairing of application and font. It never uploads a binary or flashes a device. Pass `--font /path/to/NotoSansCJKjp-Medium.otf` to use a matching local copy.
 
 ### Extending the checks
 
 - Add a standalone C++ program with a `main` under `tests/`. Every `.cpp` there is compiled separately with warnings as errors. Use headers for shared helpers.
 - Put Python `unittest` cases in `tests/test_*.py`. Use packages for nested Python suites. Both suites must contain tests.
-- Keep shared build steps in [tools/verify.py](tools/verify.py). [GitHub Actions](.github/workflows/checks.yml) runs it on every pull request and on manual request. A new commit cancels an outdated run on the same PR.
+- Keep shared build steps in [tools/verify.py](tools/verify.py). [GitHub Actions](.github/workflows/checks.yml) runs it for the full suite and on manual request. A new commit cancels an outdated run on the same PR.
 - Main requires the `StopWatch checks` result. Keep that job name stable and avoid filters that leave a required check pending. If a new job must replace it, run both first, verify the new result, update the rule, then retire the old job. Keep physical observations separate from automated checks.
 
 ### Independent review
