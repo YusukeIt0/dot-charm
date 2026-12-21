@@ -2,15 +2,15 @@
 "idle" = "Connectez-vous à Tailscale. Créez d’abord un compte si nécessaire.";
 "registering" = "Quand Tailscale vous demande d’ajouter un appareil, revenez ici et connectez-vous.";
 "checking" = "Vérification…";
-"signin" = "Connectez-vous dans le navigateur";
+"signin" = "Connectez-vous dans le navigateur, puis revenez ici.";
 "approval" = "En attente de validation de l’appareil";
-"permission" = "Vérifiez la page suivante. Si vous acceptez, cliquez sur « Enable Funnel », puis revenez ici.";
+"permission" = "Cliquez sur « Enable Funnel », puis revenez ici.";
 "permissionHelp" = "Cette autorisation prépare l’accès à distance. À elle seule, elle ne rend publics ni votre Mac ni vos conversations.\n\nSi vous partagez Tailscale en famille ou au travail, les autres pourront peut-être aussi publier des services de leurs propres appareils sur Internet.";
 "admin" = "Demandez à l’administrateur d’autoriser Funnel";
 "offline" = "Vérifiez votre connexion Internet";
 "retry" = "Impossible de confirmer l’accès à Funnel";
 "unavailable" = "Impossible de démarrer la connexion";
-"ready" = "Le réseau du Mac est prêt. Configurez votre StopWatch.";
+"ready" = "Le réseau du Mac est prêt.";
 "login" = "Se connecter";
 "browser" = "Ouvrir le navigateur";
 "allow" = "Voir les autorisations";
@@ -54,4 +54,3 @@
 "restoreUSB" = "Restaurer";
 "back" = "Retour";
 "nextUSB" = "Configurer StopWatch";
-"browserReturn" = "Terminez dans le navigateur et revenez ici. La connexion sera vérifiée automatiquement.";

@@ -30,8 +30,7 @@ struct ConnectionPanel: View {
     @State private var help = false
 
     private var messageKey: String {
-        if waitingForBrowser && (stage == .permission || stage == .signin) { return "browserReturn" }
-        return stage == .idle && tailscale ? "detectedTailscale" : stage.rawValue
+        stage == .idle && tailscale ? "detectedTailscale" : stage.rawValue
     }
 
     private var status: (String, Color) {

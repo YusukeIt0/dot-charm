@@ -11,7 +11,7 @@ struct Check {
             let bytes = try Data(contentsOf: dir.appendingPathComponent("Localizable.strings"))
             let labels = try PropertyListDecoder().decode([String: String].self, from: bytes)
             var keys = Set(["network", "show", "stop", "quit", "help", "register", "reopen"])
-            keys.formUnion(["detectedTailscale", "back", "done", "browserReturn"])
+            keys.formUnion(["detectedTailscale", "back", "done"])
             for stage in WatchStage.allCases {
                 keys.insert(stage.rawValue)
                 if let label = stage.button { keys.insert(label) }
@@ -27,7 +27,7 @@ struct Check {
             precondition(labels[Stage.permission.helpKey]!.contains("Tailscale"))
             if dir.lastPathComponent == "ja.lproj" {
                 precondition(labels["network"] == "Dot charmと接続")
-                precondition(!labels["permission"]!.contains("メンバー") && !labels["permission"]!.contains("ネットワーク"))
+                precondition(labels["permission"] == "「Enable Funnel」を押して戻ってください。")
             }
         }
         for id in ["io.tailscale.ipn.macos", "io.tailscale.ipn.macsys"] {

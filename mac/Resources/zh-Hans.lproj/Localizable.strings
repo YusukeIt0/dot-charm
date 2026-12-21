@@ -2,15 +2,15 @@
 "idle" = "请登录 Tailscale。首次使用请先注册。";
 "registering" = "当 Tailscale 提示添加设备时，请返回此处登录。";
 "checking" = "正在检查…";
-"signin" = "请在浏览器中登录";
+"signin" = "请在浏览器中登录后返回这里。";
 "approval" = "正在等待管理员批准此设备";
-"permission" = "请查看下一页的内容。如果同意，请点按「Enable Funnel」，然后回到这里。";
+"permission" = "点按「Enable Funnel」后返回这里。";
 "permissionHelp" = "此权限用于准备远程连接这台 Mac。仅授予权限不会公开你的 Mac 或对话。\n\n如果你和家人或同事共用 Tailscale，他们也可能获得将各自设备上的服务发布到互联网上的权限。";
 "admin" = "请联系管理员允许使用 Funnel";
 "offline" = "请检查互联网连接";
 "retry" = "无法确认 Funnel 权限";
 "unavailable" = "无法启动连接";
-"ready" = "这台 Mac 的网络已就绪。接下来请设置 StopWatch。";
+"ready" = "这台 Mac 的网络已就绪。";
 "login" = "登录";
 "browser" = "打开浏览器";
 "allow" = "查看权限";
@@ -54,4 +54,3 @@
 "restoreUSB" = "恢复";
 "back" = "返回";
 "nextUSB" = "设置 StopWatch";
-"browserReturn" = "完成浏览器中的操作后请返回此处。系统会自动检查连接。";

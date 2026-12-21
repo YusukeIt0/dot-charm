@@ -2,15 +2,15 @@
 "idle" = "Melde dich bei Tailscale an. Erstelle zuerst ein Konto, falls du noch keines hast.";
 "registering" = "Wenn Tailscale dich auffordert, ein Gerät hinzuzufügen, kehre hierher zurück und melde dich an.";
 "checking" = "Wird geprüft…";
-"signin" = "Im Browser anmelden";
+"signin" = "Melde dich im Browser an und kehre hierher zurück.";
 "approval" = "Gerät wartet auf Freigabe";
-"permission" = "Prüfe die nächste Seite. Wenn du einverstanden bist, wähle „Enable Funnel“ und kehre hierher zurück.";
+"permission" = "Wähle „Enable Funnel“ und kehre hierher zurück.";
 "permissionHelp" = "Damit bereitest du den Fernzugriff vor. Diese Erlaubnis allein macht deinen Mac oder deine Chats nicht öffentlich.\n\nWenn du Tailscale mit deiner Familie oder im Team nutzt, können eventuell auch andere Dienste ihrer eigenen Geräte im Internet veröffentlichen.";
 "admin" = "Funnel vom Administrator freigeben lassen";
 "offline" = "Internetverbindung prüfen";
 "retry" = "Funnel-Berechtigung nicht bestätigt";
 "unavailable" = "Verbindung fehlgeschlagen";
-"ready" = "Das Netzwerk ist bereit. Richte jetzt deine StopWatch ein.";
+"ready" = "Das Netzwerk ist bereit.";
 "login" = "Anmelden";
 "browser" = "Browser öffnen";
 "allow" = "Berechtigungen prüfen";
@@ -54,4 +54,3 @@
 "restoreUSB" = "Wiederherstellen";
 "back" = "Zurück";
 "nextUSB" = "StopWatch einrichten";
-"browserReturn" = "Schließe den Vorgang im Browser ab und kehre hierher zurück. Die Verbindung wird automatisch geprüft.";
