@@ -66,7 +66,10 @@
 "dotEdit" = "ID와 키 수정";
 "dotSaved" = "설정을 저장했습니다.";
 "dotStarting" = "연결 중…";
-"dotPlugin" = "ChatGPT에서 + → 사용자 지정 MCP 서버 추가\n터널에서 Dot charm을 선택해 추가하세요.";
+"dotPlugin" = "추가 → 사용자 지정 MCP 서버 추가\n이름에 Dot charm을 입력하세요.\n터널을 선택하고 ID를 붙여넣으세요.\n인증에서 ‘인증 없음’을 선택하세요.\n안내를 읽고 동의하면 체크하세요.\n플러그인으로 만들기 → Dot charm에 연결";
+"dotCopyOpen" = "ID 복사 후 ChatGPT 열기";
+"dotRecopy" = "ID 다시 복사";
+"dotCopyError" = "ID를 복사하지 못했습니다. 다시 시도하세요.";
 "dotRequest" = "요청을 복사해서 평소 사용하는 Dot에 보내세요.\n승인 요청이 표시되면 허용하세요.";
 "dotWaiting" = "Dot의 응답을 기다리는 중…";
 "dotConfirmed" = "Dot의 응답을 확인했습니다.";

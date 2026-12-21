@@ -66,7 +66,10 @@
 "dotEdit" = "IDとキーを編集";
 "dotSaved" = "設定を保存しました。";
 "dotStarting" = "接続しています…";
-"dotPlugin" = "ChatGPTで「＋」→「カスタムMCPサーバーを追加」\n「トンネル」で「Dot charm」を選んで追加";
+"dotPlugin" = "「追加」→「カスタムMCPサーバーを追加」\n名前に「Dot charm」と入力\n「トンネル」を選び、IDを貼り付け\n認証で「認証なし」を選択\n注意事項を読み、同意したらチェック\n「プラグインとして作成」→「Dot charmに接続」";
+"dotCopyOpen" = "IDをコピーしてChatGPTを開く";
+"dotRecopy" = "IDを再コピー";
+"dotCopyError" = "IDをコピーできませんでした。もう一度お試しください。";
 "dotRequest" = "依頼文をコピーして、いつものDotに送信\n確認が出たら許可してください。";
 "dotWaiting" = "Dotの返事を待っています…";
 "dotConfirmed" = "Dotからの返事を確認しました。";

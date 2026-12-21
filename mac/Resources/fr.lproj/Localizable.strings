@@ -66,7 +66,10 @@
 "dotEdit" = "Modifier l’ID et la clé";
 "dotSaved" = "Réglages enregistrés.";
 "dotStarting" = "Connexion en cours…";
-"dotPlugin" = "ChatGPT → + → Ajouter un serveur MCP personnalisé.\nChoisissez Tunnel → Dot charm et ajoutez-le.";
+"dotPlugin" = "Ajouter → Ajouter un serveur MCP personnalisé\nSaisissez Dot charm comme nom.\nChoisissez Tunnel et collez l’ID.\nSélectionnez « Aucune authentification ».\nLisez l’avis. Cochez la case si vous acceptez.\nCréer un plugin → Se connecter à Dot charm";
+"dotCopyOpen" = "Copier l’ID et ouvrir ChatGPT";
+"dotRecopy" = "Recopier l’ID";
+"dotCopyError" = "Impossible de copier l’ID. Réessayez.";
 "dotRequest" = "Copiez la demande et envoyez-la à votre Dot.\nAcceptez la demande si nécessaire.";
 "dotWaiting" = "En attente de la réponse de Dot…";
 "dotConfirmed" = "Dot a répondu.";

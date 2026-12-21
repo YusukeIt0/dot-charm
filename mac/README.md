@@ -53,9 +53,11 @@ After starting this step, you can return from the menu bar using **Connect to Do
 Use a private tunnel and a private plugin for your own account only. Keep Dot charm open on this Mac.
 
 1. After saving, choose **Connect to Dot**. The Mac starts the [OpenAI tunnel client](https://github.com/openai/tunnel-client) using the saved pair. No separate download or terminal is needed.
-2. Choose **Open ChatGPT**. In [Plugins](https://chatgpt.com/plugins), choose **+** → **Add custom MCP server** → **Tunnel**, select your own **Dot charm** and add it privately. Return to Dot charm and choose **Next**. If you already added the plugin, choose **Already added**.
-3. Choose **Copy request**, paste it into your usual Dot conversation and send it. Review any permission request for the connection check. Once the conversation subscribes, the Mac sends one check automatically. An existing subscription skips setup.
-4. **Dot replied** means the subscriber returned the fresh request ID. The reply does not identify the subscriber or its avatar. Only the intended conversation should subscribe. If the check times out, retry and check which conversation has access.
+2. Choose **Copy ID and open ChatGPT**. This copies only your tunnel ID. If you already connected the plugin, choose **Already added** and skip to step 5.
+3. In [Plugins](https://chatgpt.com/plugins), choose **Add** → **Add custom MCP server**. Name it **Dot charm**. Select **Tunnel** and paste the ID, even if the name is missing from the suggestions. Use **Copy ID again** on the Mac if needed. Never paste the API key into ChatGPT.
+4. For this private tunnel, choose **No authentication** in the plugin form. The Mac authenticates the tunnel separately. Read the notice. If you agree, check the box and choose **Create as plugin** → **Connect to Dot charm**. Return to Dot charm and choose **Next**.
+5. Choose **Copy request**, paste it into your usual Dot conversation and send it. Review any permission request for the connection check. Once the conversation subscribes, the Mac sends one check automatically. An existing subscription skips setup.
+6. **Dot replied** means the subscriber returned the fresh request ID. The reply does not identify the subscriber or its avatar. Only the intended conversation should subscribe. If the check times out, retry and check which conversation has access.
 
 Closing the window keeps the helper running. Stopping the connection or quitting the app stops the helper. To reconnect, open **Connect to Dot** from the menu bar and choose **Connect to Dot**. To remove access, cancel the subscription in ChatGPT and remove the private plugin. Stopping the helper alone leaves your saved settings intact.
 
