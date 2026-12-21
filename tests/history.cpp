@@ -144,6 +144,9 @@ void layout() {
     assert(!chat.bubbles[1].waiting() && !strcmp(chat.bubbles[1].text, "..."));
     const auto& status = voice::copy[language].state;
     assert(*status[voice::Sending] && !*status[voice::Waiting]);
+    const char* pairing = status[voice::Unpaired];
+    for (const char* p = pairing; *p;) assert(font.lookup(nextChar(p), language));
+    assert(font.measure(pairing, language, 22, 285).width <= 285);
     const char* error = status[voice::Unavailable];
     assert(*error && !strstr(error, "Mac"));
     if (language == 0) assert(!strcmp(error, "送信できませんでした"));

@@ -11,7 +11,17 @@ int main() {
   assert(!submit(Idle,false,false,false,500,30000));
   assert(!submit(Idle,true,true,false,30000,30000));
   assert(!submit(Preparing,true,false,false,1000,30000));
+  assert(startError(false, false) == Offline);
+  assert(startError(false, true) == Offline);
+  assert(startError(true, true) == Idle);
+  assert(startError(true, false) == Unpaired);
+  assert(sendError(422) == NoSpeech);
   for (auto &language : copy) {
+    assert(strstr(language.state[startError(true, false)], "Mac"));
+    for (int code : {0, 404, 409, 503}) {
+      assert(sendError(code) == Unavailable);
+      assert(!strstr(language.state[sendError(code)], "Mac"));
+    }
     assert(language.state[Preparing] && *language.state[Preparing]);
     assert(strcmp(language.record, language.state[Preparing]) != 0);
   }
