@@ -40,12 +40,18 @@ struct Check {
             precondition(labels["permission"]!.contains("Enable Funnel"))
             precondition(labels[Stage.permission.helpKey]!.contains("Tailscale"))
             precondition(labels["dotIDGuide"]!.contains("Create tunnel"))
+            for key in ["current", "installed"] {
+                precondition(!labels[key]!.contains("\n"))
+            }
             for name in ["Create new secret key", "Restricted", "Tunnels", "Read", "Use"] {
                 precondition(labels["dotKeyGuide"]!.contains(name))
             }
             if dir.lastPathComponent == "ja.lproj" {
                 precondition(labels["network"] == "Dot charmと接続")
                 precondition(labels["nextDot"] == "Dotと接続")
+                precondition(labels["installed"] == "ファームウェアの書き込みと起動を確認しました。")
+                precondition(labels["writing"]!.hasPrefix("ファームウェアの書き込み中"))
+                precondition(labels["detected"]!.contains("再起動"))
                 precondition(labels["permission"] == "「Enable Funnel」を押して戻ってください。")
             }
         }
@@ -80,9 +86,15 @@ struct Check {
         precondition(WatchStage.detected.button == "inspectUSB")
         precondition(WatchStage.allCases.allSatisfy { !$0.busy || $0.button == nil })
         precondition(WatchStage.unsupported.button == nil)
-        for stage in [WatchStage.current, .installed] {
-            precondition(stage.button == "recheckUSB")
-            precondition(stage.operation?.command == "inspect")
+        for stage in WatchStage.allCases {
+            precondition(stage.onOpen(fromMenu: false) == stage)
+            let menu = stage.onOpen(fromMenu: true)
+            if stage.verified {
+                precondition(stage.button == nil && stage.operation == nil)
+                precondition(menu == .detected && menu.operation?.command == "inspect")
+            } else {
+                precondition(menu == stage)
+            }
         }
         for stage in WatchStage.allCases {
             if let action = stage.operation?.command, action != "inspect" {

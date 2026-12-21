@@ -57,7 +57,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         window.makeKeyAndOrderFront(nil)
         window.deminiaturize(nil)
     }
-    @objc private func watch() { setup.showWatch(); show() }
+    @objc private func watch() { setup.showWatch(fromMenu: true); show() }
     @objc private func dot() { setup.showDot(); show() }
     @objc private func stop() { network.stop(); setup.showNetwork(); show() }
     @objc private func quit() { NSApp.terminate(nil) }
