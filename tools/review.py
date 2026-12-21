@@ -15,7 +15,8 @@ WORKFLOW = ".github/workflows/review.yml"
 REQUEST = ".github/workflows/review-request.yml"
 COMMAND = "/charm review"
 MARKER = "<!-- charm-review:v1 "
-BOT = "github-actions[bot]"
+APP = "charmsweeper"
+BOT = APP + "[bot]"
 
 
 class Blocked(Exception):
@@ -33,8 +34,16 @@ def api(path, *, diff=False, method="GET", body=None):
         command += ["-H", "Accept: application/vnd.github.diff"]
     if body is not None:
         command += ["--input", "-"]
+    env = os.environ.copy()
+    token = env.pop("PUBLISH_TOKEN", "")
+    if method != "GET":
+        require(token and env.get("PUBLISHER") == APP and
+                ((method == "POST" and re.fullmatch(r"issues/\d+/comments", path)) or
+                 (method == "PATCH" and re.fullmatch(r"issues/comments/\d+", path))),
+                "Only charmsweeper may publish review comments.")
+        env["GH_TOKEN"] = token
     response = subprocess.run(command, input=json.dumps(body).encode() if body is not None else None,
-                              capture_output=True, timeout=45)
+                              capture_output=True, timeout=45, env=env)
     require(response.returncode == 0, "GitHub request failed. Check access and input limits.")
     return response.stdout.decode() if diff else json.loads(response.stdout)
 
@@ -249,8 +258,7 @@ def successful_job(run, name):
 
 
 def verified_run(meta, body, main):
-    # Other workflows can also comment as github-actions[bot]. Verify that
-    # the trusted main workflow actually published this exact comment.
+    # Check the trusted workflow and the exact comment, even for our bot.
     run = api(f"actions/runs/{int(meta['run'])}")
     return (run["path"] == WORKFLOW and run["head_sha"] == main and
             run["event"] in {"issues", "issue_comment", "workflow_run"} and

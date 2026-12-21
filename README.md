@@ -93,9 +93,11 @@ The runner copies source files into a temporary directory. It includes new non-i
 
 ### Independent review
 
-New public issues and ready pull requests to `main` get a static review. New PR commits request a fresh review. Maintainers with write access can comment `/charm review` to repeat it after edits or new evidence. The result updates one GitHub Actions comment. Never post credentials, personal data, private artwork, recordings or flash backups.
+New public issues and ready pull requests to `main` get a static review from **charmsweeper**. New PR commits request a fresh review. Maintainers with write access can comment `/charm review` to repeat it after edits or new evidence. The result updates one comment. Never post credentials, personal data, private artwork, recordings or flash backups.
 
-The reviewer uses Claude Opus 5.5 through a separate Claude subscription token. Only the repository owner needs to configure the `CLAUDE_CODE_OAUTH_TOKEN` Actions secret using [subscription authentication](https://code.claude.com/docs/en/github-actions). Reviews consume subscription usage. There is no API key fallback. No credentials or review software are required on the watch or in the Mac app.
+The reviewer uses Claude Opus 5.5 through a separate Claude subscription token. Reviews consume subscription usage. There is no API key fallback. No credentials or review software are required on the watch or in the Mac app.
+
+For maintainers, install the private `charmsweeper` GitHub App on this repository only with Issues read/write and no webhook. Use the Mac stopwatch icon from `mac/Icon.swift`. Set the Actions variable `CHARMSWEEPER_CLIENT_ID` and secrets `CHARMSWEEPER_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` using [subscription authentication](https://code.claude.com/docs/en/github-actions). Only the publisher requests a short-lived App token. Keep all credentials out of comments, logs and the checkout.
 
 Identical automatic requests reuse a verified completed result, including unresolved findings. A manual request always asks for a fresh review. For external contributors the workflow checks the previous 24 hours for 3 public review starts by the same person or 10 across the repository. Skipped model steps, ordinary comments and maintainer reviews do not spend this allowance. Requests starting at the same time can overlap. Maintainers can still request a review if a limit is reached.
 

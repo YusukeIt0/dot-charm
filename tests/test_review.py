@@ -7,6 +7,27 @@ from unittest.mock import patch
 from tools import review as r
 
 
+class PublishingTests(unittest.TestCase):
+    def test_only_app_token_can_write_only_comments(self):
+        with patch.dict(os.environ, {"PUBLISHER": "charmsweeper", "PUBLISH_TOKEN": "publisher",
+                                    "GH_TOKEN": "reader"}), patch.object(r.subprocess, "run") as request:
+            request.return_value.returncode = 0
+            request.return_value.stdout = b"{}"
+            r.api("issues/7")
+            env = request.call_args.kwargs["env"]
+            self.assertEqual(env["GH_TOKEN"], "reader")
+            self.assertNotIn("PUBLISH_TOKEN", env)
+            r.api("issues/7/comments", method="POST", body={"body": "Report"})
+            self.assertEqual(request.call_args.kwargs["env"]["GH_TOKEN"], "publisher")
+            r.api("issues/comments/44", method="PATCH", body={"body": "Updated report"})
+            with self.assertRaises(r.Blocked):
+                r.api("issues/7", method="PATCH", body={"state": "closed"})
+            os.environ["PUBLISHER"] = "unrelated"
+            with self.assertRaises(r.Blocked):
+                r.api("issues/7/comments", method="POST", body={"body": "Report"})
+            self.assertEqual(request.call_count, 3)
+
+
 class ReviewTests(unittest.TestCase):
     def setUp(self):
         env = patch.dict(os.environ, {"GITHUB_RUN_ID": "17", "GITHUB_RUN_ATTEMPT": "1",
@@ -143,11 +164,13 @@ class ReviewTests(unittest.TestCase):
 
     def test_maintain_one_comment_and_check_bot_identity(self):
         self.comments.append(dict(id=2, user=self.actor, body=r.MARKER + "fake -->"))
+        self.comments.append(dict(id=3, user=dict(type="Bot", login="github-actions[bot]"),
+                                  body=r.MARKER + "fake -->"))
         self.render()
         r.publish(7)
         self.render()
         r.publish(7)
-        self.assertEqual(len(self.comments), 2)
+        self.assertEqual(len(self.comments), 3)
         r.check(7)
         self.comments[-1]["body"] += "edited"
         with self.assertRaisesRegex(r.Blocked, "not verified"):
