@@ -1,0 +1,287 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/YusukeIt0/dot-charm/mac/relay/internal/pet"
+)
+
+const eventName = "charm.connection_check"
+
+type object = map[string]any
+
+type bridge struct {
+	dir  string
+	http *http.Client
+	now  func() time.Time
+}
+type subscription struct {
+	ID, URL                        string
+	Key, Previous                  []byte
+	Expires, Verified, RotateUntil time.Time
+}
+type probe struct {
+	Challenge string
+	WithPet   bool
+	Until     time.Time
+	Result    string
+	Atlas     []byte
+}
+type state struct {
+	Subscription *subscription
+	Probe        *probe
+}
+
+func randomID() string { return rand.Text() + rand.Text() }
+
+// This diagnostic supports one principal per macOS account and dedicated
+// private tunnel. The CLI and stdio child share one atomic, owner-only record.
+func (b *bridge) update(change func(*state) error) error {
+	if e := os.MkdirAll(b.dir, 0700); e != nil {
+		return rejected
+	}
+	d, e := os.OpenFile(b.dir, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECTORY, 0)
+	if e != nil {
+		return rejected
+	}
+	defer d.Close()
+	info, e := d.Stat()
+	if e != nil || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Getuid()) {
+		return rejected
+	}
+	if syscall.Flock(int(d.Fd()), syscall.LOCK_EX) != nil {
+		return rejected
+	}
+	defer syscall.Flock(int(d.Fd()), syscall.LOCK_UN)
+	name := filepath.Join(b.dir, "subscription.json")
+	var s state
+	dirty := false
+	if fi, e := os.Lstat(name); e == nil {
+		if !fi.Mode().IsRegular() || fi.Mode().Perm()&0077 != 0 || fi.Size() > 2<<20 {
+			return rejected
+		}
+		data, e := os.ReadFile(name)
+		if e != nil || json.Unmarshal(data, &s) != nil || s.Subscription == nil {
+			return rejected
+		}
+		now := b.now()
+		if !now.Before(s.Subscription.Expires) {
+			s = state{}
+			dirty = true
+		}
+		if s.Probe != nil && !now.Before(s.Probe.Until) {
+			s.Probe = nil
+			dirty = true
+		}
+		if sub := s.Subscription; sub != nil && sub.Previous != nil && !now.Before(sub.RotateUntil) {
+			sub.Previous = nil
+			dirty = true
+		}
+	} else if !errors.Is(e, os.ErrNotExist) {
+		return rejected
+	}
+	before, _ := json.Marshal(s)
+	err := change(&s)
+	after, e := json.Marshal(s)
+	if e != nil {
+		return rejected
+	}
+	if !dirty && bytes.Equal(before, after) {
+		return err
+	}
+	if s.Subscription == nil {
+		if e = os.Remove(name); e != nil && !errors.Is(e, os.ErrNotExist) {
+			return rejected
+		}
+		return err
+	}
+	tmp, e := os.CreateTemp(b.dir, ".pending-")
+	if e != nil {
+		return rejected
+	}
+	defer os.Remove(tmp.Name())
+	_, e = tmp.Write(after)
+	if e == nil {
+		e = tmp.Sync()
+	}
+	if closeErr := tmp.Close(); e != nil || closeErr != nil || os.Rename(tmp.Name(), name) != nil {
+		return rejected
+	}
+	return err
+}
+
+type registration struct {
+	Name      string
+	Arguments object
+	Delivery  struct{ Mode, URL, Secret string }
+	TTL       *int64 `json:"ttlMs"`
+	Cursor    any
+}
+
+var callbackError = errors.New("callback rejected")
+
+func (b *bridge) register(p registration, stop bool) (object, error) {
+	d := p.Delivery
+	if p.Name != eventName || len(p.Arguments) != 0 || p.Cursor != nil || d.Mode != "webhook" || !destination(d.URL, false) {
+		return nil, rejected
+	}
+	result := object{}
+	err := b.update(func(s *state) error {
+		prev := s.Subscription
+		if stop {
+			if prev != nil && prev.URL == d.URL {
+				*s = state{}
+			}
+			return nil
+		}
+		if prev != nil && prev.URL != d.URL {
+			return rejected
+		}
+		if !strings.HasPrefix(d.Secret, "whsec_") || strings.ContainsAny(d.Secret, "\r\n") {
+			return rejected
+		}
+		key, e := base64.StdEncoding.Strict().DecodeString(d.Secret[6:])
+		if e != nil || len(key) < 24 || len(key) > 64 {
+			return rejected
+		}
+		ttl := 24 * time.Hour
+		if p.TTL != nil {
+			if *p.TTL <= 0 {
+				return rejected
+			}
+			if *p.TTL < ttl.Milliseconds() {
+				ttl = time.Duration(*p.TTL) * time.Millisecond
+			}
+		}
+		now := b.now()
+		// One local owner, one event, no filters. A new URL must never
+		// replace the current destination or inherit its pending check.
+		sum := sha256.Sum256([]byte("dot-charm/private/" + eventName + "/" + d.URL))
+		next := subscription{ID: "sub_" + hex.EncodeToString(sum[:16]), URL: d.URL, Key: key, Expires: now.Add(ttl)}
+		if prev != nil {
+			next.Verified = prev.Verified
+			next.Previous, next.RotateUntil = prev.Previous, prev.RotateUntil
+			if !bytes.Equal(prev.Key, key) {
+				next.Previous, next.RotateUntil = prev.Key, now.Add(time.Minute)
+				next.Verified = time.Time{}
+			}
+		}
+		if next.Verified.IsZero() || !now.Before(next.Verified.Add(5*time.Minute)) {
+			challenge := randomID()
+			if err := b.post(&next, "msg_"+randomID(), object{"type": "verification", "challenge": challenge}, challenge); err != nil {
+				if err == gone {
+					*s = state{}
+				}
+				return callbackError
+			}
+			next.Verified = b.now()
+		}
+		if !b.now().Before(next.Expires) {
+			return rejected
+		}
+		s.Subscription = &next
+		result = object{"id": next.ID, "refreshBefore": next.Expires.UTC(), "cursor": nil, "truncated": false}
+		return nil
+	})
+	return result, err
+}
+
+func (b *bridge) local(action string) (string, error) {
+	status := "unsubscribed"
+	err := b.update(func(s *state) error {
+		if action == "disconnect" {
+			*s = state{}
+			return nil
+		}
+		if s.Subscription == nil {
+			return nil
+		}
+		status = "subscribed"
+		if action == "status" {
+			if p := s.Probe; p != nil {
+				status = "awaiting_reply"
+				if p.Result != "" {
+					status = "replied_" + p.Result
+				}
+			}
+			return nil
+		}
+		if action != "check" && action != "check-pet" {
+			return rejected
+		}
+		now := b.now()
+		p := &probe{Challenge: randomID(), WithPet: action == "check-pet", Until: now.Add(5 * time.Minute)}
+		id := "evt_" + randomID()
+		data := object{"request_id": p.Challenge, "include_pet": p.WithPet}
+		payload := object{"eventId": id, "name": eventName, "timestamp": now.UTC(), "data": data, "cursor": nil}
+		s.Probe = nil
+		if err := b.post(s.Subscription, id, payload, ""); err != nil {
+			if err == gone {
+				*s = state{}
+			}
+			return rejected
+		}
+		s.Probe = p
+		status = "awaiting_reply"
+		return nil
+	})
+	return status, err
+}
+
+type reply struct {
+	RequestID string `json:"request_id"`
+	Result    string `json:"result"`
+	Sheet     *struct {
+		URL    string `json:"download_url"`
+		FileID string `json:"file_id"`
+		MIME   string `json:"mime_type"`
+		Name   string `json:"file_name"`
+	} `json:"sheet"`
+}
+
+func (b *bridge) confirm(r reply) error {
+	return b.update(func(s *state) error {
+		p := s.Probe
+		if p == nil || p.Challenge != r.RequestID || p.Result != "" {
+			return rejected
+		}
+		if !p.WithPet {
+			if r.Result != "ok" || r.Sheet != nil {
+				return rejected
+			}
+		} else {
+			switch r.Result {
+			case "standard", "unavailable":
+				if r.Sheet != nil {
+					return rejected
+				}
+			case "pet":
+				if r.Sheet == nil || r.Sheet.FileID == "" {
+					return rejected
+				}
+				atlas, e := b.download(r.Sheet.URL)
+				if e != nil || len(atlas) != pet.Size || !b.now().Before(p.Until) || !b.now().Before(s.Subscription.Expires) {
+					return rejected
+				}
+				p.Atlas = atlas
+			default:
+				return rejected
+			}
+		}
+		p.Result = r.Result
+		p.Challenge = ""
+		return nil
+	})
+}

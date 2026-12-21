@@ -51,3 +51,7 @@ The checks cover network states, browser destinations, USB safety, interrupted w
 The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign both `charm-network` and `charm-watch` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.
 
 For a visual check, build `tests/Preview.swift` together with `Client/Panel.swift`, `Client/Setup.swift` and `Client/Connection.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses local sample states and creates no network identity.
+
+### Private dot connection test
+
+The [connection diagnostic](relay/cmd/dot/README.md) runs separately from the app. It uses a dedicated private MCP tunnel, sends a single test event on request and can check a Pet sheet returned by the subscribed conversation. It has no USB or voice controls. The app's network status still describes only the watch network.

@@ -2,7 +2,10 @@ module github.com/YusukeIt0/dot-charm/mac/relay
 
 go 1.27.5
 
-require tailscale.com v1.106.7
+require (
+	golang.org/x/image v0.46.0
+	tailscale.com v1.106.7
+)
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
