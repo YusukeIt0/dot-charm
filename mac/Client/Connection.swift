@@ -120,7 +120,11 @@ final class Connection: ObservableObject {
         case .idle, .registering: start(openBrowser: true)
         case .signin, .permission, .signature, .approval:
             if waitingForBrowser { refresh() } else { open() }
-        case .checking, .preparing: stop()
+        case .checking, .preparing:
+            // Cancelling setup goes back to sign-in. Only Stop is remembered.
+            defaults.removeObject(forKey: resumeKey)
+            shutdown()
+            stage = .idle
         case .ready: return
         case .unavailable: start(openBrowser: false)
         default: refresh()

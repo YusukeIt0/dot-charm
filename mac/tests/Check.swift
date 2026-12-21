@@ -269,6 +269,21 @@ extension Check {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = SampleStore()
+        // Cancel during first sign-in or model preparation must not act like Stop.
+        for stage in [Stage.checking, .preparing] {
+            let setup = Setup(defaults: defaults)
+            let connection = Connection(defaults: defaults)
+            let draft = DotForm(store: store)
+            setup.bind(connection, draft)
+            defaults.set(true, forKey: "ResumeNetwork")
+            connection.accept(Update(state: stage))
+            setup.performNetwork(connection, draft)
+            precondition(connection.stage == .idle && setup.page == .network && !setup.stopped)
+            let relaunch = Setup(defaults: defaults)
+            let next = Connection(defaults: defaults)
+            relaunch.bind(next, draft)
+            precondition(!next.enabled && !next.wasStopped && !relaunch.stopped && relaunch.page == .network)
+        }
         let network = Connection(defaults: defaults) { _ in preconditionFailure("unexpected browser") }
         let dot = DotForm(store: store, status: .starting)
         let first = Setup(defaults: defaults)
@@ -339,7 +354,13 @@ extension Check {
         network.accept(Update(state: .ready, watch: .silent))
         precondition(network.watchContact == .silent)
         network.connectivity(false)
-        precondition(network.stage == .offline && first.page == .home && dot.session.status == .idle)
+        precondition(network.stage == .offline && first.page == .home && dot.session.status == .confirmed)
+        // One live Dot session survives a sequence of transient relay states.
+        for stage in [Stage.checking, .retry, .offline] {
+            first.networkChanged(stage, dot)
+            first.networkChanged(.ready, dot)
+            precondition(dot.session.status == .confirmed && first.page == .home)
+        }
         precondition(Setup.statusLabel(.offline, .confirmed, stopped: false) != "connected")
         let launch = Setup(defaults: defaults)
         let newNetwork = Connection(defaults: defaults)

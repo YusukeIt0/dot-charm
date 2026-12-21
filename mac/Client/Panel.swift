@@ -209,13 +209,9 @@ struct Home: View {
                         setup.showDot()
                         setup.openDot(dot, connect: true)
                     } else { setup.showWiFi() }
-                }, back: back, usbAction: setup.perform, perform: {
-                    if connection.stage == .ready {
-                        if setup.paired { setup.continueSetup(dot) } else { setup.showWatch() }
-                    } else if connection.stage == .checking || connection.stage == .preparing {
-                        setup.stop(connection, dot)
-                    } else { connection.perform() }
-                }, register: { connection.register { NSWorkspace.shared.open($0) } },
+                }, back: back, usbAction: setup.perform,
+                perform: { setup.performNetwork(connection, dot) },
+                register: { connection.register { NSWorkspace.shared.open($0) } },
                 maintenance: setup.maintenance)
         case .home:
             if connection.stage == .offline {

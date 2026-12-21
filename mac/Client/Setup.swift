@@ -179,20 +179,26 @@ final class Setup: ObservableObject {
         if stage != .ready {
             // A local settings edit can finish reading even if the network drops.
             if !editing { pending?.cancel() }
-            if dot.session.status.active { dot.session.stop() }
-            if !editing && !dot.saving { dot.clear() }
+            // Dot uses its own transport. A transient relay outage must not
+            // restart a live session and send another check to the conversation.
+            if !editing && !dot.saving && !dot.session.status.active { dot.clear() }
             if !maintenance && !editing && !dot.saving && !stopped && page != .uninstall && page != .settings {
                 page = enabled && [.offline, .checking].contains(stage) ? .home : .network
             }
             return
         }
         guard !stopped, !editing, !dot.saving else { return }
-        if enabled {
-            if !maintenance && page != .settings && page != .uninstall { page = .home }
-            if !dot.session.status.active {
-                openDot(dot, connect: true)
-            }
-        } else if !maintenance && page == .network {
+        let foreground = !maintenance && page != .settings && page != .uninstall
+        let status = dot.session.status
+        if paired && (status.active || status == .keyRejected) {
+            // A reply or an expired subscription may have arrived while offline.
+            if foreground { page = enabled ? .home : .dot }
+            if page == .dot && dot.step == .loading { openDot(dot, connect: false) }
+            statusChanged(status, dot)
+        } else if enabled {
+            if foreground { page = .home }
+            openDot(dot, connect: true)
+        } else if foreground && page == .network {
             page = paired ? .interrupted : .watch
         }
     }
@@ -209,6 +215,22 @@ final class Setup: ObservableObject {
             // before showing an expired subscription or a replacement key.
             if dot.step == .loading { openDot(dot, connect: false) }
             if status == .plugin && enabled { dot.session.request() }
+        }
+    }
+
+    func performNetwork(_ network: Connection, _ dot: DotForm) {
+        switch network.stage {
+        case .ready:
+            if paired { continueSetup(dot) } else { showWatch() }
+        case .checking, .preparing:
+            if enabled { stop(network, dot) }
+            else {
+                pending?.cancel()
+                dot.session.stop()
+                network.perform()
+            }
+        default:
+            network.perform()
         }
     }
 
