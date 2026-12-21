@@ -67,7 +67,7 @@ struct ConnectionPanel: View {
                 }
             }
             if page == .dot {
-                DotPanel(form: dot, back: back)
+                DotPanel(form: dot, session: dot.session, back: back)
             } else if page == .watch {
                 HStack(spacing: 13) {
                     Image(systemName: "stopwatch").font(.system(size: 25, weight: .medium))
@@ -145,7 +145,7 @@ struct ConnectionPanel: View {
 struct Home: View {
     @ObservedObject var connection: Connection
     @ObservedObject var setup: Setup
-    @StateObject private var dot = DotForm()
+    @ObservedObject var dot: DotForm
     var body: some View {
         ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
                         watch: setup.watch, page: setup.page,

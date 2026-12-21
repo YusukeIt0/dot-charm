@@ -48,7 +48,18 @@ The **?** button gives help for the current field. If these options are missing,
 
 After starting this step, you can return from the menu bar using **Connect to Dot** without restarting the watch. To replace the key, choose **Edit**, keep the existing ID and paste the new key. Unsaved changes do not replace the saved pair.
 
-This build checks the format and saves both values together in the Mac’s Keychain. It does not send them to the watch, run the tunnel client, or verify a ChatGPT connection. A saved configuration is not a live connection.
+## Connect to Dot
+
+Use a private tunnel and a private plugin for your own account only. Keep Dot charm open on this Mac.
+
+1. After saving, choose **Connect to Dot**. The Mac starts the [OpenAI tunnel client](https://github.com/openai/tunnel-client) using the saved pair. No separate download or terminal is needed.
+2. Choose **Open ChatGPT**. In [Plugins](https://chatgpt.com/plugins), choose **+** → **Add custom MCP server** → **Tunnel**, select your own **Dot charm** and add it privately. Return to Dot charm and choose **Next**. If you already added the plugin, choose **Already added**.
+3. Choose **Copy request**, paste it into your usual Dot conversation and send it. Review any permission request for the connection check. Once the conversation subscribes, the Mac sends one check automatically. An existing subscription skips setup.
+4. **Dot replied** means the subscriber returned the fresh request ID. The reply does not identify the subscriber or its avatar. Only the intended conversation should subscribe. If the check times out, retry and check which conversation has access.
+
+Closing the window keeps the helper running. Stopping the connection or quitting the app stops the helper. To reconnect, open **Connect to Dot** from the menu bar and choose **Connect to Dot**. To remove access, cancel the subscription in ChatGPT and remove the private plugin. Stopping the helper alone leaves your saved settings intact.
+
+The API key and ID stay together in the Mac’s Keychain. The app passes them to the bundled helper through a private pipe. The helper uses the key with OpenAI, opens no listening port, and sends no audio, chat history or artwork. The local subscription record includes the callback and signing material, scoped to the tunnel under `~/Library/Application Support/Dot charm/Dot`. A check expires after five minutes. A subscription expires within 24 hours unless refreshed. Expired records are removed on the next access. Do not share this directory.
 
 ## Privacy and recovery
 
@@ -69,6 +80,6 @@ mac/build.sh
 
 The checks cover network states, browser destinations, USB safety, interrupted writes, recovery, Pet transfer and localized labels. The build compiles a separate installer image with an empty Pet slot and tests it against simulated flash. It downloads the official [esptool v5.7.0](https://github.com/espressif/esptool/releases/tag/v5.7.0) macOS arm64 executable and font license, verifies both checksums and packages them with the app. Developers can reuse these downloads as `tool.tar.gz` and `font-license.txt` in `CHARM_DOWNLOADS`. The end user needs no development tools.
 
-The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign both `charm-network` and `charm-watch` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.
+The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign `charm-network`, `charm-watch` and `charm-dot` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.
 
 For a visual check, build `tests/Preview.swift` with all files in `Client` except `App.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses a mock store and creates no network identity or Keychain item.
