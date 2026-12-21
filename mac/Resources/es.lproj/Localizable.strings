@@ -57,9 +57,9 @@
 "dotIDGuide" = "Elige «Create tunnel».\nNombre y descripción «Dot charm» → Create\nCopia el ID con ⧉ a la derecha de Dot charm.";
 "dotID" = "ID del túnel (tunnel_…)";
 "dotIDHelp" = "Inicia sesión con la cuenta que usas para Dot.\n\nSi aparece la página de inicio, vuelve aquí y pulsa «Abrir OpenAI» otra vez.\n\nSi ya tienes un túnel privado para Dot charm, usa su ID.";
-"dotKeyGuide" = "Elige «Create new secret key» → «Restricted». En «Tunnels», marca solo «Read» y «Use». Crea y copia la clave.";
+"dotKeyGuide" = "Pulsa «Create new secret key».\nEn Project, elige «Default project».\nDesplázate hacia abajo y elige «Restricted».\nEn Tunnels, elige «Use» y crea la clave.\nCopia la nueva clave.";
 "dotKey" = "Clave de API (sk-…)";
-"dotKeyHelp" = "Elige «You» y tu proyecto. En Permissions, selecciona «Restricted». Activa solo «Read» y «Use» para Tunnels.\n\nLa clave solo se muestra una vez. Cópiala y pégala aquí.";
+"dotKeyHelp" = "Deja «You» seleccionado. El nombre es opcional.\n\nAl elegir «Use» se activa «Read» automáticamente. Deja los demás permisos desactivados.\n\nLa clave solo se muestra una vez. Cópiala y pégala aquí.";
 "dotPaste" = "Pegar";
 "dotNext" = "Siguiente";
 "dotSave" = "Guardar";

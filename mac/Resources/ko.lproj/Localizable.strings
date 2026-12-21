@@ -57,9 +57,9 @@
 "dotIDGuide" = "‘Create tunnel’을 누르세요.\n이름과 설명에 ‘Dot charm’을 입력하고 ‘Create’를 누르세요.\nDot charm 오른쪽의 ⧉를 눌러 ID를 복사하세요.";
 "dotID" = "터널 ID(tunnel_…)";
 "dotIDHelp" = "평소 Dot과 대화하는 계정으로 로그인하세요.\n\n홈 화면이 열리면 여기로 돌아와 ‘OpenAI 열기’를 다시 누르세요.\n\n이미 Dot charm 전용 터널이 있다면 해당 ID를 사용하세요.";
-"dotKeyGuide" = "‘Create new secret key’ → ‘Restricted’를 선택하세요.\n‘Tunnels’에서 ‘Read’와 ‘Use’만 선택하고 키를 만든 뒤 복사하세요.";
+"dotKeyGuide" = "‘Create new secret key’를 누르세요.\nProject에서 ‘Default project’를 선택하세요.\n아래로 스크롤해 ‘Restricted’를 선택하세요.\nTunnels에서 ‘Use’를 선택하고 키를 만드세요.\n생성된 키를 복사하세요.";
 "dotKey" = "API 키(sk-…)";
-"dotKeyHelp" = "‘You’와 본인의 프로젝트를 선택하세요. Permissions에서 ‘Restricted’를 선택하고 Tunnels의 ‘Read’와 ‘Use’만 켜세요.\n\n키는 한 번만 표시됩니다. 복사해서 여기에 붙여넣으세요.";
+"dotKeyHelp" = "‘You’를 그대로 두세요. 이름은 생략해도 됩니다.\n\n‘Use’를 선택하면 ‘Read’도 자동으로 선택됩니다. 다른 권한은 선택하지 마세요.\n\n키는 한 번만 표시됩니다. 복사해서 여기에 붙여넣으세요.";
 "dotPaste" = "붙여넣기";
 "dotNext" = "다음";
 "dotSave" = "저장";

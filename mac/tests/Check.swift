@@ -48,12 +48,19 @@ struct Check {
             for key in ["current", "installed"] {
                 precondition(!labels[key]!.contains("\n"))
             }
-            for name in ["Create new secret key", "Restricted", "Tunnels", "Read", "Use"] {
-                precondition(labels["dotKeyGuide"]!.contains(name))
-            }
+            let keySteps = labels["dotKeyGuide"]!.components(separatedBy: "\n")
+            precondition(keySteps.count == 5 && keySteps.allSatisfy { !$0.isEmpty }, dir.lastPathComponent)
+            precondition(keySteps[0].contains("Create new secret key"))
+            precondition(keySteps[1].contains("Project") && keySteps[1].contains("Default project"))
+            precondition(keySteps[2].contains("Restricted"))
+            precondition(keySteps[3].contains("Tunnels") && keySteps[3].contains("Use"))
+            let keyHelp = labels["dotKeyHelp"]!
+            precondition(["You", "Use", "Read"].allSatisfy { keyHelp.contains($0) })
             if dir.lastPathComponent == "ja.lproj" {
                 precondition(labels["network"] == "Dot charmと接続")
                 precondition(labels["nextDot"] == "Dotと接続")
+                precondition(keySteps[2].contains("下にスクロール") && keySteps[4].contains("コピー"))
+                precondition(["名前", "省略", "自動", "一度しか"].allSatisfy { keyHelp.contains($0) })
                 precondition(labels["installed"] == "ファームウェアの書き込みと起動を確認しました。")
                 precondition(labels["writing"]!.hasPrefix("ファームウェアの書き込み中"))
                 precondition(labels["detected"]!.contains("再起動"))

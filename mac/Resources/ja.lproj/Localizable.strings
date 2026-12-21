@@ -57,9 +57,9 @@
 "dotIDGuide" = "「Create tunnel」を押す\n名前と説明に「Dot charm」と入力して作成\nDot charmの右側の ⧉ を押してIDをコピー";
 "dotID" = "トンネルID（tunnel_…）";
 "dotIDHelp" = "Dotと同じアカウントでログインします。\n\nホームが開いたら、ここに戻って\n「OpenAIを開く」をもう一度押します。\n\nDot charmのIDは再利用できます。";
-"dotKeyGuide" = "「Create new secret key」→「Restricted」\n「Tunnels」の「Read」と「Use」だけを選択。\n作成したキーをコピーしてください。";
+"dotKeyGuide" = "「Create new secret key」を押す\nProjectで「Default project」を選択\n下にスクロールして「Restricted」を選択\nTunnelsで「Use」を選択して作成\n作成したキーをコピー";
 "dotKey" = "APIキー（sk-…）";
-"dotKeyHelp" = "「You」と自分のプロジェクトを選びます。Permissionsは「Restricted」。Tunnelsの「Read」と「Use」だけを選びます。\n\nキーは一度しか表示されません。コピーして、この画面に貼り付けます。";
+"dotKeyHelp" = "「You」のままで、名前は省略できます。\n\n「Use」を選ぶと「Read」も自動で選ばれます。ほかの権限は不要です。\n\nキーは一度しか表示されません。\nコピーしてここに貼り付けてください。";
 "dotPaste" = "貼り付け";
 "dotNext" = "次へ";
 "dotSave" = "保存";
