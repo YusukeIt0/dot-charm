@@ -34,11 +34,6 @@ struct MemoryStore {
     return true;
   }
   bool erase(uint32_t id) { return !failErase && records.erase(id) == 1; }
-  bool clear() {
-    if (failErase) return false;
-    records.clear();
-    return true;
-  }
 };
 
 static History history;
@@ -78,16 +73,16 @@ void retention() {
   store.failErase = false;
   assert(reboot.restore(store) && store.records.size() == index);
   assert(store.records.rbegin()->first == 1001);
-  assert(history.restore(store));
-  store.failErase = true;
-  assert(!history.clear(store) && history.bytes());
-  store.failErase = false;
-  assert(history.clear(store));
-  assert(reboot.restore(store) && !reboot.bytes() && store.records.empty());
+  assert(history.restore(store) && history.bytes() == reboot.bytes());
+}
+
+void shortExchanges() {
+  MemoryStore store;
+  assert(history.restore(store) && !history.bytes());
   for (int i = 0; i < 2000; ++i) assert(history.append(store, "x", "y", 0));
-  assert(store.records.size() > 1000 && reboot.restore(store));
+  assert(store.records.size() > 1000 && history.restore(store));
   store.records.rbegin()->second.back() = '!';
-  assert(!history.restore(store) && !history.clear(store));
+  assert(!history.restore(store) && !history.available());
   assert(!history.append(store, "x", "y", 0));
   store.records.rbegin()->second.back() = 0;
   store.records.rbegin()->second[0] = 2;
@@ -143,7 +138,7 @@ void layout() {
     assert(history.append(store, pair.question, pair.answer, 0, ++sample));
   for (int language = 0; language < 9; ++language) {
     auto& copy = historyCopy[language];
-    for (auto label : {copy.clear, copy.confirm, copy.empty, copy.error, copy.title}) {
+    for (auto label : {copy.empty, copy.error, copy.title}) {
       const char* p = label;
       while (*p) assert(font.lookup(nextChar(p), language));
     }
@@ -165,8 +160,9 @@ void layout() {
       }
     }
   }
-  assert(history.clear(store));
-  assert(history.append(store, "line 1\nline 2", std::string(23000, 'W').c_str(), 0));
+  MemoryStore longText;
+  assert(history.restore(longText));
+  assert(history.append(longText, "line 1\nline 2", std::string(23000, 'W').c_str(), 0));
   assert(chat.build(history, font, 1, 2) && !chat.example);
   assert(chat.bubbles[0].lines == 2 && chat.bubbles[1].lines > 100);
   std::string result;
@@ -181,6 +177,7 @@ void layout() {
 
 int main() {
   retention();
+  shortExchanges();
   gestures();
   layout();
 }

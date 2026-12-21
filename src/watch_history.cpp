@@ -26,7 +26,7 @@ class Journal {
         static_cast<esp_partition_subtype_t>(0x41), partitionName);
     if (!part || part->address != 0x9a0000 || part->size != charm::historyBytes ||
         nvs_flash_init_partition_ptr(part) != ESP_OK) return false;
-    // Clearing the namespace leaves it present, so examples never return.
+    // Seed only a new namespace. An existing empty history stays empty.
     auto result = nvs_open_from_partition(partitionName, turns, NVS_READONLY, &handle);
     fresh = result == ESP_ERR_NVS_NOT_FOUND;
     if (result == ESP_OK) nvs_close(handle);
@@ -61,9 +61,6 @@ class Journal {
   bool erase(uint32_t id) {
     return nvs_erase_key(handle, key(id)) == ESP_OK && nvs_commit(handle) == ESP_OK;
   }
-  bool clear() {
-    return nvs_erase_all(handle) == ESP_OK && nvs_commit(handle) == ESP_OK;
-  }
 };
 
 Journal journal;
@@ -87,9 +84,5 @@ const charm::History* history() {
   }
   mounted = true;
   return cache;
-}
-
-bool clearHistory() {
-  return history() && cache->clear(journal);
 }
 }  // namespace device

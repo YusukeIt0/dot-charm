@@ -155,7 +155,7 @@ void item(int y, int index, bool selected = false, int locale = -1) {
 
 charm::Conversation* chat = nullptr;
 charm::Scroll scroll;
-bool chatReady = false, clearError = false;
+bool chatReady = false;
 
 void openConversation() {
   const auto* history = device::history();
@@ -576,17 +576,6 @@ void tapClock(int x, int y) {
 void tapPanel(int x, int y) {
   clockError = -1;
   redraw = true;
-  if (ui.screen == Screen::ClearHistory) {
-    if (y >= 365) ui.screen = Screen::Settings;
-    else if (abs(y - 281) <= 29 && abs(x - center) <= 151) {
-      clearError = !device::clearHistory();
-      if (!clearError) {
-        chatReady = false;
-        ui.screen = Screen::Settings;
-      }
-    }
-    return;
-  }
   if (ui.screen == Screen::Password) {
     if (y >= 360) { ui.screen = Screen::WiFi; return; }
     if (supported && unsecured && y >= 192 && y <= 248 && abs(x - center) < 125) {
@@ -687,26 +676,15 @@ void draw(uint32_t now) {
     }
     case Screen::Conversation: drawConversation(); break;
     case Screen::Settings:
-      companion(47, 72, pose);
-      label(Settings, center, 91);
-      button(center, 145, 282, -1);
-      textLine("Wi-Fi", center, 145, 28, TFT_WHITE, gray);
-      if (device::link == device::Link::Online) frame.fillCircle(346, 145, 5, mint);
-      button(center, 205, 282, Language);
-      button(center, 265, 282, TextSize);
-      button(center, 325, 282, DateTime);
-      button(center, 385, 282, -1);
-      textLine(charm::historyCopy[ui.language].clear, center, 385, 25, TFT_WHITE, gray, 256);
+      companion(63, 102, pose);
+      label(Settings, center, 126);
+      button(center, 174, 310, -1);
+      textLine("Wi-Fi", center, 174, 28, TFT_WHITE, gray);
+      if (device::link == device::Link::Online) frame.fillCircle(356, 174, 5, mint);
+      button(center, 238, 310, Language);
+      button(center, 302, 310, TextSize);
+      button(center, 366, 310, DateTime);
       break;
-    case Screen::ClearHistory: {
-      const auto& copy = charm::historyCopy[ui.language];
-      companion(94, 108, 12);
-      textLine(clearError ? copy.error : copy.confirm, center, 193, 28);
-      button(center, 281, 302, -1);
-      textLine(copy.clear, center, 281, 25, 0xfacb, gray, 276);
-      label(Back, center, 393, mint);
-      break;
-    }
     case Screen::Language:
       companion(50, 83, pose);
       label(Language, center, 106);
@@ -795,7 +773,7 @@ void handleInput(uint32_t now) {
   }
   if (ui.screen == Screen::Settings && detail.isPressed() && detail.distanceX() > -25 &&
       detail.distanceX() < 25 && detail.distanceY() > -25 && detail.distanceY() < 25 &&
-      y < 115 && abs(x - center) < 105 && now - detail.base_msec >= 900) {
+      y < 140 && abs(x - center) < 105 && now - detail.base_msec >= 900) {
     ui.screen = Screen::Calibrate;
     step = 0;
     readyAt = now + 250;
@@ -887,7 +865,6 @@ void loop() {
   if (ui.screen != before.screen) {
     if (before.screen == Screen::Level) stopMeter();
     if (ui.screen == Screen::Conversation) openConversation();
-    if (ui.screen == Screen::ClearHistory) clearError = false;
     if (before.screen == Screen::WiFi) device::leaveScan();
     if (before.screen == Screen::Password) {
       controlFeedback = false;

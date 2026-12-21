@@ -83,7 +83,7 @@ int main() {
   chord(true, 100);
   assert(ui.screen == Screen::Settings);
   for (int locale = 0; locale < 9; ++locale) {
-    ui.tap(220, 205);
+    ui.tap(220, 238);
     assert(ui.screen == Screen::Language);
     for (int repeat=0; repeat<3; ++repeat) ui.tap(155, 370);
     for (int step=0; step<locale/3; ++step) ui.tap(300, 370);
@@ -91,22 +91,24 @@ int main() {
     assert(ui.language == locale && ui.screen == Screen::Settings);
   }
   for (int size=0; size<3; ++size) {
-    ui.tap(220, 265);
+    ui.tap(220, 302);
     ui.tap(220, 180 + size * 78);
     assert(ui.size == size && ui.screen == Screen::Settings);
   }
-  ui.tap(210, 145);
+  ui.tap(210, 174);
   assert(ui.screen == Screen::WiFi);
   ui.tap(230, 386);
   assert(ui.screen == Screen::Settings);
   ui.home();
   assert(ui.language == 8 && ui.size == 2);
   chord(true, 100);
-  ui.tap(233, 325);
+  ui.tap(233, 366);
   assert(ui.screen == Screen::Clock);
   chord(false, 20);
+  ui.tap(233, 405);
+  assert(ui.screen == Screen::Settings);
   ui.tap(233, 385);
-  assert(ui.screen == Screen::ClearHistory);
+  assert(ui.screen == Screen::Clock);
   ui.screen = Screen::Password;
   ui.pressButton(0);
   ui.tick(350);
