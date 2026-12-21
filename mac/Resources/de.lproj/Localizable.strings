@@ -131,3 +131,12 @@
 "pasteID" = "ID einfügen";
 "pasteKey" = "Einfügen und sichern";
 "chooseAccess" = "Schlüsselrechte auswählen";
+"macAvailable" = "Update verfügbar";
+"macUpdate" = "Mac-App aktualisieren";
+"macConfirm" = "Mac-App aktualisieren?";
+"macKeep" = "Die App startet mit deinen Einstellungen neu.";
+"macRestart" = "Aktualisieren und neu starten";
+"macInstalling" = "Mac-App wird aktualisiert…";
+"macCurrent" = "Du bist auf dem neuesten Stand";
+"macFailed" = "Update fehlgeschlagen";
+"macIncompatible" = "Dieses Update ist mit diesem Mac nicht kompatibel";

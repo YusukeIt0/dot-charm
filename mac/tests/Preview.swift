@@ -64,7 +64,14 @@ struct Preview {
             try render(Dashboard(version: "0.1.0", status: "connected", watch: contact, settings: {}),
                        "home-" + contact.rawValue, folder)
         }
-        try render(SettingsPanel(canEdit: true, stopped: false, back: {}, usb: {}, edit: {}, toggle: {}, remove: {}), "settings", folder)
+        try render(SettingsPanel(canEdit: true, stopped: false, back: {}, usb: {}, edit: {}, toggle: {}, remove: {}, update: {}), "settings", folder)
+        try render(Dashboard(version: "0.1.1", status: "connected", watch: .recent, settings: {},
+                             updateAvailable: true), "home-update", folder)
+        let updates: [MacUpdates.Panel] = [.checking, .offer("0.1.2"), .installing, .current, .incompatible, .failed]
+        for (n, state) in updates.enumerated() {
+            try render(MacUpdatePanel(panel: state, version: "0.1.1", close: {}, install: {}, retry: {}),
+                       "mac-update-\(n)", folder)
+        }
         try render(Notice(icon: "trash", title: "removeTitle", message: "removeDetails", action: "uninstall",
                           destructive: true, cancel: {}, perform: {}), "remove", folder)
         try render(Notice(icon: "checkmark.circle.fill", title: "welcome", message: "howToTalk",

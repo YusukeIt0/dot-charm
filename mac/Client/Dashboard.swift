@@ -5,6 +5,7 @@ struct Dashboard: View {
     let status: String
     let watch: WatchContact
     let settings: () -> Void
+    var updateAvailable = false
 
     private var contact: String {
         guard status == "connected" else { return "checking" }
@@ -48,10 +49,22 @@ struct Dashboard: View {
                     Image(systemName: "gearshape").font(.system(size: 21)).frame(width: 38, height: 38)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    .overlay(alignment: .topTrailing) {
+                        if updateAvailable {
+                            Circle().fill(Color.accentColor).frame(width: 9, height: 9).padding(3)
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .accessibilityLabel(textFor("settings")).help(textFor("settings"))
             }
             VStack(spacing: 0) {
-                row("macbook", textFor("macApp"), version)
+                if updateAvailable {
+                    Button(action: settings) {
+                        row("macbook", textFor("macApp"), textFor("macAvailable")).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                } else {
+                    row("macbook", textFor("macApp"), version)
+                }
                 Divider().padding(.leading, 55)
                 row("stopwatch", "StopWatch", textFor(contact))
             }.cardSurface()
@@ -69,7 +82,9 @@ extension View {
 struct SettingsPanel: View {
     let canEdit: Bool
     let stopped: Bool
-    let back, usb, edit, toggle, remove: () -> Void
+    let back, usb, edit, toggle, remove, update: () -> Void
+
+    var updateEnabled = true
 
     private func row(_ icon: String, _ key: String, detail: Bool = true, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -97,6 +112,10 @@ struct SettingsPanel: View {
                 Text(textFor("settings")).font(.system(size: 16, weight: .semibold))
             }
             VStack(spacing: 0) {
+                if updateEnabled {
+                    row("arrow.down.circle", "macUpdate", update)
+                    Divider().padding(.leading, 49)
+                }
                 row("stopwatch", "watchSettings", usb)
                 if canEdit {
                     Divider().padding(.leading, 49)
@@ -138,6 +157,66 @@ struct Notice: View {
                 Spacer()
                 Button(textFor(action), action: perform).controlSize(.large)
                     .buttonStyle(.borderedProminent).tint(destructive ? .red : .accentColor)
+            }
+        }.padding(.horizontal, 26).padding(.top, 10).padding(.bottom, 22).frame(width: 466)
+    }
+}
+
+struct MacUpdatePanel: View {
+    let panel: MacUpdates.Panel
+    let version: String
+    let close, install, retry: () -> Void
+
+    private var title: String {
+        switch panel {
+        case .checking: return "checking"
+        case .offer: return "macConfirm"
+        case .installing: return "macInstalling"
+        case .current: return "macCurrent"
+        case .failed: return "macFailed"
+        case .incompatible: return "macIncompatible"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 10) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 43, height: 43)
+                    .accessibilityHidden(true)
+                Text("Dot charm").font(.system(size: 21, weight: .semibold))
+            }
+            VStack(alignment: .leading, spacing: 13) {
+                HStack {
+                    if panel == .installing || panel == .checking {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: panel == .current ? "checkmark.circle.fill" : "arrow.down.circle")
+                    }
+                    Text(textFor(title)).font(.system(size: 17, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if case let .offer(next) = panel {
+                    Text("\(version)  →  \(next)")
+                    Text(textFor("macKeep")).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if panel == .current {
+                    Text(textFor("macApp") + "  " + version).foregroundStyle(.secondary)
+                }
+            }.padding(20).frame(maxWidth: .infinity, minHeight: 138, alignment: .leading).cardSurface()
+            if panel != .installing {
+                HStack {
+                    if case .offer = panel {
+                        Button(textFor("cancel"), action: close).buttonStyle(.link).keyboardShortcut(.cancelAction)
+                        Spacer()
+                        Button(textFor("macRestart"), action: install).buttonStyle(.borderedProminent)
+                    } else {
+                        Button(textFor("back"), action: close).buttonStyle(.link).keyboardShortcut(.cancelAction)
+                        Spacer()
+                        if panel == .failed {
+                            Button(textFor("again"), action: retry).buttonStyle(.borderedProminent)
+                        }
+                    }
+                }.controlSize(.large)
             }
         }.padding(.horizontal, 26).padding(.top, 10).padding(.bottom, 22).frame(width: 466)
     }

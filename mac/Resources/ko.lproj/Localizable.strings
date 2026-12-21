@@ -131,3 +131,12 @@
 "pasteID" = "ID 붙여넣기";
 "pasteKey" = "붙여넣고 저장";
 "chooseAccess" = "키 권한 선택";
+"macAvailable" = "업데이트 있음";
+"macUpdate" = "Mac 앱 업데이트";
+"macConfirm" = "Mac 앱을 업데이트할까요?";
+"macKeep" = "현재 설정을 유지한 채 앱이 다시 시작됩니다.";
+"macRestart" = "업데이트 후 다시 시작";
+"macInstalling" = "Mac 앱 업데이트 중…";
+"macCurrent" = "최신 버전입니다";
+"macFailed" = "업데이트를 완료할 수 없습니다";
+"macIncompatible" = "이 Mac과 호환되지 않는 업데이트입니다";

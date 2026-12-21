@@ -60,6 +60,8 @@ struct Check {
             keys.formUnion(["incomplete", "dotNextStep", "continueSetup", "welcome", "howToTalk"])
             keys.formUnion(["begin", "keyRejected", "replaceKey", "idTitle", "keyTitle"])
             keys.formUnion(["loginExisting", "registerNew", "loginService", "uninstall", "removeTitle"])
+            keys.formUnion(["macAvailable", "macUpdate", "macConfirm", "macKeep", "macRestart"])
+            keys.formUnion(["macInstalling", "macCurrent", "macFailed", "macIncompatible"])
             keys.formUnion(["removeDetails", "removeFailed"])
             keys.formUnion(["idIntro", "keyIntro", "pluginIntro", "ownID", "ownKey"])
             keys.formUnion(["pasteID", "pasteKey", "chooseAccess"])

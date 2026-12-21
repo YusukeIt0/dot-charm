@@ -7,6 +7,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
     private let paths = NWPathMonitor()
     private let network = Connection()
     private let setup = Setup()
+    private let updates = MacUpdates()
     private let dot = DotForm()
     private var window: NSWindow!
     private var item: NSStatusItem!
@@ -27,11 +28,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         item.menu = menu
         setup.bind(network, dot)
         setup.start()
+        updates.start()
         paths.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in self?.network.connectivity(path.status != .unsatisfied) }
         }
         paths.start(queue: .main)
-        let pane = NSHostingController(rootView: Home(connection: network, setup: setup, dot: dot, session: dot.session))
+        let pane = NSHostingController(rootView: Home(connection: network, setup: setup, dot: dot, session: dot.session, updates: updates))
         pane.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
         window = NSWindow(contentViewController: pane)
         window.delegate = self
@@ -48,7 +50,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let busy = setup.watch.busy || dot.saving
+        let busy = setup.watch.busy || dot.saving || updates.panel != nil
         if setup.enabled || setup.stopped {
             let label = Setup.statusLabel(network.stage, dot.session.status, stopped: setup.stopped)
             menu.addItem(withTitle: textFor(label), action: nil, keyEquivalent: "")
@@ -77,19 +79,28 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         window.deminiaturize(nil)
     }
     @objc private func watch() {
-        guard !dot.saving, !setup.watch.busy else { return }
+        guard updates.panel == nil, !dot.saving, !setup.watch.busy else { return }
         setup.leaveForUSB(dot)
         show()
     }
     @objc private func settings() {
-        guard !dot.saving else { return }
+        guard updates.panel == nil, !dot.saving else { return }
         setup.showSettings(dot)
         show()
     }
-    @objc private func resume() { setup.startOverNetwork(network); show() }
-    @objc private func stop() { setup.stop(network, dot); show() }
+    @objc private func resume() {
+        guard updates.panel == nil else { return }
+        setup.startOverNetwork(network)
+        show()
+    }
+    @objc private func stop() {
+        guard updates.panel == nil else { return }
+        setup.stop(network, dot)
+        show()
+    }
     @objc private func quit() { NSApp.terminate(nil) }
     func windowWillClose(_ notification: Notification) {
+        if updates.panel != nil { updates.close(); return }
         setup.dismiss(network.stage, dot)
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {

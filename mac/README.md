@@ -27,6 +27,12 @@ A successful voice-enabled reply allows automatic connection on the next launch.
 
 Use the gear or the menu bar to open **Settings**. **Uninstall** asks for confirmation, stops the connection and moves the installed Mac app to the Trash. It preserves local settings, credentials, the model, recovery data and everything on the watch. It does not revoke remote accounts, keys, or the Tailscale device.
 
+## Update the Mac app
+
+An update-enabled build checks for Mac updates in the background. A blue dot appears on the gear when an update is available. Open **Settings → Update Mac app** to check manually. Review the version change, then choose **Update and restart** or **Cancel**. If a check fails, retry when the Mac is online. The app keeps the existing setup and respects a stopped connection. Leave the watch as it is. A Mac update never starts the USB installer.
+
+Checks contact GitHub for the signed feed. No Dot, Tailscale, Pet, voice or watch data is sent to check for updates. GitHub sees the usual download request including your IP address. Local previews built without a public update key omit this action. A build from before the updater was added needs a one-time replacement of the Mac app.
+
 ## Set up the StopWatch over USB
 
 Dot charm uses the Mac’s first preferred language at launch. The first USB installation uses the same language. If it is unsupported, both use English even when another preferred language is supported. You can change the watch language in **Settings → Language**. Updates keep the watch’s language, including the Japanese default on older installations.
@@ -101,6 +107,8 @@ mac/check.sh
 mac/build.sh
 ```
 
+The build and checks fetch the pinned [Sparkle framework](https://github.com/sparkle-project/Sparkle/releases/tag/2.11.0) and verify its checksum. You can cache the archive as `Sparkle.tar.xz` in `CHARM_DOWNLOADS`. The update test runs a disposable app with a unique identifier, a temporary signing key and a loopback feed. It exercises a complete local replacement and relaunch, along with failed updates. It never launches or replaces the installed companion.
+
 The checks cover network states, browser destinations, USB safety, interrupted writes, recovery, Pet transfer and localized labels. The build compiles a separate installer image with an empty Pet slot and tests it against simulated flash. It downloads the official [esptool v5.7.0](https://github.com/espressif/esptool/releases/tag/v5.7.0) macOS arm64 executable and font license, verifies both checksums and packages them with the app. Developers can reuse these downloads as `tool.tar.gz` and `font-license.txt` in `CHARM_DOWNLOADS`. The end user needs no development tools.
 
 The build compiles the pinned [whisper.cpp](https://github.com/ggml-org/whisper.cpp) source into a standalone Apple silicon helper. The app verifies the full SHA-256 digest of the multilingual model before use. It checks the app's Models folder, common whisper.cpp caches, the standard Hugging Face cache and the local whisper.cpp models folder. A matching file is used in place. Other model formats do not qualify. A verified download is stored in `~/Library/Application Support/Dot charm/Models`.
@@ -109,4 +117,12 @@ While the paired watch can send speech, the helper keeps the verified model in m
 
 The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign `charm-network`, `charm-watch`, `charm-dot` and `charm-speech` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.
 
-For a visual check, build `tests/Preview.swift` with all files in `Client` except `App.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses a mock store and creates no network identity or Keychain item.
+For a visual check, pass `-F <stage>/sparkle -Xlinker -rpath -Xlinker <stage>/sparkle` from the build directory to the compiler. Build `tests/Preview.swift` with all files in `Client` except `App.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses a mock store and creates no network identity or Keychain item.
+
+### Preparing a Mac distribution
+
+Use a stable, separate Sparkle signing key for this app. Set `CHARM_UPDATE_PUBLIC_KEY` to its base64 public key when running `mac/build.sh --distribution`. The private key must never enter the build, the app or Git. Preserve the bundle identifier and increment the integer build number independently of the StopWatch firmware. Keep the visible version distinct. Sign the embedded Sparkle components from the inside out, including the XPC services, Autoupdate, Updater.app and the framework before signing the host with the same Developer ID as the previous release. Keep the framework symlinks intact.
+
+For an authorized release, notarize and staple the app. Create a disk image with **Dot charm.app** and an **Applications** shortcut. Sign, notarize and staple the image. Use one versioned GitHub Releases asset for the Mac download, the update and the Homebrew cask. Only document a command once the cask and its SHA-256 have been tested against the published image. Both install routes must open the same app and setup flow.
+
+Use the pinned [Sparkle tools](https://sparkle-project.org/documentation/) to generate a signed appcast for that final disk image with its versioned HTTPS download URL. Supply the private key through a secure pipe to `generate_appcast --ed-key-file -`. Check that the channel contains the app's bundle identifier. Verify the signed feed and image before replacing `appcast.xml` on the dedicated `mac-updates` release. Keep the previous working image available. Check the actual upgrade from the preceding signed release and both resume and stop preferences before announcing it. Ordinary builds and tests publish nothing.

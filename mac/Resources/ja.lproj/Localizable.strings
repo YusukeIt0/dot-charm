@@ -131,3 +131,12 @@
 "pasteID" = "IDを貼り付け";
 "pasteKey" = "貼り付けて保存";
 "chooseAccess" = "キーの権限を選ぶ";
+"macAvailable" = "更新あり";
+"macUpdate" = "Macアプリを更新";
+"macConfirm" = "Macアプリを更新しますか？";
+"macKeep" = "設定を引き継いで、アプリを再起動します。";
+"macRestart" = "更新して再起動";
+"macInstalling" = "Macアプリを更新中";
+"macCurrent" = "最新のバージョンです";
+"macFailed" = "更新できませんでした";
+"macIncompatible" = "このMacに対応していません";

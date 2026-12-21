@@ -131,3 +131,12 @@
 "pasteID" = "貼上 ID";
 "pasteKey" = "貼上並儲存";
 "chooseAccess" = "選擇金鑰權限";
+"macAvailable" = "有可用的更新";
+"macUpdate" = "更新 Mac App";
+"macConfirm" = "要更新 Mac App 嗎？";
+"macKeep" = "App 將保留你的設定並重新啟動。";
+"macRestart" = "更新並重新啟動";
+"macInstalling" = "正在更新 Mac App…";
+"macCurrent" = "已是最新版本";
+"macFailed" = "無法完成更新";
+"macIncompatible" = "此更新與這台 Mac 不相容";
