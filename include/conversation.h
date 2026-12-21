@@ -1,0 +1,139 @@
+#pragma once
+#include "history.h"
+#include "history_copy.h"
+#include "typeface.h"
+
+namespace charm {
+// A rectangular reading area inside the round screen. Keep the header fixed.
+constexpr int chatTop = 76, chatBottom = 392, chatHeight = chatBottom - chatTop;
+
+struct Scroll {
+  int height = 0, position = 0, lastY = 0;
+  float velocity = 0, fraction = 0;
+  uint32_t last = 0;
+  bool dragging = false;
+
+  int end() const { return std::max(0, height - chatHeight); }
+  void layout(int pixels, bool reopen = false, int removed = 0) {
+    bool follow = reopen || position == end();
+    height = pixels;
+    position = follow ? end() : std::max(0, std::min(position - removed, end()));
+    if (reopen) stop();
+  }
+  void stop() { velocity = fraction = 0; dragging = false; }
+  void press(int y, uint32_t now) {
+    stop();
+    dragging = true;
+    lastY = y;
+    last = now;
+  }
+  void move(int y, uint32_t now) {
+    if (!dragging || y == lastY) return;
+    int dy = lastY - y;
+    uint32_t dt = std::max(8u, now - last);
+    position = std::max(0, std::min(position + dy, end()));
+    velocity = std::max(-2.5f, std::min(2.5f, velocity * 0.35f + 0.65f * dy / dt));
+    lastY = y;
+    last = now;
+  }
+  void release(uint32_t now) {
+    dragging = false;
+    if (now - last > 90) velocity = 0;
+    last = now;
+  }
+  bool tick(uint32_t now) {
+    if (dragging || !velocity || now == last) return false;
+    auto dt = std::min(64u, now - last);
+    last = now;
+    fraction += velocity * dt;
+    int dy = int(fraction);
+    fraction -= dy;
+    position = std::max(0, std::min(position + dy, end()));
+    velocity *= 1.f / (1.f + dt * 0.006f);
+    if ((velocity > -0.025f && velocity < 0.025f) ||
+        (position == 0 && velocity < 0) || (position == end() && velocity > 0)) stop();
+    return true;
+  }
+};
+
+struct Bubble {
+  const char *text;
+  int top, height, width, first, lines;
+};
+
+// Store line offsets in PSRAM. Scrolling only paints the visible lines.
+struct Conversation {
+  static constexpr int lineBytes = 192, textWidth = 248;
+  Bubble bubbles[2 * (historyBytes / 128)];
+  uint16_t offsets[historyBytes];
+  int count = 0, rows = 0, pixels = 0, pitch = 0, height = 0;
+  bool example = false;
+
+  bool build(const History& history, Typeface& font, int locale, int size) {
+    count = rows = height = 0;
+    pixels = 26 + size * 4;
+    pitch = pixels + 6;
+    example = false;
+    for (size_t i = 0; i < history.bytes();) {
+      Turn t = history.at(i);
+      const auto& copy = historyCopy[locale];
+      if (t.header.example && t.header.example <= sizeof(copy.examples) / sizeof(Exchange)) {
+        const auto& pair = copy.examples[t.header.example - 1];
+        t.question = pair.question;
+        t.answer = pair.answer;
+        example = true;
+      }
+      if (!add(t.question, font, locale) || !add(t.answer, font, locale)) return false;
+      i += t.bytes();
+    }
+    return true;
+  }
+
+  void line(const Bubble& b, int i, char (&out)[lineBytes + 1]) const {
+    const char* p = b.text + offsets[b.first + i];
+    size_t n = i + 1 < b.lines ? size_t(offsets[b.first+i+1] - offsets[b.first+i]) : strlen(p);
+    while (n && (p[n-1] == ' ' || p[n-1] == '\n' || p[n-1] == '\r')) --n;
+    memcpy(out, p, n);
+    out[n] = 0;
+  }
+
+ private:
+  bool add(const char* text, Typeface& font, int locale) {
+    if (count >= int(sizeof(bubbles) / sizeof(Bubble))) return false;
+    Bubble& b = bubbles[count++];
+    b = {text, height, 0, 60, rows, 0};
+    const char* start = text;
+    do {
+      if (rows == int(historyBytes)) return false;
+      offsets[rows++] = uint16_t(start - text);
+      const char *p = start, *space = nullptr;
+      int advance = 0;
+      while (*p) {
+        const char* end = p;
+        uint32_t cp = nextChar(end);
+        if (cp == '\n') { p = end; break; }
+        const char* after = end;
+        unsigned variant = *after ? selector(nextChar(after)) : 0;
+        if (variant) end = after;
+        unsigned id = font.lookup(cp, locale, variant);
+        Glyph glyph;
+        if (!font.load(id ? id : font.lookup(0x25a1, locale), glyph)) return false;
+        if (end - start > lineBytes || (advance + glyph.advance) * pixels > textWidth * int(em)) {
+          if (space && cp < 128) p = space;
+          break;
+        }
+        advance += glyph.advance;
+        p = end;
+        if (cp == ' ') space = p;
+      }
+      if (*start && start == p) return false;
+      b.width = std::max(b.width, (advance * pixels + int(em) - 1) / int(em) + 38);
+      ++b.lines;
+      start = p;
+    } while (*start);
+    b.height = b.lines * pitch + 20;
+    height += b.height + (count % 2 ? 10 : 20);
+    return true;
+  }
+};
+}  // namespace charm

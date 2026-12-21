@@ -7,7 +7,7 @@ from struct import pack_into
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.check_build import APP, FONT, LAYOUT, TABLE, check_build
+from tools.check_build import APP, FONT, HISTORY, LAYOUT, TABLE, check_build
 
 
 class BuildChecks(unittest.TestCase):
@@ -26,7 +26,8 @@ class BuildChecks(unittest.TestCase):
         data = bytearray(3072)
         for i, entry in enumerate(LAYOUT):
             pack_into("<HBBII16sI", data, i * 32, 0x50aa, *entry, 0)
-        data[128:130] = b"\xeb\xeb"
+        end = len(LAYOUT) * 32
+        data[end:end+2] = b"\xeb\xeb"
         self.table.write_bytes(data)
         payload = b"test font"
         identity = sha256(payload).digest()[:16]
@@ -46,9 +47,32 @@ class BuildChecks(unittest.TestCase):
 
     def test_table_cannot_move_preferences(self):
         data = bytearray(self.table.read_bytes())
-        pack_into("<I", data, 32 + 4, 0x9c0000)
+        pack_into("<I", data, 2 * 32 + 4, 0x9c0000)
         self.table.write_bytes(data)
         with self.assertRaisesRegex(ValueError, "partition"):
+            check_build(self.root)
+
+    def test_upgrade_from_single_and_multi_network_layout(self):
+        # The old font reservation ended at NVS. Only its unused tail changes.
+        self.assertEqual(HISTORY, 0x9a0000)
+        self.assertEqual(LAYOUT[:2], [
+            (1, 0x40, 0x10000, 0x990000, b"typeface"),
+            (1, 0x41, 0x9a0000, 0x30000, b"history"),
+        ])
+        self.assertEqual(HISTORY + 192 * 1024, 0x9d0000)
+        self.assertEqual(LAYOUT[2:], [
+            (1, 2, 0x9d0000, 0x6000, b"nvs"),
+            (1, 3, 0x9e0000, 0x10000, b"coredump"),
+            (0, 0, 0xa10000, 0x3e0000, b"charm"),
+        ])
+        with redirect_stdout(StringIO()):
+            for offset, data in check_build(self.root):
+                self.assertTrue(offset + len(data) <= HISTORY or offset >= 0x9d6000)
+
+    def test_font_cannot_overwrite_history(self):
+        with self.font.open("r+b") as font:
+            font.truncate(HISTORY - FONT + 1)
+        with self.assertRaisesRegex(ValueError, "size"):
             check_build(self.root)
 
     def test_application_must_fit(self):

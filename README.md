@@ -2,25 +2,37 @@
 
 An independent voice-first interface for the M5Stack StopWatch. The device UI pairs a local companion sprite with a round conversation display. No glasses or phone companion app is required for device setup.
 
-This preview for the C152 StopWatch can join Wi-Fi and set its clock. The sample exchange is built into the firmware. There is no chat account, relay, wake word, or online voice service.
+This preview for the C152 StopWatch can join Wi-Fi, set its clock and display a scrollable local conversation. The included exchanges are examples. There is no chat account, relay, wake word or online voice service.
 
 ## Controls
 
 | Input | Result |
 | --- | --- |
-| Yellow button | Return home immediately |
-| Blue button, short press | Show a sample exchange |
+| Yellow button | Return home |
+| Blue button, short press | Switch between the clock and the conversation |
 | Blue button, hold for 350 ms | Show local microphone activity |
 | Release | Stop the meter and return to the previous screen |
-| Swipe down | Open settings |
+| Yellow and blue together | Open settings |
+| Drag up or down in the conversation | Read newer or older messages |
+| Settings → Clear history | Confirm removal of this watch’s local exchanges |
 | Settings → Wi-Fi | Pick a 2.4 GHz network or manage up to ten connections |
 | Settings → Date & time | Use automatic settings or edit the city, date and time |
 
 The home screen centers Wi-Fi and battery icons above the local date, weekday, time and companion. A slash marks a disconnected network. The battery shows an estimated level, turns red below 20% and shows a lightning bolt while charging. A dash indicates an unavailable reading.
 
-Only the blue button starts the microphone. Taps and long touches on the home or sample screen leave it off. The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
+Press both buttons together to open settings. Either button can lead by up to 150 ms while the presses overlap. Release both before the next action. Swiping down no longer opens settings.
 
-The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The sample view demonstrates the selected text size. The keyboard, network names and clock share the same local font as the settings and conversation sample. The conversation is still a fixed example with no live history.
+Only a hold on blue alone starts the microphone. Taps and long touches on the home or conversation screen leave it off. The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
+
+The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The keyboard, network names and clock share the same local font as the settings and conversation.
+
+## Conversation history
+
+Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. The preview includes ten localized sample exchanges. Clearing them leaves the history empty across restarts. Voice tests do not add messages.
+
+A dedicated 192 KiB partition stores complete question and reply pairs, local sequence numbers and timestamps. Space is reserved for the storage engine and the next write. When the budget is exceeded, the oldest complete pairs are removed after the new record commits. Short messages fit in greater numbers. A single record including metadata must fit within 24 KiB. An oversized record is rejected before eviction.
+
+The history is local to this watch. Clearing it requires confirmation and affects only that history. Anyone holding an unlocked watch can read it. Removal does not guarantee physical erasure of flash cells.
 
 ## Wi-Fi
 
@@ -32,7 +44,7 @@ Joining a new open network requires an explicit **Join** tap. For personal WPA2/
 
 The lower row responds on contact. **ABC** toggles case, **123** selects numbers, and the delete key erases one character. In numeric mode use **#+=** for additional symbols and **abc** to return to letters. Hold the eye to reveal the end of the passphrase. Tap **Join** to connect.
 
-If touches consistently land away from their displayed targets, swipe down to Settings and hold its heading for one second. Tap the center of each of the four highlighted dots in order. A consistent set of readings applies a local correction and returns home. Inconsistent samples repeat the check. Yellow cancels without changing the saved calibration. No keyboard coordinates are logged. A network that requires a browser sign-in or enterprise credentials is outside this preview.
+If touches consistently land away from their displayed targets, press yellow and blue together and hold the Settings heading for one second. Tap the center of each of the four highlighted dots in order. A consistent set of readings applies a local correction and returns home. Inconsistent samples repeat the check. Yellow cancels without changing the saved calibration. No keyboard coordinates are logged. A network that requires a browser sign-in or enterprise credentials is outside this preview.
 
 The watch remembers up to ten network names and passwords locally. On startup or after losing the connection, it tries compatible networks in range in order of most recent successful use. It keeps a working connection even if a more recently used network comes back. Only a successful join with a fresh IP address changes the saved password or priority. Joining an eleventh distinct network replaces the least recently used entry.
 
@@ -101,13 +113,17 @@ The offline checker inspects the following three parts of a single update. Insta
 
 Inspect the specific board, flash capacity, security state, existing table and contents of target ranges before migrating. The application destination must be available. The previous preview's settings at `0x9d0000` and the bootloader stay in place. Do not erase the entire chip, write a padded image across these gaps or use a generic PlatformIO upload. If startup fails, restore the prior application and partition table from verified backups before retrying.
 
+### Upgrade from the dedicated layout without history
+
+The new table reserves `0x9a0000` through `0x9cffff` for history in the unused tail of the former font area. The application and settings offsets are unchanged. Verify the installed table and the old and new font sizes before switching. Stop if the old font overlaps this range, if its contents cannot be accounted for or if any existing settings cannot be retained. Keep the preceding table with the previous application for rollback. When the installed font already matches, only the application and table need replacement, in that order. Verify both before restarting. Never erase the settings or a previously initialized history partition.
+
 For subsequent updates on a watch **already migrated to this exact layout**, verify the connected device and its current table first. With esptool 5 and the correct serial port in `PORT`, install both payloads in a single operation. This leaves the table, bootloader and settings intact. Do not use this command for an original watch or a previous layout.
 
 ```sh
 python tools/check_build.py && python -m esptool --chip esp32s3 --port "$PORT" --baud 921600 write-flash 0x10000 .runtime/font.bin 0xa10000 .pio/build/stopwatch/firmware.bin
 ```
 
-For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. It does not log SSIDs, credentials or audio.
+For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. Verify `charm: history=ready` after migration and another restart. The report omits SSIDs, credentials, audio and conversation content.
 
 ## License
 

@@ -23,15 +23,49 @@ int main() {
   ui.tick(359);
   assert(ui.screen == Screen::Home);
   ui.releaseButton(359);
-  assert(ui.screen == Screen::Sample);
-  for (Screen screen : {Screen::Home, Screen::Sample}) {
+  assert(ui.screen == Screen::Conversation);
+  ui.buttons(500, false, true);
+  ui.buttons(600, false, false);
+  assert(ui.screen == Screen::Home);
+  auto chord = [&](bool yellowFirst, uint32_t delta) {
+    uint32_t now = 0xfffffff0;
+    ui.buttons(now, yellowFirst, !yellowFirst);
+    ui.buttons(now + delta, true, true);
+    assert(ui.screen == Screen::Settings && !ui.buttonHeld);
+    ui.buttons(now + 500, true, true);
+    ui.buttons(now + 800, !yellowFirst, yellowFirst);
+    ui.buttons(now + 900, false, false);
+    assert(ui.screen == Screen::Settings && !ui.buttonHeld);
+  };
+  for (bool yellow : {true, false}) {
+    for (unsigned lag : {0u, 70u, 150u}) {
+      ui.screen = Screen::Conversation;
+      chord(yellow, lag);
+    }
+    ui.buttons(100, yellow, !yellow);
+    ui.buttons(251, true, true);
+    ui.buttons(420, false, false);
+    assert(ui.screen == Screen::Home && !ui.buttonHeld);
+  }
+  ui.buttons(1, true, true);
+  ui.buttons(2, false, false);
+  assert(ui.screen == Screen::Settings);
+  ui.buttons(3, true, false);
+  ui.buttons(4, false, false);
+  assert(ui.screen == Screen::Home);
+  ui.buttons(30, false, true);
+  ui.buttons(380, false, true);
+  assert(ui.screen == Screen::Level);
+  ui.buttons(400, true, true);
+  ui.buttons(450, false, false);
+  assert(ui.screen == Screen::Home);
+  for (Screen screen : {Screen::Home, Screen::Conversation}) {
     ui.screen = screen;
     // The old microphone target must not arm the meter.
     ui.tap(233, 394);
     ui.tick(1000);
     assert(!ui.buttonHeld && ui.screen == screen);
     ui.pressButton(0xfffffff0u);
-    ui.swipeDown();
     assert(ui.screen == screen);
     ui.tick(334);
     assert(ui.screen == Screen::Level);
@@ -46,10 +80,10 @@ int main() {
     ui.tick(30001);
     assert(!ui.buttonHeld && ui.screen == Screen::Home);
   }
-  ui.swipeDown();
+  chord(true, 100);
   assert(ui.screen == Screen::Settings);
   for (int locale = 0; locale < 9; ++locale) {
-    ui.tap(220, 258);
+    ui.tap(220, 205);
     assert(ui.screen == Screen::Language);
     for (int repeat=0; repeat<3; ++repeat) ui.tap(155, 370);
     for (int step=0; step<locale/3; ++step) ui.tap(300, 370);
@@ -57,19 +91,22 @@ int main() {
     assert(ui.language == locale && ui.screen == Screen::Settings);
   }
   for (int size=0; size<3; ++size) {
-    ui.tap(220, 302);
+    ui.tap(220, 265);
     ui.tap(220, 180 + size * 78);
     assert(ui.size == size && ui.screen == Screen::Settings);
   }
-  ui.tap(210, 175);
+  ui.tap(210, 145);
   assert(ui.screen == Screen::WiFi);
   ui.tap(230, 386);
   assert(ui.screen == Screen::Settings);
   ui.home();
   assert(ui.language == 8 && ui.size == 2);
-  ui.swipeDown();
-  ui.tap(233, 366);
+  chord(true, 100);
+  ui.tap(233, 325);
   assert(ui.screen == Screen::Clock);
+  chord(false, 20);
+  ui.tap(233, 385);
+  assert(ui.screen == Screen::ClearHistory);
   ui.screen = Screen::Password;
   ui.pressButton(0);
   ui.tick(350);
