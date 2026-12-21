@@ -319,6 +319,18 @@ func transact(d transport, f firmware, r request, id string, h history) (out res
 		return result{"restored", ""}, nil
 	}
 	if f.wireless != nil {
+		header, e := d.read(0, tableAt+3072)
+		if e != nil {
+			return result{}, e
+		}
+		if len(header) != tableAt+3072 {
+			return result{}, errUnsafe
+		}
+		if f.singleSlot(digest(header[tableAt:]), header[:tableAt]) {
+			f.wireless = nil
+		}
+	}
+	if f.wireless != nil {
 		p, data, e := f.prepareWireless(d, r, id)
 		if e != nil {
 			return result{}, e

@@ -189,6 +189,19 @@ func (f firmware) wirelessPlan(data []byte, language string, pair []byte) (plan,
 	return out, nil
 }
 
+// Decide only the installer family here. The single-slot installer still
+// validates its pinned factory/app digests and the snapshot before writing.
+// Never use this fallback after migration or for a failed wireless check.
+func (f firmware) singleSlot(table string, loader []byte) bool {
+	switch table {
+	case factoryTable:
+		return true
+	case oldTable, tableDigest:
+		return !bytes.HasPrefix(loader, f.loader)
+	}
+	return false
+}
+
 func (f firmware) prepareWireless(d transport, r request, id string) (plan, []byte, error) {
 	data, e := d.read(0, flashSize)
 	if e != nil {

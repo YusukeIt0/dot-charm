@@ -32,6 +32,9 @@ func TestWatchUpdateConsent(t *testing.T) {
 	if display(3, now).WatchUpdate != "watchUnconfirmed" || report("1", "2", true) != "" {
 		t.Fatal("wrong version")
 	}
+	if display(0, now).WatchUpdate != "" {
+		t.Fatal("stale unconfirmed result")
+	}
 	if display(2, now).WatchUpdate != "watchUpdating" || report("1", "2", true) != "2" || report("1", "2", true) != "" {
 		t.Fatal("not exactly once")
 	}
@@ -42,7 +45,13 @@ func TestWatchUpdateConsent(t *testing.T) {
 	if display(0, now).WatchUpdate != "watchUpdated" {
 		t.Fatal("missing acknowledgement")
 	}
+	if display(0, now.Add(31*time.Second)).WatchUpdate != "" {
+		t.Fatal("result did not expire")
+	}
 	report("2", "3", true)
+	if display(0, now).WatchUpdate != "" {
+		t.Fatal("stale success")
+	}
 	if display(3, now.Add(7*time.Minute)).WatchUpdate != "watchUnconfirmed" {
 		t.Fatal("stale offer")
 	}

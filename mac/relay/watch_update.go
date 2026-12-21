@@ -13,6 +13,7 @@ type watchUpdate struct {
 	mu             sync.Mutex
 	offer, pending uint32
 	seen, started  time.Time
+	shown          time.Time
 	sent           bool
 	result         string
 }
@@ -45,6 +46,7 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 	}
 	u.seen, u.offer = now, next
 	if u.pending == 0 {
+		u.result = ""
 		return
 	}
 	switch {
@@ -60,19 +62,25 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 		u.result = "watchUnconfirmed"
 	}
 	u.pending = 0
+	u.shown = time.Time{}
 }
 
 func (u *watchUpdate) display(e event, request uint32, now time.Time) event {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if u.pending == 0 && !u.shown.IsZero() && now.Sub(u.shown) >= 30*time.Second {
+		u.result = ""
+	}
 	if now.Sub(u.seen) >= watchFresh {
 		u.offer = 0
 	}
 	if u.pending != 0 && u.expired(now) {
 		u.pending = 0
+		u.shown = time.Time{}
 		u.result = "watchUnconfirmed"
 	}
 	if request != 0 && u.pending == 0 {
+		u.shown = time.Time{}
 		if request == u.offer {
 			u.pending, u.started, u.sent, u.result = request, now, false, "watchUpdating"
 		} else {
@@ -81,6 +89,9 @@ func (u *watchUpdate) display(e event, request uint32, now time.Time) event {
 	}
 	if u.pending == 0 {
 		e.Offer = u.offer
+		if u.result != "" && u.shown.IsZero() {
+			u.shown = now
+		}
 	}
 	e.WatchUpdate = u.result
 	return e

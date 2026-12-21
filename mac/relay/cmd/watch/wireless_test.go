@@ -63,6 +63,38 @@ func TestWirelessMigration(t *testing.T) {
 	copy(b[cacheAt:], []byte("newer Pet"))
 	copy(b[cacheAt+profileSize:], []byte("previous Pet"))
 	original := bytes.Clone(b)
+	// No factory dump in the repository. Use the pinned factory identifier
+	// for routing, then exercise USB on a personalized single-slot image.
+	if !f.singleSlot(factoryTable, []byte("factory")) || !f.singleSlot(oldTable, []byte("factory")) ||
+		f.singleSlot(wirelessDigest, []byte("factory")) || f.singleSlot(tableDigest, f.loader) ||
+		f.singleSlot("unknown", []byte("factory")) {
+		t.Fatal("installer routing")
+	}
+	legacy := &memoryWatch{flash: bytes.Clone(original)}
+	legacy.flash[90] ^= 1
+	if _, ok := image(legacy.flash[:tableAt], true); !ok {
+		t.Fatal("loader fixture")
+	}
+	legacyApp, ok := image(legacy.flash[appAt:], false)
+	if !ok {
+		t.Fatal("app fixture")
+	}
+	legacyApp[90] ^= 1
+	if _, ok := image(legacyApp, true); !ok {
+		t.Fatal("app fixture")
+	}
+	before := bytes.Clone(legacy.flash)
+	historyUSB := history{base: filepath.Join(t.TempDir(), "usb")}
+	for _, step := range [][2]string{{"inspect", "update"}, {"update", "installed"}, {"inspect", "current"}} {
+		got, err := transact(legacy, f, request{Action: step[0], Selection: "watch", Language: "de"}, "watch", historyUSB)
+		if err != nil || got.State != step[1] {
+			t.Fatal("USB fallback", step, got.State, err)
+		}
+	}
+	if !bytes.Equal(before[:appAt], legacy.flash[:appAt]) || !bytes.Equal(before[appAt+appSize:], legacy.flash[appAt+appSize:]) ||
+		!bytes.HasPrefix(legacy.flash[appAt:], prev) {
+		t.Fatal("fallback changed owner or layout")
+	}
 	p, e := f.wirelessPlan(b, "ko", slot)
 	if e != nil || len(p.writes) != 3 || !p.pet || p.writes[2].offset != tableAt {
 		t.Fatal("upgrade plan", e)
