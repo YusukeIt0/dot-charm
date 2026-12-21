@@ -69,7 +69,10 @@ func TestSpeechSample(t *testing.T) {
 	if e != nil {
 		t.Fatal("fixture missing")
 	}
-	transcribe := recognizer(filepath.Join(root, "test-speech", "Helpers", "charm-speech"), model)
+	worker := &speechWorker{binary: filepath.Join(root, "test-speech", "Helpers", "charm-speech"), model: model, spec: small}
+	defer worker.stop()
+	worker.warm()
+	transcribe := worker.transcribe
 	if text, e := transcribe(context.Background(), audio); e != nil || !strings.Contains(strings.ToLower(text), "country") {
 		t.Fatal("reference audio recognition failed")
 	}

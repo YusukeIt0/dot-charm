@@ -99,7 +99,7 @@ func run(ctx context.Context, refresh <-chan struct{}, enc *json.Encoder) error 
 		if err != nil {
 			return err
 		}
-		pub.recognize = recognizer(filepath.Join(filepath.Dir(exe), "charm-speech"), path)
+		pub.worker = &speechWorker{binary: filepath.Join(filepath.Dir(exe), "charm-speech"), model: path, spec: small}
 		return nil
 	})
 }

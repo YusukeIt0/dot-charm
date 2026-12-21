@@ -7,6 +7,7 @@
 #include <M5Unified.h>
 #include <atomic>
 #include <esp_system.h>
+#include <esp_wifi.h>
 #include <time.h>
 
 namespace voice {
@@ -20,6 +21,12 @@ std::atomic<int> peak{0};
 std::atomic<bool> capturing{false}, dropped{false}, primed{false};
 struct Event { State state; char* text; char* answer; };
 QueueHandle_t events = nullptr;
+struct Decision { bool send; uint32_t released; };
+QueueHandle_t decision = nullptr;
+bool preparingConnection = false;
+std::atomic<bool> transportBusy{false};
+uint32_t releasedAt = 0;
+std::atomic<uint32_t> readyMs{0}, uploadedMs{0};
 Event visible = {Idle, nullptr, nullptr};
 
 void dispose(char*& p) {
@@ -59,43 +66,46 @@ void captured(void*, void* data, size_t count) {
   peak = value;
 }
 
-int exchange(const char* path, size_t length, char*& body, size_t& size) {
-  auto c = watchnet::client(path);
-  if (!c) return 0;
+// One connection per turn. Only a GET may be retried, even when the upload
+// completed but the first response was lost.
+int exchange(esp_http_client_handle_t c, size_t length, bool shown, bool& uploaded,
+             char*& body, size_t& size) {
+  if (!c || esp_http_client_set_method(c, length ? HTTP_METHOD_PUT : HTTP_METHOD_GET) != ESP_OK ||
+      esp_http_client_set_header(c, "X-Charm-Wait", shown ? "reply" : "transcript") != ESP_OK)
+    return 0;
+  if (length && esp_http_client_set_header(c, "Content-Type", "application/octet-stream") != ESP_OK)
+    return 0;
+  if (esp_http_client_open(c, length) != ESP_OK) return 0;
   if (length) {
-    esp_http_client_set_method(c, HTTP_METHOD_PUT);
-    esp_http_client_set_header(c, "Content-Type", "application/octet-stream");
-  }
-  int status = 0;
-  if (esp_http_client_open(c, length) == ESP_OK) {
+    readyMs = millis() - releasedAt;
     size_t sent = 0;
     while (sent < length) {
       int n = esp_http_client_write(c, reinterpret_cast<char*>(pcm) + sent,
                                     std::min<size_t>(4096, length - sent));
-      if (n <= 0) break;
+      if (n <= 0) return 0;
       sent += n;
     }
-    if (sent == length) {
-      int n = esp_http_client_fetch_headers(c);
-      status = esp_http_client_get_status_code(c);
-      if (!length && (status == 200 || status == 202)) {
-        if (n < 0 || n > int(status == 202 ? maxQuestion : maxQuestion + 1 + maxAnswer)) status = 0;
-        else if (n > 0) {
-          body = static_cast<char*>(ps_malloc(n + 1));
-          if (!body || !watchnet::readAll(c, reinterpret_cast<uint8_t*>(body), n)) {
-            if (body) charm::clearBytes(body, n + 1);
-            free(body);
-            body = nullptr;
-            status = 0;
-          } else {
-            size = n;
-            body[n] = 0;
-          }
-        }
-      }
-    }
+    uploadedMs = millis() - releasedAt;
+    uploaded = true;
+    clearPCM();
   }
-  esp_http_client_cleanup(c);
+  int n = esp_http_client_fetch_headers(c);
+  if (n < 0) return 0;
+  int status = esp_http_client_get_status_code(c);
+  if (status != 200 && status != 202) return status;
+  if (n > int(status == 202 ? maxQuestion : maxQuestion + 1 + maxAnswer)) return 0;
+  if (n > 0) {
+    body = static_cast<char*>(ps_malloc(n + 1));
+    if (!body) return 0;
+    if (!watchnet::readAll(c, reinterpret_cast<uint8_t*>(body), n)) {
+      charm::clearBytes(body, n + 1);
+      free(body);
+      body = nullptr;
+      return 0;
+    }
+    size = n;
+    body[n] = 0;
+  }
   return status;
 }
 
@@ -104,32 +114,68 @@ void post(State state, char* text = nullptr, char* reply = nullptr) {
   xQueueSend(events, &event, portMAX_DELAY);
 }
 
-void transfer(void*) {
+// The recording is private until a send decision arrives. A cancelled worker
+// owns only its connection and must never read or clear the next recording.
+void transfer(void* prepare) {
   char path[44] = "/v1/voice/";
   uint8_t random[16];
   esp_fill_random(random, sizeof(random));
   for (unsigned i = 0; i < sizeof(random); i++) snprintf(path + 10 + 2*i, 3, "%02x", random[i]);
+  wifi_ps_type_t previous = WIFI_PS_NONE;
+  const bool restore = esp_wifi_get_ps(&previous) == ESP_OK && previous != WIFI_PS_NONE &&
+                       esp_wifi_set_ps(WIFI_PS_NONE) == ESP_OK;
+  auto client = watchnet::client(path);
+  bool send = true;
+  if (prepare) {
+    // Authenticate while the microphone warms up. No body or audio on HEAD.
+    if (client && (esp_http_client_set_method(client, HTTP_METHOD_HEAD) != ESP_OK ||
+                   esp_http_client_open(client, 0) != ESP_OK ||
+                   esp_http_client_fetch_headers(client) != 0 ||
+                   esp_http_client_get_status_code(client) != 204)) {
+      esp_http_client_cleanup(client);
+      client = nullptr;
+    }
+    Decision d{};
+    xQueueReceive(decision, &d, portMAX_DELAY);
+    send = d.send;
+    if (send) releasedAt = d.released;
+  }
   char* body = nullptr;
   size_t n = 0;
-  int code = exchange(path, capture.filled * sizeof(int16_t), body, n);
-  clearPCM();
-  bool shown = false;
-  uint32_t start = millis();
-  // Polling can retry after a lost connection. Never resend an utterance.
-  if (code == 202) {
-    while (millis() - start < 300000u) {
-      delay(shown ? 2300 : 1000);
-      code = exchange(path, 0, body, n);
-      if (code == 0) continue;
-      if (code != 202) break;
-      if (body && !shown && !memchr(body, 0, n)) {
-        post(Waiting, body);
-        body = nullptr;
-        shown = true;
-      }
-      dispose(body);
-    }
+  bool uploaded = false, shown = false;
+  int code = 0;
+  if (send) {
+    if (!client) client = watchnet::client(path);
+    code = exchange(client, capture.filled * sizeof(int16_t), false, uploaded, body, n);
+    if (!uploaded) clearPCM();
   }
+  if (restore) esp_wifi_set_ps(previous);
+  if (!send) {
+    if (client) esp_http_client_cleanup(client);
+    transportBusy = false;
+    vTaskDelete(nullptr);
+    return;
+  }
+  uint32_t start = millis();
+  while (uploaded && (code == 202 || code == 0) && millis() - start < 300000u) {
+    if (code == 0) {
+      if (client) esp_http_client_cleanup(client);
+      delay(350);
+      client = watchnet::client(path);
+    }
+    if (body && !shown && !memchr(body, 0, n)) {
+      post(Waiting, body);
+      body = nullptr;
+      shown = true;
+    }
+    dispose(body);
+    uint32_t requestAt = millis();
+    code = exchange(client, 0, shown, uploaded, body, n);
+    // Keep an endpoint that returns immediately without progress from spinning.
+    if (code == 202 && (!body || shown) && millis() - requestAt < 300u) delay(350);
+  }
+  if (client) esp_http_client_cleanup(client);
+  transportBusy = false;
   char* reply = nullptr;
   if (code == 200 && split(body, n, reply)) post(Idle, body, reply);
   else {
@@ -138,8 +184,17 @@ void transfer(void*) {
   }
   vTaskDelete(nullptr);
 }
+bool launch(bool prepare) {
+  transportBusy = true;
+  if (xTaskCreate(transfer, "charm-voice", 16384, prepare ? decision : nullptr, 1, nullptr) == pdPASS)
+    return true;
+  transportBusy = false;
+  return false;
+}
 }  // namespace
 
+uint32_t connectionMs() { return readyMs.load(); }
+uint32_t uploadMs() { return uploadedMs.load(); }
 State state() { return stage; }
 bool saved() { return stored; }
 const char* question() { return visible.text; }
@@ -172,20 +227,29 @@ void start(bool online) {
   }
   recording = true;
   stage = Preparing;
+  if (!decision) decision = xQueueCreate(1, sizeof(Decision));
+  preparingConnection = decision && !transportBusy && !watchpet::fetching() && launch(true);
 }
 
 void finish(bool send, bool timedOut) {
   if (!recording) return;
+  const uint32_t released = millis();
   capturing = false;
   M5.Mic.end();
   recording = false;
-  if (!send || timedOut || dropped || capture.filled < rate / 5) {
+  const bool submit = send && !timedOut && !dropped && capture.filled >= rate / 5;
+  if (preparingConnection) {
+    Decision d{submit, released};
+    xQueueOverwrite(decision, &d);
+  }
+  if (!submit) {
     clearPCM();
     stage = timedOut ? Limit : !send ? Idle : dropped ? Microphone : NoSpeech;
     return;
   }
   stage = Sending;
-  queued = true;
+  queued = !preparingConnection;
+  if (queued) releasedAt = released;
 }
 
 bool poll() {
@@ -196,9 +260,9 @@ bool poll() {
     stage = next;
     return true;
   }
-  if (queued && !watchpet::fetching()) {
+  if (queued && !transportBusy && !watchpet::fetching()) {
     queued = false;
-    if (xTaskCreate(transfer, "charm-voice", 16384, nullptr, 1, nullptr) != pdPASS) {
+    if (!launch(false)) {
       clearPCM();
       stage = Unavailable;
       return true;

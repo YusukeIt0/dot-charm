@@ -17,26 +17,41 @@ import (
 type recognizeFunc func(context.Context, []byte) (string, error)
 
 type speech struct {
-	mu        sync.Mutex
-	current   *exchange
-	recognize recognizeFunc
+	mu         sync.Mutex
+	current    *exchange
+	enabled    bool
+	generation uint64
+	recognize  recognizeFunc
 }
 
 type exchange struct {
-	id     string
-	code   int
-	body   string
-	cancel context.CancelFunc
+	id      string
+	code    int
+	body    string
+	cancel  context.CancelFunc
+	changed chan struct{}
+	expiry  *time.Timer
 }
 
 var voiceRoute = regexp.MustCompile(`^/v1/voice/([0-9a-f]{32})$`)
 
-func (s *speech) reset() {
+// Called with the speech lock held. Wake readers without retaining a cancelled turn.
+func (s *speech) discardLocked() {
+	if job := s.current; job != nil {
+		job.cancel()
+		job.expiry.Stop()
+		close(job.changed)
+		s.current = nil
+	}
+}
+
+func (s *speech) enable(enabled bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current != nil {
-		s.current.cancel()
-		s.current = nil
+	if s.enabled != enabled {
+		s.generation++
+		s.enabled = enabled
+		s.discardLocked()
 	}
 }
 
@@ -48,20 +63,20 @@ func (s *speech) serve(w http.ResponseWriter, r *http.Request, source images) {
 		return
 	}
 	id := match[1]
+	s.mu.Lock()
+	generation, enabled := s.generation, s.enabled
+	s.mu.Unlock()
+	if !enabled {
+		w.WriteHeader(404)
+		return
+	}
+	// Warm up mutual TLS during recording without submitting or reserving a turn.
+	if r.Method == "HEAD" && r.ContentLength == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if r.Method == "GET" && r.ContentLength == 0 {
-		s.mu.Lock()
-		job := s.current
-		if job == nil || job.id != id {
-			s.mu.Unlock()
-			w.WriteHeader(404)
-			return
-		}
-		code, body := job.code, job.body
-		s.mu.Unlock()
-		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
-		w.WriteHeader(code)
-		io.WriteString(w, body)
+		s.respond(w, r, id, generation)
 		return
 	}
 	if r.Method != "PUT" || r.Header.Get("Content-Type") != "application/octet-stream" || len(r.TransferEncoding) != 0 || r.ContentLength < 6400 || r.ContentLength > 30*32000 || r.ContentLength%2 != 0 {
@@ -74,34 +89,86 @@ func (s *speech) serve(w http.ResponseWriter, r *http.Request, source images) {
 		w.WriteHeader(400)
 		return
 	}
+	if code := s.submit(id, generation, source, pcm); code != 202 {
+		w.WriteHeader(code)
+		return
+	}
+	if r.Header.Get("X-Charm-Wait") == "transcript" {
+		s.respond(w, r, id, generation)
+		return
+	}
+	w.WriteHeader(202)
+}
+
+func (s *speech) submit(id string, generation uint64, source images, pcm []byte) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// A slow upload may have outlived the connection that accepted it.
+	if !s.enabled || s.generation != generation {
+		clear(pcm)
+		return 404
+	}
 	if prev := s.current; prev != nil {
 		if prev.id == id {
 			clear(pcm)
-			w.WriteHeader(202)
-			return
+			return 202
 		}
 		if prev.code == 202 {
 			clear(pcm)
-			w.WriteHeader(409)
-			return
+			return 409
 		}
-		prev.cancel()
+		s.discardLocked()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	job := &exchange{id: id, code: 202, cancel: cancel}
+	job := &exchange{id: id, code: 202, cancel: cancel, changed: make(chan struct{})}
 	s.current = job
-	go s.run(ctx, source, job, pcm)
-	time.AfterFunc(6*time.Minute, func() {
+	job.expiry = time.AfterFunc(6*time.Minute, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.current == job {
-			job.cancel()
-			s.current = nil
+			s.discardLocked()
 		}
 	})
-	w.WriteHeader(202)
+	go s.run(ctx, source, job, pcm)
+	return 202
+}
+
+// Return the first available transcript on the upload connection, then wait
+// for a reply on GET. A dropped response never cancels the accepted turn.
+func (s *speech) respond(w http.ResponseWriter, r *http.Request, id string, generation uint64) {
+	wait := r.Header.Get("X-Charm-Wait")
+	s.mu.Lock()
+	job := s.current
+	if job == nil || job.id != id || s.generation != generation {
+		s.mu.Unlock()
+		w.WriteHeader(404)
+		return
+	}
+	if job.code == 202 && ((wait == "transcript" && job.body == "") || (wait == "reply" && job.body != "")) {
+		changed := job.changed
+		s.mu.Unlock()
+		select {
+		case <-r.Context().Done():
+			return
+		case <-changed:
+		case <-time.After(6 * time.Second): // shorter than the watch's 12-second read timeout
+		}
+		s.mu.Lock()
+		if s.current != job {
+			s.mu.Unlock()
+			w.WriteHeader(404)
+			return
+		}
+	}
+	code, body := job.code, job.body
+	s.mu.Unlock()
+	if code == 202 && wait == "reply" {
+		body = ""
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	w.WriteHeader(code)
+	io.WriteString(w, body)
 }
 
 func (s *speech) run(ctx context.Context, source images, job *exchange, pcm []byte) {
@@ -111,6 +178,8 @@ func (s *speech) run(ctx context.Context, source images, job *exchange, pcm []by
 		if s.current == job {
 			job.code = code
 			job.body = text
+			close(job.changed)
+			job.changed = make(chan struct{})
 		}
 	}
 	defer job.cancel()

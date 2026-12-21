@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -112,4 +114,132 @@ func TestWatchDialogue(t *testing.T) {
 	s.setCapabilities(1)
 	s.setCapabilities(3)
 	wait(404, "")
+}
+
+// Use the same server settings and client authentication as the paired watch.
+// The private helper and the local Dot socket both use test data.
+func TestVoiceUploadAndReplyOnOneConnection(t *testing.T) {
+	pair, _ := enrollment(t, "watch.example.ts.net")
+	cfg, err := pair.TLS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := tls.X509KeyPair(pair.Client, pair.ClientKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp("", "voice-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	p := publication{source: images(filepath.Join(dir, "dot")), worker: testWorker(t)}
+	dot, err := net.Listen("unix", string(p.source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dot.Close()
+	reply := make(chan struct{}, 1)
+	go func() {
+		c, err := dot.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		c.SetDeadline(time.Now().Add(5 * time.Second))
+		var op [1]byte
+		if _, err = io.ReadFull(c, op[:]); err != nil || op[0] != 'T' {
+			return
+		}
+		c.Write([]byte{1})
+		var text string
+		if json.NewDecoder(c).Decode(&text) != nil || text != "q" {
+			return
+		}
+		select {
+		case <-reply:
+		case <-t.Context().Done():
+			return
+		}
+		json.NewEncoder(c).Encode("answer")
+	}()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.start(tls.NewListener(ln, cfg), 2)
+	defer p.close()
+	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
+		RootCAs: cfg.ClientCAs, ServerName: pair.Host, Certificates: []tls.Certificate{cert}, MaxVersion: tls.VersionTLS12,
+	}}, Timeout: 4 * time.Second}
+	defer client.CloseIdleConnections()
+	path := "https://" + ln.Addr().String() + "/v1/voice/0123456789abcdef0123456789abcdef"
+	request := func(method, wait string, data []byte, want int, body string, reuse bool) {
+		t.Helper()
+		req, err := http.NewRequest(method, path, bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/octet-stream")
+		req.Header.Set("X-Charm-Wait", wait)
+		var reused atomic.Bool
+		trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) { reused.Store(info.Reused) }}
+		res, err := client.Do(req.WithContext(httptrace.WithClientTrace(t.Context(), trace)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, err := io.ReadAll(res.Body)
+		if err != nil || res.StatusCode != want || string(b) != body || reused.Load() != reuse || (method != "HEAD" && res.ContentLength != int64(len(body))) {
+			t.Fatalf("%s %s status %d size %d reuse %v", method, wait, res.StatusCode, len(b), reused.Load())
+		}
+	}
+	request("HEAD", "", nil, 204, "", false)
+	request("GET", "", nil, 404, "", true)
+	request("PUT", "transcript", bytes.Repeat([]byte{'q'}, 6400), 202, "q", true)
+	time.AfterFunc(100*time.Millisecond, func() { reply <- struct{}{} })
+	request("GET", "reply", nil, 200, "q\x00answer", true)
+	// A lost response is recoverable using only the same turn ID.
+	client.CloseIdleConnections()
+	request("GET", "transcript", nil, 200, "q\x00answer", false)
+}
+
+func TestVoiceDisconnect(t *testing.T) {
+	var s speech
+	s.enable(true)
+	gen := s.generation
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	id := "0123456789abcdef0123456789abcdef"
+	job := &exchange{id: id, code: 202, changed: make(chan struct{}), cancel: cancel, expiry: time.NewTimer(time.Minute)}
+	s.current = job
+	// Closing the request must not discard a submitted question.
+	r := httptest.NewRequest("GET", "/v1/voice/"+id, nil)
+	r.Header.Set("X-Charm-Wait", "transcript")
+	disconnected, disconnect := context.WithCancel(t.Context())
+	disconnect()
+	s.respond(httptest.NewRecorder(), r.WithContext(disconnected), id, gen)
+	if ctx.Err() != nil || s.current != job {
+		t.Fatal("cancelled accepted question")
+	}
+	// Disabling voice wakes any readers and invalidates incomplete uploads.
+	done := make(chan int, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		s.respond(w, r, id, gen)
+		done <- w.Code
+	}()
+	s.enable(false)
+	s.enable(true)
+	select {
+	case code := <-done:
+		if code != 404 || ctx.Err() == nil {
+			t.Fatal("old reply still visible")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("reader stranded")
+	}
+	if s.submit(id, gen, "", make([]byte, 6400)) != 404 {
+		t.Fatal("accepted old upload")
+	}
 }

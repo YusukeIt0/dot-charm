@@ -22,6 +22,7 @@ import (
 type images string
 type petService struct {
 	voice        speech
+	worker       *speechWorker
 	capabilities atomic.Uint32
 	source       images
 	delivered    atomic.Bool
@@ -86,20 +87,20 @@ func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type publication struct {
-	recognize recognizeFunc
-	dir       string
-	node      *tsnet.Server
-	source    images
-	server    *http.Server
-	service   *petService
-	domain    string
-	done      chan struct{}
+	worker  *speechWorker
+	dir     string
+	node    *tsnet.Server
+	source  images
+	server  *http.Server
+	service *petService
+	domain  string
+	done    chan struct{}
 }
 
 func (p *publication) close() {
 	if p.server != nil {
 		p.server.Close()
-		p.service.voice.reset()
+		p.service.setCapabilities(0)
 		<-p.done
 		p.server = nil
 		p.service = nil
@@ -131,7 +132,7 @@ func (p *publication) refresh(ready bool) bool {
 	if p.server != nil {
 		select {
 		case <-p.done:
-			p.service.voice.reset()
+			p.service.setCapabilities(0)
 			p.server = nil
 			p.service = nil
 		default:
@@ -160,19 +161,30 @@ func (p *publication) refresh(ready bool) bool {
 func (s *petService) setCapabilities(flags byte) {
 	previous := s.capabilities.Swap(uint32(flags))
 	if previous&2 != 0 && flags&2 == 0 {
-		s.voice.reset()
+		s.voice.enable(false)
+		if s.worker != nil {
+			s.worker.stop()
+		}
+	} else if previous&2 == 0 && flags&2 != 0 {
+		s.voice.enable(true)
+		if s.worker != nil {
+			s.worker.warm()
+		}
 	}
 	if flags&1 == 0 {
 		s.delivered.Store(false)
 	}
 }
 func (p *publication) start(ln net.Listener, flags byte) {
-	p.service = &petService{source: p.source}
-	p.service.voice.recognize = p.recognize
+	p.service = &petService{source: p.source, worker: p.worker}
+	if p.worker != nil {
+		p.service.voice.recognize = p.worker.transcribe
+	}
 	p.service.setCapabilities(flags)
 	server := &http.Server{Handler: p.service, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 65 * time.Second, WriteTimeout: 90 * time.Second, MaxHeaderBytes: 4096,
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}}
-	server.SetKeepAlivesEnabled(false)
+	// Allow a preconnected watch to finish a recording (up to 30 seconds).
+	server.IdleTimeout = 40 * time.Second
 	done := make(chan struct{})
 	p.server, p.done = server, done
 	go func() { defer close(done); _ = server.Serve(ln) }()
