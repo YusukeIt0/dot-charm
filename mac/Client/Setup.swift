@@ -87,11 +87,13 @@ enum WatchStage: String, Decodable, CaseIterable {
 
     var busy: Bool { self == .inspecting || self == .writing || self == .restoring }
     var verified: Bool { self == .current || self == .installed }
+    func onOpen(fromMenu: Bool) -> WatchStage {
+        fromMenu && verified ? .detected : self
+    }
     var button: String? { operation?.label }
     var operation: (label: String, command: String)? {
         switch self {
         case .detected, .restored: return ("inspectUSB", "inspect")
-        case .current, .installed: return ("recheckUSB", "inspect")
         case .usbRetry: return ("again", "inspect")
         case .install, .blank: return ("installUSB", rawValue)
         case .update: return ("updateUSB", rawValue)
@@ -129,7 +131,15 @@ final class Setup: ObservableObject {
         page = .dot
     }
 
-    func showWatch() { page = .watch }
+    func showWatch(fromMenu: Bool = false) {
+        // A deliberate menu visit offers a fresh Check. Back keeps the previous result.
+        let next = watch.onOpen(fromMenu: fromMenu)
+        if next != watch {
+            selection = ""
+            watch = next
+        }
+        page = .watch
+    }
 
     func showNetwork() {
         if !watch.busy { page = .network }
