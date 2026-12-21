@@ -11,6 +11,11 @@ struct Check {
             let bytes = try Data(contentsOf: dir.appendingPathComponent("Localizable.strings"))
             let labels = try PropertyListDecoder().decode([String: String].self, from: bytes)
             var keys = Set(["network", "show", "stop", "quit", "help", "register", "reopen"])
+            keys.insert("detectedTailscale")
+            for stage in WatchStage.allCases {
+                keys.insert(stage.rawValue)
+                if let label = stage.button { keys.insert(label) }
+            }
             for stage in Stage.allCases {
                 keys.insert(stage.rawValue)
                 keys.insert(stage.action)
@@ -22,6 +27,17 @@ struct Check {
                 precondition(labels["network"] == "Dot charmと接続")
             }
         }
+        for id in ["io.tailscale.ipn.macos", "io.tailscale.ipn.macsys"] {
+            precondition(Tailscale.installed(application: { $0 == id }, executable: { _ in false }))
+        }
+        precondition(Tailscale.installed(application: { _ in false },
+                                         executable: { $0 == "/opt/homebrew/bin/tailscaled" }))
+        precondition(!Tailscale.installed(application: { _ in false }, executable: { _ in false }))
+        precondition(WatchStage.detect(0) == .unplugged && WatchStage.detect(1) == .detected)
+        precondition(WatchStage.detect(2) == .multiple && WatchStage.multiple.button == nil)
+        precondition(WatchStage.detected.button == "inspectUSB")
+        precondition(WatchStage.allCases.allSatisfy { !$0.busy || $0.button == nil })
+        precondition(WatchStage.unsupported.button == nil && WatchStage.current.button == nil)
         let link = "https://login.tailscale.com/a/example"
         let event = try JSONDecoder().decode(Update.self, from: Data(
             #"{"state":"signin","link":"https://login.tailscale.com/a/example"}"#.utf8))

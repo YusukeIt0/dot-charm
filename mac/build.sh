@@ -13,7 +13,8 @@ plutil -lint -s Info.plist Resources/*/Localizable.strings
 (
   cd relay
   go build -tags=ts_omit_logtail -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o "$contents/Helpers/charm-network" .
-  go list -tags=ts_omit_logtail -mod=readonly -deps -f '{{if .Module}}{{if not .Module.Main}}{{.Module.Path}} {{.Module.Dir}}{{end}}{{end}}' . |
+  go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o "$contents/Helpers/charm-watch" ./cmd/watch
+  go list -tags=ts_omit_logtail -mod=readonly -deps -f '{{if .Module}}{{if not .Module.Main}}{{.Module.Path}} {{.Module.Dir}}{{end}}{{end}}' ./... |
     sort -u | while read -r module dir; do
       [[ -n "$module" ]] || continue
       printf '\n%s\n\n' "$module"
@@ -26,6 +27,7 @@ plutil -lint -s Info.plist Resources/*/Localizable.strings
       [[ $found == 1 ]] || { echo "Missing license for $module" >&2; exit 1; }
     done > "$contents/Resources/ThirdPartyNotices.txt"
 )
+bash pack-watch.sh "$contents" "$stage" >&2
 swift Icon.swift "$stage/AppIcon.iconset"
 iconutil -c icns "$stage/AppIcon.iconset" -o "$contents/Resources/AppIcon.icns"
 swiftc -parse-as-library -swift-version 5 -target arm64-apple-macosx14.0 -O -warnings-as-errors \

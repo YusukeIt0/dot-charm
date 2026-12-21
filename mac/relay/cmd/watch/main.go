@@ -1,0 +1,360 @@
+// Command charm-watch owns a single, explicit inspection or installation.
+// Its private pipe carries status codes and an opaque selection token only.
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+var (
+	errUnsafe   = errors.New("unsupported device or firmware")
+	errMismatch = errors.New("payload differs")
+	errIO       = errors.New("USB communication failed")
+	portName    = regexp.MustCompile(`^/dev/cu\.usbmodem[A-Za-z0-9_.-]+$`)
+	address     = regexp.MustCompile(`(?i)MAC:\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})\b`)
+	bootLine    = regexp.MustCompile(`charm: ready board=30 (466x466|468x468) touch=1 prefs=1 pet=([01]) `)
+)
+
+type request struct{ Port, Action, Selection string }
+type result struct{ State, Selection string }
+type transport interface {
+	inspect(firmware) (string, error)
+	read(int, int) ([]byte, error)
+	verifySnapshot() error
+	write(block) error
+	reboot() error
+	booted(bool) bool
+}
+type device struct {
+	port, tool, temp, id string
+	node                 os.FileInfo
+}
+
+func (d *device) invoke(after string, args ...string) ([]byte, error) {
+	current, err := os.Lstat(d.port)
+	if err != nil || !os.SameFile(current, d.node) {
+		return nil, errIO
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	argv := []string{"--chip", "esp32s3", "--port", d.port, "--baud", "921600", "--after", after}
+	command := exec.CommandContext(ctx, d.tool, append(argv, args...)...)
+	command.Dir = d.temp
+	command.Env = []string{"PATH=/usr/bin:/bin", "NO_COLOR=1", "LC_ALL=C", "HOME=" + d.temp, "TMPDIR=" + d.temp}
+	out, e := command.CombinedOutput()
+	if e != nil && args[0] == "verify-flash" && bytes.Contains(out, []byte("digest mismatch")) {
+		return nil, errMismatch
+	}
+	if e != nil {
+		return nil, errIO
+	}
+	m := address.FindSubmatch(out)
+	if m == nil {
+		return nil, errIO
+	}
+	id := digest(bytes.ToLower(m[1]))
+	if d.id != "" && d.id != id {
+		return nil, errUnsafe
+	}
+	d.id = id
+	return out, nil
+}
+func supported(flags, chip []byte) bool {
+	for _, required := range []string{"ESP32-S3", "Secure Boot: Disabled", "Flash Encryption: Disabled", "Embedded PSRAM 8MB"} {
+		if !bytes.Contains(flags, []byte(required)) {
+			return false
+		}
+	}
+	return bytes.Contains(chip, []byte("Detected flash size: 16MB"))
+}
+
+func (d *device) check() error {
+	flags, e := d.invoke("no-reset", "get-security-info")
+	if e != nil {
+		return e
+	}
+	chip, e := d.invoke("no-reset", "flash-id")
+	if e != nil {
+		return e
+	}
+	if !supported(flags, chip) {
+		return errUnsafe
+	}
+	return nil
+}
+
+// A check needs no personal data. Re-evaluate the entire device before writing.
+func (d *device) inspect(f firmware) (string, error) {
+	table, err := d.read(tableAt, 3072)
+	if err != nil {
+		return "", err
+	}
+	switch digest(table) {
+	case tableDigest:
+		app, err := d.read(appAt, appSize)
+		if err != nil {
+			return "", err
+		}
+		next, _, err := f.upgrade(app)
+		if err != nil {
+			return "", err
+		}
+		if !bytes.HasPrefix(app, next) {
+			return "update", nil
+		}
+		font := filepath.Join(d.temp, "font.bin")
+		if err = os.WriteFile(font, f.font, 0600); err != nil {
+			return "", err
+		}
+		_, err = d.invoke("no-reset", "verify-flash", "0x10000", font)
+		if errors.Is(err, errMismatch) {
+			return "update", nil
+		}
+		return "current", err
+	case factoryTable:
+		app, err := d.read(fontAt, 809664)
+		if err != nil {
+			return "", err
+		}
+		if digest(app) == factoryImage {
+			return "install", nil
+		}
+	default:
+		if erased(table) {
+			all, err := d.read(0, flashSize)
+			if err != nil {
+				return "", err
+			}
+			if erased(all) {
+				return "blank", nil
+			}
+		}
+	}
+	return "", errUnsafe
+}
+func (d *device) read(offset, length int) ([]byte, error) {
+	path := filepath.Join(d.temp, "snapshot.bin")
+	if _, e := d.invoke("no-reset", "read-flash", fmt.Sprint(offset), fmt.Sprint(length), path); e != nil {
+		return nil, e
+	}
+	b, e := os.ReadFile(path)
+	if e != nil || len(b) != length {
+		return nil, errIO
+	}
+	return b, nil
+}
+func (d *device) verifySnapshot() error {
+	_, e := d.invoke("no-reset", "verify-flash", "0", filepath.Join(d.temp, "snapshot.bin"))
+	return e
+}
+func (d *device) write(b block) error {
+	if !allowed(b.offset, rounded(len(b.data))) {
+		return errUnsafe
+	}
+	name := filepath.Join(d.temp, "payload.bin")
+	if e := os.WriteFile(name, b.data, 0600); e != nil {
+		return e
+	}
+	if e := d.check(); e != nil {
+		return e
+	}
+	addr := fmt.Sprintf("0x%x", b.offset)
+	if _, e := d.invoke("no-reset", "write-flash", addr, name); e != nil {
+		return e
+	}
+	_, e := d.invoke("no-reset", "verify-flash", addr, name)
+	return e
+}
+func (d *device) reboot() error {
+	_, e := d.invoke("hard-reset", "flash-id")
+	return e
+}
+func (d *device) booted(pet bool) bool {
+	deadline := time.Now().Add(28 * time.Second)
+	for time.Now().Before(deadline) {
+		time.Sleep(250 * time.Millisecond)
+		fd, e := unix.Open(d.port, unix.O_RDONLY|unix.O_NOCTTY|unix.O_NONBLOCK, 0)
+		if e != nil {
+			continue
+		}
+		defer unix.Close(fd)
+		t, e := unix.IoctlGetTermios(fd, unix.TIOCGETA)
+		if e != nil {
+			return false
+		}
+		t.Ispeed, t.Ospeed = 115200, 115200
+		t.Lflag &^= unix.ECHO | unix.ICANON
+		if unix.IoctlSetTermios(fd, unix.TIOCSETA, t) != nil {
+			return false
+		}
+		var buf [1024]byte
+		var status []byte
+		for time.Now().Before(deadline) {
+			n, _ := unix.Read(fd, buf[:])
+			if n > 0 {
+				status = append(status, buf[:n]...)
+				if len(status) > 8192 {
+					status = status[len(status)-4096:]
+				}
+				m := bootLine.FindSubmatch(status)
+				if m != nil && (string(m[2]) == "1") == pet && bytes.Contains(status, []byte("charm: history=ready")) {
+					return true
+				}
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	return false
+}
+
+func perform(r request, base, home string) (result, error) {
+	if !portName.MatchString(r.Port) {
+		return result{}, errUnsafe
+	}
+	info, e := os.Lstat(r.Port)
+	if e != nil || info.Mode()&os.ModeCharDevice == 0 {
+		return result{}, errUnsafe
+	}
+	f, e := loadFirmware(filepath.Join(base, "Resources", "Watch"))
+	if e != nil {
+		return result{}, errUnsafe
+	}
+	dir := filepath.Join(home, "Library", "Application Support", "Dot charm", "Recovery", "USB")
+	if e := os.MkdirAll(dir, 0700); e != nil {
+		return result{}, e
+	}
+	infoDir, e := os.Lstat(dir)
+	if e != nil || !infoDir.IsDir() || infoDir.Mode().Perm()&0077 != 0 {
+		return result{}, errUnsafe
+	}
+	lock, e := os.Open(dir)
+	if e != nil {
+		return result{}, e
+	}
+	defer lock.Close()
+	if unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB) != nil {
+		return result{}, errIO
+	}
+	// An interrupted helper may leave a private scratch file. Never remove
+	// pending recovery or another helper's files while it owns the lock.
+	entries, e := os.ReadDir(dir)
+	if e != nil {
+		return result{}, e
+	}
+	for _, item := range entries {
+		if scratchName.MatchString(item.Name()) {
+			if e := os.RemoveAll(filepath.Join(dir, item.Name())); e != nil {
+				return result{}, e
+			}
+		}
+	}
+	temp, e := os.MkdirTemp(dir, ".work-")
+	if e != nil {
+		return result{}, e
+	}
+	defer os.RemoveAll(temp)
+	d := &device{port: r.Port, node: info, tool: filepath.Join(base, "Helpers", "esptool"), temp: temp}
+	if e = d.check(); e != nil {
+		if d.id != "" {
+			_ = d.reboot()
+		}
+		return result{}, e
+	}
+	return transact(d, f, r, d.id, history{base: filepath.Join(dir, d.id)})
+}
+
+func transact(d transport, f firmware, r request, id string, h history) (out result, err error) {
+	reset := true
+	defer func() {
+		if reset {
+			if e := d.reboot(); e != nil && err == nil && out.State != "recover" {
+				err = errIO
+			}
+		}
+	}()
+	if r.Action != "inspect" && r.Selection != id {
+		return result{}, errUnsafe
+	}
+	if h.pending() {
+		if r.Action == "inspect" {
+			return result{"recover", id}, nil
+		}
+		if r.Action != "recover" {
+			return result{}, errUnsafe
+		}
+		if e := h.restore(d); e != nil {
+			return result{"recover", id}, nil
+		}
+		return result{"restored", ""}, nil
+	}
+	if r.Action == "inspect" {
+		action, err := d.inspect(f)
+		return result{action, id}, err
+	}
+	data, e := d.read(0, flashSize)
+	if e != nil {
+		return result{}, e
+	}
+	p, e := f.decide(data)
+	if e != nil {
+		return result{}, e
+	}
+	if p.action == "current" {
+		return result{p.action, id}, nil
+	}
+	if r.Action != p.action || len(p.writes) == 0 {
+		return result{}, errUnsafe
+	}
+	if e = d.verifySnapshot(); e != nil {
+		return result{}, e
+	}
+	if e = h.save(data, p); e != nil {
+		return result{}, e
+	}
+	for _, part := range p.writes {
+		if e = d.write(part); e != nil {
+			return result{"recover", id}, nil
+		}
+	}
+	if e = d.reboot(); e != nil {
+		return result{"recover", id}, nil
+	}
+	reset = false
+	if !d.booted(p.pet) {
+		return result{"recover", id}, nil
+	}
+	if e = h.commit(); e != nil {
+		return result{"recover", id}, nil
+	}
+	return result{"installed", ""}, nil
+}
+
+func main() {
+	unix.Umask(0077)
+	var r request
+	answer := result{State: "usbRetry"}
+	exe, ee := os.Executable()
+	home, he := os.UserHomeDir()
+	if ee == nil && he == nil && strings.HasPrefix(home, "/") && json.NewDecoder(io.LimitReader(os.Stdin, 2048)).Decode(&r) == nil {
+		got, err := perform(r, filepath.Dir(filepath.Dir(exe)), home)
+		if err == nil {
+			answer = got
+		} else if errors.Is(err, errUnsafe) {
+			answer.State = "unsupported"
+		}
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(answer)
+}

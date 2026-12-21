@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let network = Connection()
+    private let setup = Setup()
     private var window: NSWindow!
     private var item: NSStatusItem!
 
@@ -21,7 +22,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
-        let pane = NSHostingController(rootView: Home(connection: network))
+        setup.start()
+        let pane = NSHostingController(rootView: Home(connection: network, setup: setup))
         pane.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
         window = NSWindow(contentViewController: pane)
         window.title = "Dot charm"
@@ -52,6 +54,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc private func stop() { network.stop(); show() }
     @objc private func quit() { NSApp.terminate(nil) }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if setup.watch.busy { show(); return .terminateCancel }
+        return .terminateNow
+    }
     func applicationWillTerminate(_ notification: Notification) { network.shutdown() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         show()

@@ -76,7 +76,6 @@ def main():
         'extern "C" const uint8_t charm_atlas[];\n'
         "struct Label { const char *text; uint16_t size, limit; };\n"
         f"static const Label labels[][{22 + len(NET_SIZES)}] = {{\n" + labels() + "\n};\n"
-        f"constexpr bool hasPet = {'true' if args.sprite else 'false'};\n"
     )
     print(f"{len(LOCALES)} locales, {len(store)} sprite bytes")
 

@@ -6,6 +6,9 @@ func textFor(_ key: String) -> String {
 
 struct ConnectionPanel: View {
     let stage: Stage
+    let tailscale: Bool
+    let watch: WatchStage
+    let usbAction: () -> Void
     let perform: () -> Void
     let register: () -> Void
     @State private var help = false
@@ -21,7 +24,7 @@ struct ConnectionPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 15) {
             HStack(spacing: 11) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 46, height: 46)
                     .accessibilityHidden(true)
@@ -45,7 +48,8 @@ struct ConnectionPanel: View {
                     HStack(spacing: 5) {
                         if stage == .checking { ProgressView().controlSize(.small) }
                         else { Image(systemName: status.0).foregroundStyle(status.1).accessibilityHidden(true) }
-                        Text(textFor(stage.rawValue)).font(.system(size: 13)).foregroundStyle(.secondary)
+                        Text(textFor(stage == .idle && tailscale ? "detectedTailscale" : stage.rawValue))
+                            .font(.system(size: 13)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -69,6 +73,26 @@ struct ConnectionPanel: View {
                         .keyboardShortcut(.defaultAction)
                 }
             }
+            HStack(spacing: 13) {
+                Image(systemName: "stopwatch").font(.system(size: 25, weight: .medium))
+                    .foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("StopWatch").font(.system(size: 15, weight: .semibold))
+                    Text(textFor(watch.rawValue)).font(.system(size: 13)).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if watch.busy {
+                    ProgressView().controlSize(.small)
+                } else if let label = watch.button {
+                    Button(textFor(label), action: usbAction).fixedSize()
+                } else if watch == .current || watch == .installed {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                }
+            }
+            .padding(18).frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
         }
         .padding(.horizontal, 28).padding(.bottom, 26).padding(.top, 15)
         .frame(width: 454)
@@ -76,8 +100,10 @@ struct ConnectionPanel: View {
 }
 struct Home: View {
     @ObservedObject var connection: Connection
+    @ObservedObject var setup: Setup
     var body: some View {
-        ConnectionPanel(stage: connection.stage, perform: connection.perform) {
+        ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
+                        watch: setup.watch, usbAction: setup.perform, perform: connection.perform) {
             connection.register { NSWorkspace.shared.open($0) }
         }
     }
