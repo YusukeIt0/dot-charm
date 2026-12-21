@@ -7,6 +7,18 @@ from unittest.mock import patch
 from tools import review as r
 
 
+def finding(**changes):
+    item = dict(severity="medium", title="Retry loses the draft", file="mac/Client/Setup.swift",
+                line=42, trigger="Retry offline.", impact="The owner must start over.",
+                fix="Keep the draft.", verification="Retry and check the form.")
+    return {**item, **changes}
+
+
+def result(*items, **changes):
+    value = dict(complete=True, summary="Checked.", findings=list(items), next_steps="", limitations="")
+    return json.dumps({**value, **changes})
+
+
 class PublishingTests(unittest.TestCase):
     def test_error_reports_only_phase_and_http_status(self):
         with patch.dict(os.environ, {"PUBLISHER": r.APP, "PUBLISH_TOKEN": "publisher"}), \
@@ -46,7 +58,7 @@ class ReviewTests(unittest.TestCase):
     def setUp(self):
         env = patch.dict(os.environ, {"GITHUB_RUN_ID": "17", "GITHUB_RUN_ATTEMPT": "1",
                                      "GITHUB_SHA": "main1", "MODEL_OUTCOME": "success",
-                                     "MODEL_RESULT": '{"complete":true,"summary":"Checked.","findings":[]}'})
+                                     "KIND": "pull request", "MODEL_RESULT": result()})
         env.start()
         self.addCleanup(env.stop)
         self.values = {}
@@ -155,13 +167,14 @@ class ReviewTests(unittest.TestCase):
 
     def test_issue_is_not_a_merge_pass(self):
         del self.item["pull_request"]
+        os.environ["KIND"] = "issue"
         self.render()
         r.publish(7)
         with self.assertRaises(r.Blocked):
             r.check(7)
 
     def test_equivalent_verified_review_is_reused_before_budget(self):
-        os.environ["MODEL_RESULT"] = json.dumps(dict(complete=True, summary="Read", findings=["A defect"]))
+        os.environ["MODEL_RESULT"] = result(finding())
         self.render()
         r.publish(7)
         self.activity = {i: ("success", "Public review", "success") for i in range(3)}
@@ -229,8 +242,10 @@ class ReviewTests(unittest.TestCase):
                 r.snapshot(7, "main1")
 
     def test_no_pass_on_incomplete_or_failed_review(self):
+        duplicate = result(finding())[:-1] + ', "findings": []}'
         for outcome, payload in [("failure", os.environ["MODEL_RESULT"]), ("success", "invalid"),
-                                 ("success", '{"complete":false,"summary":"Partial","findings":[]}')]:
+                                 ("success", duplicate),
+                                 ("success", result(complete=False, limitations="Partial."))]:
             os.environ.update(MODEL_RESULT=payload, MODEL_OUTCOME=outcome)
             self.render()
             with self.assertRaises(r.Blocked):
@@ -238,24 +253,77 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(r.Blocked):
                 r.check(7)
 
+    def test_severity_counts_order_and_details(self):
+        items = [finding(severity=level, title=title) for level, title in
+                 [("low", "First"), ("medium", "Second"), ("high", "Third"), ("low", "Fourth")]]
+        state, text = r.format_result("success", result(*items, next_steps="Repeat.",
+                                                         limitations="Static only."), "pull request")
+        self.assertEqual(state, "findings")
+        self.assertTrue(text.startswith("**High 1** · **Medium 1** · **Low 2**"))
+        parts = ["#### High", "Third", "#### Medium", "Second", "#### Low", "First", "Fourth",
+                 "#### Next steps", "Repeat.", "#### Scope and limitations", "Static only."]
+        self.assertEqual([text.index(p) for p in parts], sorted(text.index(p) for p in parts))
+        self.assertIn("mac/Client/Setup.swift:42", text)
+        for field in ("trigger", "impact", "fix", "verification"):
+            self.assertEqual(text.count(items[0][field]), 4)
+        self.assertEqual(r.format_result("success", result(), "pull request"), ("clear", "Checked."))
+
+    def test_issue_location_and_partial_review(self):
+        issue = result(finding(file="", line=0), next_steps="Check recovery.")
+        state, text = r.format_result("success", issue, "issue")
+        self.assertEqual(state, "findings")
+        self.assertIn("Check recovery.", text)
+        self.assertNotIn(":0", text)
+        self.assertNotIn("#### Low", text)
+        self.assertEqual(r.format_result("success", issue, "pull request")[0], "failed")
+        partial = result(finding(), complete=False, limitations="Missing context.")
+        state, text = r.format_result("success", partial, "pull request")
+        self.assertEqual(state, "incomplete")
+        self.assertIn("Missing context.", text)
+        self.assertIn("#### Medium", text)
+
+    def test_malformed_findings_cannot_pass(self):
+        for bad in ["text", None, {}, finding(line=True), finding(line=-1), finding(file=""),
+                    finding(line=0), finding(severity="critical"), finding(impact="   "),
+                    finding(trigger=None), finding(verification=[]), finding(extra="unexpected")]:
+            with self.subTest(item=bad):
+                state, message = r.format_result("success", result(finding(), bad), "pull request")
+                self.assertEqual(state, "failed")
+                self.assertNotIn("Retry", message)
+        for bad in [result(*[finding()] * 7), result(complete=1), result(limitations=None),
+                    result(next_steps=[]), result(findings={}), result(findings=[], finding="lost"),
+                    result(*[finding(impact="語" * 2300, trigger="字" * 1800)] * 6)]:
+            self.assertEqual(r.format_result("success", bad, "pull request")[0], "failed")
+
     def test_long_summary_and_untrusted_output(self):
-        value = dict(complete=True, summary="x" * 1125, findings=["@me ![image](https://example.org)"])
-        state, message = r.format_result("success", json.dumps(value))
+        untrusted = "@me ![image](https://example.org)\n#### Low <!-- comment --> www.example.org"
+        item = finding(**{k: untrusted for k in ("title", "file", "trigger", "impact", "fix", "verification")})
+        data = result(item, summary="x" * 1125, next_steps=untrusted, limitations=untrusted)
+        state, message = r.format_result("success", data, "pull request")
         self.assertEqual(state, "findings")
         self.assertNotIn("https://", message)
         self.assertNotIn("![", message)
         self.assertNotIn("@me", message)
-        value["summary"] = "x" * 2501
-        self.assertEqual(r.format_result("success", json.dumps(value))[0], "failed")
+        self.assertNotIn("www.", message)
+        self.assertNotIn("#### Low", message)
+        self.assertNotIn("<!--", message)
+        self.assertEqual(r.format_result("success", result(summary="x" * 2501), "issue")[0], "failed")
 
-    def test_findings_block_and_content_is_inert(self):
-        os.environ["MODEL_RESULT"] = json.dumps(dict(complete=True, summary="Check", findings=[
-            "a.cpp:2 loses data\n@owner\n<!-- invalid -->"]))
+    def test_each_severity_blocks_until_a_complete_clean_rereview(self):
+        for level in ("high", "medium", "low"):
+            os.environ["MODEL_RESULT"] = result(finding(severity=level))
+            self.render()
+            r.publish(7)
+            self.assertEqual(len(self.comments), 1)
+            self.assertIn("#### " + level.title(), self.comments[0]["body"])
+            with self.assertRaisesRegex(r.Blocked, "Resolve review findings"):
+                r.check(7)
+        os.environ["MODEL_RESULT"] = result()
         self.render()
         r.publish(7)
-        self.assertNotIn("@owner", self.comments[-1]["body"])
-        with self.assertRaises(r.Blocked):
-            r.check(7)
+        r.check(7)
+        self.assertEqual(len(self.comments), 1)
+        self.assertNotIn("#### Low", self.comments[0]["body"])
 
     def test_wrong_run_attempt_or_failed_checks(self):
         self.render()

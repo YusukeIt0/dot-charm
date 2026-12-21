@@ -17,6 +17,8 @@ COMMAND = "/charm review"
 MARKER = "<!-- charm-review:v1 "
 APP = "charmsweeper"
 BOT = APP + "[bot]"
+SEVERITIES = ("high", "medium", "low")
+DETAILS = {"trigger": "Trigger", "impact": "Impact", "fix": "Fix", "verification": "How to verify"}
 
 
 class Blocked(Exception):
@@ -198,30 +200,78 @@ def prepare(number):
     output("fingerprint", digest(text))
 
 
-def format_result(outcome, result):
-    # Render the response as text. Neutralize mentions, links and HTML.
-    def plain(text):
-        if not isinstance(text, str) or not 0 < len(text.strip()) <= 2500:
-            raise ValueError
-        line = " ".join(text.split()).replace("@", "＠").replace("://", "∶//")
-        return re.sub(r"([\\\x60*_~#<>|&\[\]!])", r"\\\1", line)
+def plain(text):
+    # Only the renderer supplies Markdown. Neutralize mentions, links and HTML.
+    if not isinstance(text, str) or not 0 < len(text.strip()) <= 2500:
+        raise ValueError
+    line = " ".join(text.split()).replace("@", "＠").replace("://", "∶//")
+    line = re.sub(r"\bwww\.", "www．", line, flags=re.I)
+    return re.sub(r"([\\\x60*_~#<>|&\[\]!])", r"\\\1", line)
+
+
+def finding_text(item, kind):
+    if not isinstance(item, dict) or set(item) != {"severity", "title", "file", "line", *DETAILS}:
+        raise ValueError
+    path, line = item["file"], item["line"]
+    if type(line) is not int or line < 0 or (line and not path):
+        raise ValueError
+    if kind == "pull request" and not line:
+        raise ValueError
+    title = "**" + plain(item["title"]) + "**"
+    if path != "":
+        title += " · " + plain(path) + (f":{line}" if line else "")
+    details = [f"- **{label}** · {plain(item[key])}" for key, label in DETAILS.items()]
+    return title + "\n\n" + "\n".join(details)
+
+
+def unique_fields(pairs):
+    # A second findings field must never hide an earlier list of defects.
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError
+    return fields
+
+
+def format_result(outcome, result, kind):
+    failure = "failed", "Review unavailable. Check the workflow run and request a fresh review."
+    if outcome != "success" or kind not in ("issue", "pull request"):
+        return failure
 
     try:
-        if outcome == "success":
-            value = json.loads(result)
-            findings = value["findings"]
-            if (isinstance(findings, list) and len(findings) <= 6
-                    and type(value["complete"]) is bool):
-                state = "clear" if not findings else "findings"
-                lines = [plain(value["summary"])] + ["- " + plain(item) for item in findings]
-                return (state if value["complete"] else "incomplete"), "\n\n".join(lines)
-    except (ValueError, TypeError, KeyError):
-        pass
-    return "failed", "Review unavailable. Check the workflow run and request a fresh review."
+        value = json.loads(result, object_pairs_hook=unique_fields)
+        if not isinstance(value, dict) or set(value) != {
+                "complete", "summary", "findings", "next_steps", "limitations"}:
+            return failure
+        findings = value["findings"]
+        if not isinstance(findings, list) or len(findings) > 6 or type(value["complete"]) is not bool:
+            return failure
+        groups = {level: [] for level in SEVERITIES}
+        for item in findings:
+            groups[item["severity"]].append(finding_text(item, kind))
+
+        sections = []
+        if findings:
+            sections.append(" · ".join(f"**{level.title()} {len(items)}**"
+                                       for level, items in groups.items()))
+        sections.append(plain(value["summary"]))
+        for level, items in groups.items():
+            if items:
+                sections.extend([f"#### {level.title()}", *items])
+        for key, heading in (("next_steps", "Next steps"), ("limitations", "Scope and limitations")):
+            if value[key] != "":
+                sections.append(f"#### {heading}\n\n" + plain(value[key]))
+        state = "clear" if not findings else "findings"
+        content = "\n\n".join(sections)
+        if len(content.encode()) > 53000:
+            return failure
+        return (state if value["complete"] else "incomplete"), content
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return failure
 
 
 def render(number):
-    state, content = format_result(os.getenv("MODEL_OUTCOME"), os.getenv("MODEL_RESULT"))
+    state, content = format_result(os.getenv("MODEL_OUTCOME"), os.getenv("MODEL_RESULT"),
+                                   os.getenv("KIND"))
     run, attempt = int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_ATTEMPT"])
     meta = dict(number=number, run=run, attempt=attempt, state=state,
                 fingerprint=os.environ["FINGERPRINT"])
