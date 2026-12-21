@@ -45,7 +45,7 @@ func (b *bridge) share(ctx context.Context, path string) error {
 			if e != nil {
 				return
 			}
-			b.servePet(c)
+			go b.servePet(c)
 		}
 	}()
 	return nil
@@ -54,15 +54,38 @@ func (b *bridge) servePet(c net.Conn) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(5 * time.Second))
 	var op [1]byte
-	if _, e := io.ReadFull(c, op[:]); e != nil || (op[0] != '?' && op[0] != 'G') {
+	if _, e := io.ReadFull(c, op[:]); e != nil {
 		return
 	}
+	if op[0] == 'T' {
+		b.serveQuestion(c)
+		return
+	}
+	if op[0] != '?' && op[0] != 'G' {
+		return
+	}
+	var flags byte
 	var pixels []byte
-	if b.update(func(s *state) error { pixels = s.Atlas; return nil }) != nil || len(pixels) != pet.Size {
+	if b.update(func(s *state) error {
+		pixels = s.Atlas
+		if b.chat.session != "" {
+			flags |= 2
+		}
+		return nil
+	}) != nil {
+		return
+	}
+	if len(pixels) == pet.Size {
+		flags |= 1
+	}
+	if flags == 0 {
 		return
 	}
 	if op[0] == '?' {
-		c.Write([]byte{1})
+		c.Write([]byte{flags})
+		return
+	}
+	if flags&1 == 0 {
 		return
 	}
 	sum := sha256.Sum256(pixels)

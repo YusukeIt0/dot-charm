@@ -86,5 +86,20 @@ func run(ctx context.Context, refresh <-chan struct{}, enc *json.Encoder) error 
 	defer node.Close()
 	pub := publication{dir: dir, node: node, source: images(filepath.Join(dir, "pet.sock"))}
 	defer pub.close()
-	return observe(ctx, client, refresh, enc, pub.update)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return observe(ctx, client, refresh, enc, pub.update, func(progress func(int)) error {
+		path, err := small.prepare(ctx, modelPaths(home), modelClient(), progress)
+		if err != nil {
+			return err
+		}
+		pub.recognize = recognizer(filepath.Join(filepath.Dir(exe), "charm-speech"), path)
+		return nil
+	})
 }

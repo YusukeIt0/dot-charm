@@ -44,7 +44,7 @@ func TestFreshCheckEachSession(t *testing.T) {
 	f.answer(first, "ok", false, true)
 	advance()
 	advance()
-	if strings.Join(stages, ",") != "setup,waiting,confirmed" || f.events != 1 {
+	if strings.Join(stages, ",") != "setup,waiting,enableVoice" || f.events != 1 {
 		t.Fatal(stages)
 	}
 	s = checkSession{}

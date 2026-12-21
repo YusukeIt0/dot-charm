@@ -21,7 +21,7 @@
 "stop" = "停止連線";
 "quit" = "結束 Dot charm";
 "help" = "關於遠端連線";
-"about" = "Funnel 讓手錶可以透過網際網路接收 Pet。只有透過 USB 配對的手錶才能取得圖片。";
+"about" = "這台 Mac 會將語音轉成文字，只傳送文字給 Dot。只有透過 USB 配對的手錶才能連線。";
 "register" = "建立帳號";
 "reopen" = "重新開啟註冊頁面";
 "signature" = "等待 Tailnet Lock 簽署";
@@ -57,7 +57,7 @@
 "dotIDGuide" = "點選「Create tunnel」\n名稱和說明都填「Dot charm」，點選「Create」\n點選 Dot charm 右側的 ⧉ 複製 ID";
 "dotID" = "通道 ID（tunnel_…）";
 "dotIDHelp" = "使用平常與 Dot 聊天的帳號登入。\n\n如果登入後顯示首頁，請回到這裡，再次點選「開啟 OpenAI」。\n\n如果已有 Dot charm 專用通道，直接使用它的 ID。";
-"dotKeyGuide" = "點選「Create new secret key」\n在 Project 中選取「Default project」\n向下捲動，選取「Restricted」\n在 Tunnels 中選取「Use」並建立密鑰\n複製新密鑰";
+"dotKeyGuide" = "點選「Create new secret key」\n在 Project 中選取「Default project」\n選取有效期限\n向下捲動，選取「Restricted」\n在 Tunnels 中選取「Use」並建立密鑰\n複製新密鑰";
 "dotKey" = "API 密鑰（sk-…）";
 "dotKeyHelp" = "保留「You」，名稱可以不填。\n\n選取「Use」後，系統會自動選取「Read」。無須選取其他權限。\n\n密鑰只會顯示一次。請複製並貼到這裡。";
 "dotPaste" = "貼上";
@@ -72,9 +72,9 @@
 "dotCopyError" = "無法複製 ID，請重試。";
 "dotRequest" = "複製請求並傳給你平常使用的 Dot。\n如需確認，請選取允許。";
 "dotWaiting" = "正在等待 Dot 回覆…";
-"dotConfirmed" = "這台 Mac 已收到 Dot 的回覆。";
+"dotConfirmed" = "請將手錶連上 Wi-Fi。\n按住藍色按鈕。出現「正在聆聽」後說話，放開即送出。";
 "petWaiting" = "請將手錶連上 Wi-Fi。\n已連線？請等候手錶接收 Pet。";
-"petDone" = "手錶已收到 Pet。";
+"petDone" = "手錶已收到 Pet。\n按住藍色按鈕。出現「正在聆聽」後說話，放開即送出。";
 "watchWiFiTitle" = "如何連上 Wi-Fi";
 "watchWiFiGuide" = "同時按下裝置上的黃色和藍色按鈕\n在「Wi-Fi」中選取 2.4 GHz 網路\n如有需要，輸入密碼，然後點選「連線」\n確認裝置顯示「已連線」";
 "dotFailed" = "無法連線至 Dot。";
@@ -82,9 +82,12 @@
 "dotOpen" = "開啟 ChatGPT";
 "dotCopy" = "複製請求";
 "dotCopied" = "已複製";
-"dotPrompt" = "請訂閱 Dot charm 的 charm.connection_check。每個 request_id 只用 confirm_charm_connection 回覆一次。啟用 include_pet 時，請僅私下附上已確認屬於此 Dot 的 Pet 原始精靈圖。無法確認或附加時，請回覆 unavailable。";
+"dotPrompt" = "請訂閱 Dot charm 的 charm.connection_check。若有 message，這是我的語音轉文字。請勿執行外部操作。使用相同的 request_id 及簡短的 answer 呼叫一次 reply_to_charm。否則用相同的 request_id 和 accept_messages=true 呼叫一次 confirm_charm_connection。若已啟用 include_pet，僅私下附上經核實的此 Dot 的 Pet 原圖，無法提供時回傳 unavailable。";
 "dotBadID" = "請貼上開頭為 tunnel_ 的 ID。";
 "dotBadKey" = "請貼上開頭為 sk- 的通道密鑰。";
 "dotReadError" = "請解鎖鑰匙圈後再試一次。";
 "dotSaveError" = "無法儲存。請檢查鑰匙圈。";
 "dotPageError" = "無法開啟 OpenAI。請檢查瀏覽器。";
+"preparing" = "正在下載…";
+"modelError" = "下載失敗。請檢查網路和可用空間。";
+"enableVoice" = "將複製的請求傳給常用的 Dot，再重新連線。";

@@ -31,6 +31,7 @@ type bridge struct {
 	// converted pixels, in memory for this helper and this subscriber.
 	owner string
 	atlas []byte
+	chat  conversation
 }
 type subscription struct {
 	ID, URL                        string
@@ -40,6 +41,7 @@ type subscription struct {
 type probe struct {
 	Challenge string
 	WithPet   bool
+	Messages  bool
 	Until     time.Time
 	Result    string
 }
@@ -99,9 +101,15 @@ func (b *bridge) update(change func(*state) error) error {
 	if s.Subscription != nil && s.Subscription.ID == b.owner {
 		s.Atlas = b.atlas
 	} else {
+		b.chat.stop()
 		b.owner, b.atlas = "", nil
 	}
+	if q := b.chat.pending; q != nil && !b.now().Before(q.until) {
+		close(q.result)
+		b.chat.pending = nil
+	}
 	before, _ := json.Marshal(s)
+	pending := s.Probe != nil && s.Probe.Result == ""
 	err := change(&s)
 	after, e := json.Marshal(s)
 	if e != nil {
@@ -111,6 +119,7 @@ func (b *bridge) update(change func(*state) error) error {
 		return err
 	}
 	if s.Subscription == nil {
+		b.chat.stop()
 		b.owner, b.atlas = "", nil
 		if e = os.Remove(name); e != nil && !errors.Is(e, os.ErrNotExist) {
 			return rejected
@@ -128,6 +137,12 @@ func (b *bridge) update(change func(*state) error) error {
 	}
 	if closeErr := tmp.Close(); e != nil || closeErr != nil || os.Rename(tmp.Name(), name) != nil {
 		return rejected
+	}
+	if s.Probe != nil && s.Probe.Result == "" {
+		b.chat.stop()
+	}
+	if pending && err == nil && s.Probe != nil && s.Probe.Messages && s.Probe.Result != "" {
+		b.chat.session = randomID()
 	}
 	b.owner, b.atlas = s.Subscription.ID, s.Atlas
 	return err
@@ -252,6 +267,7 @@ func (b *bridge) local(action string) (string, error) {
 }
 
 type reply struct {
+	Messages     bool   `json:"accept_messages"`
 	RequestID    string `json:"request_id"`
 	Result       string `json:"result"`
 	ProfilePetID string `json:"profile_pet_id"`
@@ -291,6 +307,7 @@ func (b *bridge) confirm(r reply) error {
 			return rejected
 		}
 		p.Result = r.Result
+		p.Messages = r.Messages
 		p.Challenge = ""
 		return nil
 	})

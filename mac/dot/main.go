@@ -136,12 +136,20 @@ func (s *checkSession) advance(b *bridge, report func(string)) error {
 				next = "waiting"
 			case "replied_ok", "replied_pet", "replied_standard", "replied_unavailable":
 				next = "confirmed"
+				if err := b.update(func(s *state) error {
+					if b.chat.session == "" {
+						next = "enableVoice"
+					}
+					return nil
+				}); err != nil {
+					return err
+				}
 			default:
 				return rejected
 			}
-		case "confirmed":
-			// The proof expires on disk after five minutes. Do not resend on a timer.
-			next = "confirmed"
+		case "confirmed", "enableVoice":
+			// Never resend a check or assume consent on a timer.
+			next = s.last
 		}
 	}
 	if next != s.last {

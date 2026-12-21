@@ -1,6 +1,6 @@
 #include "watch_pet.h"
 #include <Arduino.h>
-#include <esp_http_client.h>
+#include "watch_transport.h"
 #include <esp_partition.h>
 #include <mbedtls/sha256.h>
 #include <time.h>
@@ -60,30 +60,9 @@ bool commit(Result& r) {
          !memcmp(&check, &r.header, sizeof(check));
 }
 
-bool readAll(esp_http_client_handle_t c, uint8_t* out, size_t n) {
-  uint32_t start = millis();
-  while (n && millis() - start < 90000) {
-    int count = esp_http_client_read(c, reinterpret_cast<char*>(out), n > 4096 ? 4096 : n);
-    if (count <= 0) return false;
-    n -= count;
-    out += count;
-  }
-  return !n;
-}
 void fetch(void*) {
   Result r = {{}, nullptr, current.slot == 0 ? 1 : 0, 1};
-  esp_http_client_config_t cfg = {};
-  cfg.host = charm_pair.host;
-  cfg.path = "/v1/pet";
-  cfg.port = 443;
-  cfg.transport_type = HTTP_TRANSPORT_OVER_SSL;
-  cfg.cert_pem = charm_pair.root;
-  cfg.client_cert_pem = charm_pair.certificate;
-  cfg.client_key_pem = charm_pair.key;
-  cfg.disable_auto_redirect = true;
-  cfg.timeout_ms = 12000;
-  cfg.buffer_size = 4096;
-  auto c = esp_http_client_init(&cfg);
+  auto c = watchnet::client("/v1/pet");
   bool received = false;
   if (c) {
     if (current.data) {
@@ -99,7 +78,7 @@ void fetch(void*) {
       if (code == 200 && length == int(32 + bytes)) {
         uint8_t sum[32];
         r.data = static_cast<uint8_t*>(ps_malloc(bytes));
-        received = r.data && readAll(c, r.header.hash, 32) && readAll(c, r.data, bytes) &&
+        received = r.data && watchnet::readAll(c, r.header.hash, 32) && watchnet::readAll(c, r.data, bytes) &&
                    hash(r.data, bytes, sum) && !memcmp(sum, r.header.hash, 32);
       }
     }
@@ -118,6 +97,7 @@ void fetch(void*) {
 }
 }
 
+bool fetching() { return busy; }
 bool paired() { return replies != nullptr; }
 unsigned status() { return lastStatus; }
 const uint16_t* pixels() { return reinterpret_cast<const uint16_t*>(current.data); }
@@ -141,7 +121,7 @@ void begin() {
     } else free(p);
   }
 }
-void poll(uint32_t now, bool online) {
+void poll(uint32_t now, bool online, bool pause) {
   if (!replies) return;
   Result r;
   if (busy && xQueueReceive(replies, &r, 0) == pdTRUE) {
@@ -154,8 +134,37 @@ void poll(uint32_t now, bool online) {
   }
   if (online && !wasOnline) { nextCheck = now; failures = 0; }
   wasOnline = online;
-  if (busy || !online || int32_t(now - nextCheck) < 0 || time(nullptr) < 1704067200) return;
+  if (pause || busy || !online || int32_t(now - nextCheck) < 0 || time(nullptr) < 1704067200) return;
   busy = xTaskCreate(fetch, "charm-pet", 16384, nullptr, 1, nullptr) == pdPASS;
   if (!busy) nextCheck = now + 10000;
 }
 }
+
+namespace watchnet {
+esp_http_client_handle_t client(const char* path) {
+  using namespace watchpet;
+  if (!paired()) return nullptr;
+  esp_http_client_config_t cfg = {};
+  cfg.host = charm_pair.host;
+  cfg.path = path;
+  cfg.port = 443;
+  cfg.transport_type = HTTP_TRANSPORT_OVER_SSL;
+  cfg.cert_pem = charm_pair.root;
+  cfg.client_cert_pem = charm_pair.certificate;
+  cfg.client_key_pem = charm_pair.key;
+  cfg.disable_auto_redirect = true;
+  cfg.timeout_ms = 12000;
+  cfg.buffer_size = 4096;
+  return esp_http_client_init(&cfg);
+}
+bool readAll(esp_http_client_handle_t c, uint8_t* out, size_t n) {
+  uint32_t start = millis();
+  while (n && millis() - start < 90000) {
+    int count = esp_http_client_read(c, reinterpret_cast<char*>(out), n > 4096 ? 4096 : n);
+    if (count <= 0) return false;
+    n -= count;
+    out += count;
+  }
+  return !n;
+}
+}  // namespace watchnet

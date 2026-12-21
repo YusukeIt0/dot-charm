@@ -21,17 +21,17 @@ func catalog() object {
 	str := object{"type": "string"}
 	sheet := schema(object{"download_url": str, "file_id": str, "mime_type": str, "file_name": str}, "download_url", "file_id")
 	return object{"name": confirmTool,
-		"description": "Reply once to a current Dot charm connection check with its request_id. For include_pet=false use ok without a file. For include_pet=true use standard for a standard avatar or unavailable if you cannot verify and attach the current dot profile's exact Pet. For pet, attach that original PNG or WebP sheet privately, supplying profile_pet_id from the current Dot profile and sheet_pet_id from the source Pet. Both IDs must match. Omit both IDs and sheet for all other results. Do not assume the active Work pet is the dot avatar. Never create a public share link.",
-		"inputSchema": schema(object{"request_id": str, "result": object{"type": "string", "enum": []string{"ok", "standard", "unavailable", "pet"}}, "profile_pet_id": str, "sheet_pet_id": str, "sheet": sheet}, "request_id", "result"),
+		"description": "Only for a check without message, reply once using request_id. Set accept_messages=true when the owner has asked you to answer watch messages with reply_to_charm. For include_pet=false use ok without a file. For include_pet=true use standard for a standard avatar or unavailable if you cannot verify and attach the current dot profile's exact Pet. For pet, attach that original PNG or WebP sheet privately, supplying profile_pet_id from the current Dot profile and sheet_pet_id from the source Pet. Both IDs must match. Omit both IDs and sheet for all other results. Do not assume the active Work pet is the dot avatar. Never create a public share link.",
+		"inputSchema": schema(object{"request_id": str, "accept_messages": object{"type": "boolean"}, "result": object{"type": "string", "enum": []string{"ok", "standard", "unavailable", "pet"}}, "profile_pet_id": str, "sheet_pet_id": str, "sheet": sheet}, "request_id", "result"),
 		"_meta":       object{"openai/fileParams": []string{"sheet"}},
 		"annotations": object{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": true}}
 }
 
 func event() object {
 	return object{"name": eventName,
-		"description": "A one-time connection check started on the owner's Mac. include_pet indicates whether the owner requested their current dot avatar.",
+		"description": "A connection check or a spoken question from the paired watch. With message, use reply_to_charm. Otherwise use confirm_charm_connection.",
 		"delivery":    []string{"webhook"}, "inputSchema": schema(object{}),
-		"payloadSchema": schema(object{"request_id": object{"type": "string"}, "include_pet": object{"type": "boolean"}}, "request_id", "include_pet")}
+		"payloadSchema": schema(object{"message": object{"type": "string"}, "request_id": object{"type": "string"}, "include_pet": object{"type": "boolean"}}, "request_id", "include_pet")}
 }
 
 type request struct {
@@ -58,7 +58,7 @@ func (b *bridge) dispatch(req request) (object, int) {
 	case "ping":
 		return object{}, 0
 	case "tools/list":
-		return object{"tools": []object{catalog()}}, 0
+		return object{"tools": []object{catalog(), answerCatalog()}}, 0
 	case "events/list":
 		return object{"events": []object{event()}}, 0
 	case "events/subscribe", "events/unsubscribe":
@@ -79,7 +79,21 @@ func (b *bridge) dispatch(req request) (object, int) {
 			Name      string
 			Arguments json.RawMessage
 		}
-		if json.Unmarshal(req.Params, &call) != nil || call.Name != confirmTool {
+		if json.Unmarshal(req.Params, &call) != nil {
+			return nil, -32602
+		}
+		if call.Name == answerTool {
+			var a answer
+			dec := json.NewDecoder(bytes.NewReader(call.Arguments))
+			dec.DisallowUnknownFields()
+			failed := dec.Decode(&a) != nil || b.respond(a) != nil
+			msg := "Answer accepted by the Mac."
+			if failed {
+				msg = "No matching question or invalid answer."
+			}
+			return object{"isError": failed, "content": []object{{"type": "text", "text": msg}}}, 0
+		}
+		if call.Name != confirmTool {
 			return nil, -32602
 		}
 		var r reply

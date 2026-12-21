@@ -1,0 +1,139 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestWatchQuestion(t *testing.T) {
+	f := fake(t)
+	f.subscribe()
+	f.expect("check-pet", "awaiting_reply")
+	f.answer(f.requestID, "standard", false, true)
+	if _, e := f.ask(f.chat.session, "Test question"); e == nil {
+		t.Fatal("not enabled")
+	}
+	f.expect("check-pet", "awaiting_reply")
+	confirm := f.call("tools/call", object{"name": confirmTool, "arguments": object{"request_id": f.requestID, "result": "unavailable", "accept_messages": true}})
+	if confirm["result"].(object)["isError"] != false {
+		t.Fatal("confirmation")
+	}
+	first := f.chat.session
+	if _, e := f.ask(first, "   "); e == nil {
+		t.Fatal("blank")
+	}
+	q, e := f.ask(first, "Test question")
+	if e != nil || f.events != 3 || f.withPet || f.requestID != q.id {
+		t.Fatal("dispatch")
+	}
+	if _, e = f.ask(first, "Test question"); e == nil {
+		t.Fatal("duplicate")
+	}
+	send := func(id, text string, ok bool) {
+		t.Helper()
+		res := f.call("tools/call", object{"name": answerTool, "arguments": object{"request_id": id, "answer": text}})["result"].(object)
+		if res["isError"] == ok {
+			t.Fatal("unexpected acceptance")
+		}
+	}
+	send("stale", "wrong", false)
+	send(q.id, " ", false)
+	send(q.id, strings.Repeat("x", 4097), false)
+	send(q.id, "ok\x00bad", false)
+	send(q.id, "こんにちは！", true)
+	send(q.id, "second", false)
+	if <-q.result != "こんにちは！" {
+		t.Fatal("wrong answer")
+	}
+	raw, err := os.ReadFile(filepath.Join(f.dir, "subscription.json"))
+	if err != nil || bytes.Contains(raw, []byte("Test question")) || bytes.Contains(raw, []byte("こんにちは")) {
+		t.Fatal("text on disk")
+	}
+	q, e = f.ask(first, "Test question")
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.nowAt = f.nowAt.Add(4 * time.Minute)
+	send(q.id, "late", false)
+	f.expect("check-pet", "awaiting_reply")
+	if _, e = f.ask(first, "Test question"); e == nil {
+		t.Fatal("crossed sessions")
+	}
+}
+
+func TestSpokenRoundTrip(t *testing.T) {
+	f := fake(t)
+	f.now = time.Now
+	f.subscribe()
+	f.expect("check-pet", "awaiting_reply")
+	if f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}) != nil {
+		t.Fatal("confirmation")
+	}
+	read, write := net.Pipe()
+	defer read.Close()
+	go f.servePet(write)
+	read.SetDeadline(time.Now().Add(4 * time.Second))
+	read.Write([]byte{'T'})
+	var ready [1]byte
+	if _, e := io.ReadFull(read, ready[:]); e != nil || ready[0] != 1 {
+		t.Fatal("admission")
+	}
+	json.NewEncoder(read).Encode("Test question")
+	var id string
+	for range 100 {
+		f.update(func(s *state) error {
+			if f.chat.pending != nil {
+				id = f.chat.pending.id
+			}
+			return nil
+		})
+		if id != "" {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if id == "" || f.respond(answer{id, "こんにちは"}) != nil {
+		t.Fatal("answer")
+	}
+	var result string
+	if json.NewDecoder(read).Decode(&result) != nil || result != "こんにちは" {
+		t.Fatal("missing answer")
+	}
+}
+
+func TestConfirmedVoiceWithoutPet(t *testing.T) {
+	f := fake(t)
+	f.subscribe()
+	var s checkSession
+	var stage string
+	advance := func() {
+		if s.advance(&f.bridge, func(next string) { stage = next }) != nil {
+			t.Fatal("advance")
+		}
+	}
+	advance()
+	if f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}) != nil {
+		t.Fatal("confirmation")
+	}
+	advance()
+	if stage != "confirmed" {
+		t.Fatal("missing voice confirmation")
+	}
+	f.nowAt = f.nowAt.Add(6 * time.Minute)
+	advance()
+	if f.chat.session == "" || stage != "confirmed" {
+		t.Fatal("voice lost after probe expiry")
+	}
+	f.call("events/unsubscribe", f.registration())
+	advance()
+	if stage != "setup" || f.chat.session != "" {
+		t.Fatal("not revoked")
+	}
+}

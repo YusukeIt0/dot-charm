@@ -43,7 +43,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         menu.removeAllItems()
         menu.addItem(withTitle: textFor("show"), action: #selector(show), keyEquivalent: "").target = self
         menu.addItem(withTitle: textFor("nextUSB"), action: #selector(watch), keyEquivalent: "").target = self
-        if setup.canResumeDot {
+        if network.stage == .ready && setup.canResumeDot {
             menu.addItem(withTitle: textFor("nextDot"), action: #selector(showDot), keyEquivalent: "").target = self
         }
         if !network.stage.beforeSignIn {

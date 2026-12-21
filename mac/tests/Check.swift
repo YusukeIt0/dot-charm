@@ -61,7 +61,7 @@ struct Check {
             precondition(labels["petWaiting"]!.contains("Wi-Fi") && labels["petWaiting"]!.contains("Pet"))
             precondition(labels["petDone"]!.contains("Pet"))
             let wifi = labels["watchWiFiGuide"]!.components(separatedBy: "\n")
-            precondition(labels["dotConfirmed"]!.contains("Mac"))
+            precondition(labels["dotConfirmed"]!.contains("Wi-Fi"))
             precondition(labels["watchWiFiTitle"]!.contains("Wi-Fi"))
             precondition(wifi.count == 4 && wifi.allSatisfy { !$0.isEmpty })
             precondition(wifi[1].contains("Wi-Fi") && wifi[1].contains("GHz"))
@@ -72,7 +72,7 @@ struct Check {
             precondition(plugin[5].contains("Dot charm"))
             precondition(labels["dotCopyOpen"]!.contains("ChatGPT") && labels["dotCopyOpen"]!.contains("ID"))
             precondition(labels["dotRecopy"]!.contains("ID"))
-            precondition(["charm.connection_check", "confirm_charm_connection", "request_id", "include_pet", "Pet", "unavailable"].allSatisfy {
+            precondition(["charm.connection_check", "confirm_charm_connection", "request_id", "include_pet", "Pet", "unavailable", "accept_messages", "reply_to_charm"].allSatisfy {
                 labels["dotPrompt"]!.contains($0)
             })
             precondition(!labels["dotPrompt"]!.contains("sk-"))
@@ -99,11 +99,11 @@ struct Check {
                 precondition(!labels[key]!.contains("\n"))
             }
             let keySteps = labels["dotKeyGuide"]!.components(separatedBy: "\n")
-            precondition(keySteps.count == 5 && keySteps.allSatisfy { !$0.isEmpty }, dir.lastPathComponent)
+            precondition(keySteps.count == 6 && keySteps.allSatisfy { !$0.isEmpty }, dir.lastPathComponent)
             precondition(keySteps[0].contains("Create new secret key"))
             precondition(keySteps[1].contains("Project") && keySteps[1].contains("Default project"))
-            precondition(keySteps[2].contains("Restricted"))
-            precondition(keySteps[3].contains("Tunnels") && keySteps[3].contains("Use"))
+            precondition(keySteps[3].contains("Restricted"))
+            precondition(keySteps[4].contains("Tunnels") && keySteps[4].contains("Use"))
             let keyHelp = labels["dotKeyHelp"]!
             precondition(["You", "Use", "Read"].allSatisfy { keyHelp.contains($0) })
             if dir.lastPathComponent == "ja.lproj" {
@@ -120,7 +120,8 @@ struct Check {
                 precondition(plugin[2].contains("トンネル") && plugin[2].contains("貼り付け"))
                 precondition(plugin[3].contains("認証なし") && plugin[4].contains("同意"))
                 precondition(plugin[5] == "「プラグインとして作成」→「Dot charmに接続」")
-                precondition(keySteps[2].contains("下にスクロール") && keySteps[4].contains("コピー"))
+                precondition(keySteps[2].contains("有効期限"))
+                precondition(keySteps[3].contains("下にスクロール") && keySteps[5].contains("コピー"))
                 precondition(["名前", "省略", "自動", "一度しか"].allSatisfy { keyHelp.contains($0) })
                 precondition(labels["installed"] == "ファームウェアの書き込みと起動を確認しました。")
                 precondition(labels["writing"]!.hasPrefix("ファームウェアの書き込み中"))
@@ -135,6 +136,8 @@ struct Check {
                                          executable: { $0 == "/opt/homebrew/bin/tailscaled" }))
         precondition(!Tailscale.installed(application: { _ in false }, executable: { _ in false }))
         precondition(WatchStage.detect(0) == .unplugged && WatchStage.detect(1) == .detected)
+        precondition(Stage.preparing.action == "cancel" && Stage.modelError.action == "again")
+        precondition(DotStatus.waiting.receiving(.enableVoice) == .enableVoice)
         precondition(Stage.allCases.filter { $0.action == "nextUSB" } == [.ready])
         let suite = "DotCharmTests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!

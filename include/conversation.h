@@ -67,25 +67,20 @@ struct Conversation {
   Bubble bubbles[2 * (historyBytes / 128)];
   uint16_t offsets[historyBytes];
   int count = 0, rows = 0, pixels = 0, pitch = 0, height = 0;
-  bool example = false;
 
-  bool build(const History& history, Typeface& font, int locale, int size) {
+  bool build(const History& history, Typeface& font, int locale, int size,
+             const char* question = nullptr, const char* reply = nullptr) {
     count = rows = height = 0;
     pixels = 26 + size * 4;
     pitch = pixels + 6;
-    example = false;
     for (size_t i = 0; i < history.bytes();) {
       Turn t = history.at(i);
-      const auto& copy = historyCopy[locale];
-      if (t.header.example && t.header.example <= sizeof(copy.examples) / sizeof(Exchange)) {
-        const auto& pair = copy.examples[t.header.example - 1];
-        t.question = pair.question;
-        t.answer = pair.answer;
-        example = true;
-      }
-      if (!add(t.question, font, locale) || !add(t.answer, font, locale)) return false;
+      // Demo records are never user messages. Leave their flash bytes alone.
+      if (!t.header.example && (!add(t.question, font, locale) || !add(t.answer, font, locale))) return false;
       i += t.bytes();
     }
+    if (question && !add(question, font, locale)) return false;
+    if (reply && !add(reply, font, locale)) return false;
     return true;
   }
 

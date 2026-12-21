@@ -110,6 +110,7 @@ func TestPairedPetTransfer(t *testing.T) {
 		t.Fatal("no listener")
 	}
 	service = &petService{source: src}
+	service.setCapabilities(1)
 	server := httptest.NewUnstartedServer(service)
 	server.TLS, e = p.TLS()
 	if e != nil {

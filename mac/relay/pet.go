@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -20,8 +21,10 @@ import (
 
 type images string
 type petService struct {
-	source    images
-	delivered atomic.Bool
+	voice        speech
+	capabilities atomic.Uint32
+	source       images
+	delivered    atomic.Bool
 }
 
 func (s images) load(check bool) []byte {
@@ -43,7 +46,7 @@ func (s images) load(check bool) []byte {
 		return nil
 	}
 	if check {
-		if buf[0] != 1 {
+		if buf[0] == 0 || buf[0] > 3 {
 			return nil
 		}
 		return buf
@@ -55,6 +58,10 @@ func (s images) load(check bool) []byte {
 	return buf
 }
 func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.RequestURI, "/v1/voice/") && s.capabilities.Load()&2 != 0 {
+		s.voice.serve(w, r, s.source)
+		return
+	}
 	if r.Method != http.MethodGet || r.RequestURI != "/v1/pet" || r.ContentLength != 0 || r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
 		w.WriteHeader(http.StatusNotFound)
 		return
@@ -79,18 +86,20 @@ func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 type publication struct {
-	dir     string
-	node    *tsnet.Server
-	source  images
-	server  *http.Server
-	service *petService
-	domain  string
-	done    chan struct{}
+	recognize recognizeFunc
+	dir       string
+	node      *tsnet.Server
+	source    images
+	server    *http.Server
+	service   *petService
+	domain    string
+	done      chan struct{}
 }
 
 func (p *publication) close() {
 	if p.server != nil {
 		p.server.Close()
+		p.service.voice.reset()
 		<-p.done
 		p.server = nil
 		p.service = nil
@@ -114,16 +123,19 @@ func (p *publication) refresh(ready bool) bool {
 		}
 		p.domain = host
 	}
-	if p.source.load(true) == nil {
+	flags := p.source.load(true)
+	if flags == nil {
 		p.close()
 		return true
 	}
 	if p.server != nil {
 		select {
 		case <-p.done:
+			p.service.voice.reset()
 			p.server = nil
 			p.service = nil
 		default:
+			p.service.setCapabilities(flags[0])
 			return true
 		}
 	}
@@ -142,12 +154,23 @@ func (p *publication) refresh(ready bool) bool {
 	if err != nil {
 		return false
 	}
-	p.start(ln)
+	p.start(ln, flags[0])
 	return true
 }
-func (p *publication) start(ln net.Listener) {
+func (s *petService) setCapabilities(flags byte) {
+	previous := s.capabilities.Swap(uint32(flags))
+	if previous&2 != 0 && flags&2 == 0 {
+		s.voice.reset()
+	}
+	if flags&1 == 0 {
+		s.delivered.Store(false)
+	}
+}
+func (p *publication) start(ln net.Listener, flags byte) {
 	p.service = &petService{source: p.source}
-	server := &http.Server{Handler: p.service, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 90 * time.Second, MaxHeaderBytes: 4096,
+	p.service.voice.recognize = p.recognize
+	p.service.setCapabilities(flags)
+	server := &http.Server{Handler: p.service, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 65 * time.Second, WriteTimeout: 90 * time.Second, MaxHeaderBytes: 4096,
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}}
 	server.SetKeepAlivesEnabled(false)
 	done := make(chan struct{})
@@ -156,7 +179,7 @@ func (p *publication) start(ln net.Listener) {
 }
 
 func (s *petService) status() string {
-	if s == nil {
+	if s == nil || s.capabilities.Load()&1 == 0 {
 		return ""
 	}
 	if s.delivered.Load() {
