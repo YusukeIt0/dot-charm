@@ -24,7 +24,7 @@ enum Stage: String, Decodable, CaseIterable {
         case .idle, .registering: return "login"
         case .signin: return "browser"
         case .permission: return "allow"
-        case .ready: return "done"
+        case .ready: return "nextUSB"
         case .checking: return "cancel"
         case .signature, .approval: return "machines"
         case .admin, .unknown: return "refresh"
@@ -52,6 +52,7 @@ struct Update: Decodable {
 @MainActor
 final class Connection: ObservableObject {
     @Published private(set) var stage: Stage = .idle
+    @Published private(set) var waitingForBrowser = false
     private var process: Process?
     private var input: Pipe?
     private var actionURL: URL?
@@ -60,6 +61,11 @@ final class Connection: ObservableObject {
     private var timeout: Task<Void, Never>?
     private let defaults = UserDefaults.standard
     private let resumeKey = "ResumeNetwork"
+    private let openPage: (URL) -> Bool
+
+    init(openPage: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
+        self.openPage = openPage
+    }
 
     func resume() {
         if defaults.bool(forKey: resumeKey) { start(openBrowser: false) }
@@ -74,16 +80,21 @@ final class Connection: ObservableObject {
     func perform() {
         switch stage {
         case .idle, .registering: start(openBrowser: true)
-        case .signin, .permission, .signature, .approval: open()
+        case .signin, .permission, .signature, .approval:
+            if waitingForBrowser { refresh() } else { open() }
         case .checking: stop()
-        case .ready: NSApp.keyWindow?.orderOut(nil)
+        case .ready: return
         case .unavailable: start(openBrowser: false)
-        default:
-            guard let input, process?.isRunning == true else { start(openBrowser: false); return }
-            waitForStatus()
-            do { try input.fileHandleForWriting.write(contentsOf: Data("refresh\n".utf8)) }
-            catch { failed() }
+        default: refresh()
         }
+    }
+
+    private func refresh() {
+        guard let input, process?.isRunning == true else { start(openBrowser: false); return }
+        waitingForBrowser = false
+        waitForStatus()
+        do { try input.fileHandleForWriting.write(contentsOf: Data("refresh\n".utf8)) }
+        catch { failed() }
     }
 
     func stop() {
@@ -98,6 +109,7 @@ final class Connection: ObservableObject {
         try? input?.fileHandleForWriting.close()
         input = nil
         actionURL = nil
+        waitingForBrowser = false
         openLogin = false
         if let process, process.isRunning { process.terminate() }
         process = nil
@@ -118,10 +130,12 @@ final class Connection: ObservableObject {
     }
 
     private func open() {
-        guard let actionURL, NSWorkspace.shared.open(actionURL) else { failed(); return }
+        guard let actionURL, openPage(actionURL) else { failed(); return }
+        waitingForBrowser = true
     }
 
-    private func accept(_ update: Update) {
+    func accept(_ update: Update) {
+        if stage != update.state { waitingForBrowser = false }
         if update.state != .checking { timeout?.cancel() }
         actionURL = update.browserURL
         stage = update.state

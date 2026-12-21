@@ -1,15 +1,15 @@
 "network" = "Connetti a Dot charm";
-"idle" = "Per prima cosa configura Tailscale.\nDopo la registrazione, torna qui.";
+"idle" = "Accedi a Tailscale. Se non hai un account, creane uno.";
 "registering" = "Quando Tailscale ti chiede di aggiungere un dispositivo, torna qui e accedi.";
 "checking" = "Verifica in corso…";
 "signin" = "Accedi nel browser";
 "approval" = "In attesa di approvazione del dispositivo";
-"permission" = "Consenti le connessioni esterne in Tailscale";
+"permission" = "Per l’accesso remoto, esamina «Enable Funnel» in Tailscale. Potrebbe consentire a tutti i membri di usare Funnel.";
 "admin" = "Chiedi all’amministratore di abilitare Funnel";
 "offline" = "Verifica la connessione a Internet";
 "retry" = "Impossibile verificare l’accesso a Funnel";
 "unavailable" = "Impossibile avviare la connessione";
-"ready" = "Pronto · Nessun dispositivo abbinato";
+"ready" = "La rete del Mac è pronta. Ora configura StopWatch.";
 "login" = "Accedi";
 "browser" = "Apri il browser";
 "allow" = "Controlla i permessi";
@@ -31,7 +31,7 @@
 "signatureHelp" = "Apri «Machines» su un dispositivo di firma. Verifica che dot-charm appartenga a questo Mac prima di firmarlo.";
 "approvalHelp" = "Chiedi all’amministratore di Tailscale di approvare il dispositivo dot-charm di questo Mac.";
 "detectedTailscale" = "Tailscale rilevato. Accedi per collegare Dot charm.";
-"unplugged" = "Collega tramite USB";
+"unplugged" = "Collega StopWatch a questo Mac con un cavo dati USB.";
 "multiple" = "Collega un solo dispositivo USB";
 "detected" = "Dispositivo USB rilevato. La verifica lo riavvia.";
 "inspecting" = "Verifica in corso…";
@@ -51,3 +51,6 @@
 "installUSB" = "Installa";
 "updateUSB" = "Aggiorna";
 "restoreUSB" = "Ripristina";
+"back" = "Indietro";
+"nextUSB" = "Configura StopWatch";
+"browserReturn" = "Completa la procedura nel browser e torna qui. La connessione verrà verificata automaticamente.";
