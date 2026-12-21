@@ -1066,7 +1066,8 @@ void setup() {
 
 void loop() {
   static uint32_t lastDraw = 0, reported = 0, sentAt = 0;
-  static bool timingVoice = false;
+  static bool timingVoice = false, validTiming = false;
+  static uint32_t audioMs = 0, audioBytes = 0;
   static uint32_t displayMs = 0, connectionMs = 0, uploadedMs = 0, displays = 0;
   M5.update();
   uint32_t now = millis();
@@ -1098,6 +1099,8 @@ void loop() {
     if (voice::state() == voice::Sending) {
       sentAt = now;
       timingVoice = true;
+      validTiming = false;
+      audioMs = voice::recordingMs();
     }
     if (send || expired) ui.screen = Screen::Conversation;
   }
@@ -1154,6 +1157,8 @@ void loop() {
         displayMs = millis() - sentAt;
         connectionMs = voice::connectionMs();
         uploadedMs = voice::uploadMs();
+        audioBytes = voice::uploadBytes();
+        validTiming = true;
         ++displays;
       }
     }
@@ -1168,10 +1173,11 @@ void loop() {
       static_cast<int>(ui.screen), clockSet ? "set" : "unset", int(device::link), int(device::sync),
       static_cast<unsigned>(ui.language), watchpet::paired(), watchpet::pixels() != nullptr, watchpet::status(),
       unsigned(voice::state()), unsigned(voice::saved()), M5.Imu.isEnabled(), orientation.inverted);
-    if (Serial && displays)
-      Serial.printf("charm: voice_display_ms=%lu ready_ms=%lu uploaded_ms=%lu turns=%lu\n",
+    if (Serial && validTiming)
+      Serial.printf("charm: voice_display_ms=%lu ready_ms=%lu uploaded_ms=%lu turns=%lu audio_ms=%lu upload_bytes=%lu\n",
                     static_cast<unsigned long>(displayMs), static_cast<unsigned long>(connectionMs),
-                    static_cast<unsigned long>(uploadedMs), static_cast<unsigned long>(displays));
+                    static_cast<unsigned long>(uploadedMs), static_cast<unsigned long>(displays),
+                    static_cast<unsigned long>(audioMs), static_cast<unsigned long>(audioBytes));
     reported = now;
   }
   delay(6);

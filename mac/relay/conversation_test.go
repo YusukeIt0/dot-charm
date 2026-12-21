@@ -19,6 +19,12 @@ import (
 )
 
 func TestWatchDialogue(t *testing.T) {
+	for _, mode := range []string{"pcm", "compact"} {
+		t.Run(mode, func(t *testing.T) { watchDialogue(t, mode == "compact") })
+	}
+}
+
+func watchDialogue(t *testing.T, compact bool) {
 	d, e := os.MkdirTemp("", "talk-")
 	if e != nil {
 		t.Fatal(e)
@@ -58,8 +64,16 @@ func TestWatchDialogue(t *testing.T) {
 		json.NewEncoder(c).Encode("何をしよう？")
 	}()
 	request := func(method, tag string, size int, paired bool) (int, string) {
-		r := httptest.NewRequest(method, "/v1/voice/"+tag, bytes.NewReader(make([]byte, size)))
-		r.Header.Set("Content-Type", "application/octet-stream")
+		contentType := "application/octet-stream"
+		body := make([]byte, size)
+		if compact && method == "PUT" {
+			contentType = compactType
+			if size%640 == 0 {
+				body = silencePacket(size / 640)
+			}
+		}
+		r := httptest.NewRequest(method, "/v1/voice/"+tag, bytes.NewReader(body))
+		r.Header.Set("Content-Type", contentType)
 		if paired {
 			r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{}}}}
 		}
@@ -189,6 +203,9 @@ func TestVoiceUploadAndReplyOnOneConnection(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer res.Body.Close()
+		if method == "HEAD" && res.Header.Get("X-Charm-Audio") != voiceFormat {
+			t.Fatal("missing capability")
+		}
 		b, err := io.ReadAll(res.Body)
 		if err != nil || res.StatusCode != want || string(b) != body || reused.Load() != reuse || (method != "HEAD" && res.ContentLength != int64(len(body))) {
 			t.Fatalf("%s %s status %d size %d reuse %v", method, wait, res.StatusCode, len(b), reused.Load())

@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "watch_voice.h"
+#include "voice_codec.h"
 #include "watch_pet.h"
 #include "watch_transport.h"
 #include "watch_history.h"
@@ -26,7 +27,7 @@ QueueHandle_t decision = nullptr;
 bool preparingConnection = false;
 std::atomic<bool> transportBusy{false};
 uint32_t releasedAt = 0;
-std::atomic<uint32_t> readyMs{0}, uploadedMs{0};
+std::atomic<uint32_t> readyMs{0}, uploadedMs{0}, bodyBytes{0};
 Event visible = {Idle, nullptr, nullptr};
 
 void dispose(char*& p) {
@@ -69,18 +70,18 @@ void captured(void*, void* data, size_t count) {
 // One connection per turn. Only a GET may be retried, even when the upload
 // completed but the first response was lost.
 int exchange(esp_http_client_handle_t c, size_t length, bool shown, bool& uploaded,
-             char*& body, size_t& size) {
+             char*& body, size_t& size, const uint8_t* packed = nullptr) {
   if (!c || esp_http_client_set_method(c, length ? HTTP_METHOD_PUT : HTTP_METHOD_GET) != ESP_OK ||
       esp_http_client_set_header(c, "X-Charm-Wait", shown ? "reply" : "transcript") != ESP_OK)
     return 0;
-  if (length && esp_http_client_set_header(c, "Content-Type", "application/octet-stream") != ESP_OK)
+  if (length && esp_http_client_set_header(c, "Content-Type", packed ? "audio/x-charm-rice16-v1" : "application/octet-stream") != ESP_OK)
     return 0;
   if (esp_http_client_open(c, length) != ESP_OK) return 0;
   if (length) {
     readyMs = millis() - releasedAt;
     size_t sent = 0;
     while (sent < length) {
-      int n = esp_http_client_write(c, reinterpret_cast<char*>(pcm) + sent,
+      int n = esp_http_client_write(c, (packed ? reinterpret_cast<const char*>(packed) : reinterpret_cast<const char*>(pcm)) + sent,
                                     std::min<size_t>(4096, length - sent));
       if (n <= 0) return 0;
       sent += n;
@@ -124,7 +125,8 @@ void transfer(void* prepare) {
   wifi_ps_type_t previous = WIFI_PS_NONE;
   const bool restore = esp_wifi_get_ps(&previous) == ESP_OK && previous != WIFI_PS_NONE &&
                        esp_wifi_set_ps(WIFI_PS_NONE) == ESP_OK;
-  auto client = watchnet::client(path);
+  watchnet::Headers headers;
+  auto client = watchnet::client(path, &headers);
   bool send = true;
   if (prepare) {
     // Authenticate while the microphone warms up. No body or audio on HEAD.
@@ -134,6 +136,7 @@ void transfer(void* prepare) {
                    esp_http_client_get_status_code(client) != 204)) {
       esp_http_client_cleanup(client);
       client = nullptr;
+      headers.compact = false;
     }
     Decision d{};
     xQueueReceive(decision, &d, portMAX_DELAY);
@@ -146,7 +149,14 @@ void transfer(void* prepare) {
   int code = 0;
   if (send) {
     if (!client) client = watchnet::client(path);
-    code = exchange(client, capture.filled * sizeof(int16_t), false, uploaded, body, n);
+    // A positive HEAD on this connection is the only way to opt in.
+    // Never send a second PUT to fall back after a lost response.
+    const size_t raw = capture.filled * sizeof(int16_t);
+    auto* packed = prepare && headers.compact ? static_cast<uint8_t*>(ps_malloc(raw)) : nullptr;
+    size_t length = packed ? packVoice(pcm, capture.filled, packed, raw) : 0;
+    bodyBytes = length ? length : raw;
+    code = exchange(client, bodyBytes.load(), false, uploaded, body, n, length ? packed : nullptr);
+    if (packed) { charm::clearBytes(packed, raw); free(packed); }
     if (!uploaded) clearPCM();
   }
   if (restore) esp_wifi_set_ps(previous);
@@ -193,6 +203,8 @@ bool launch(bool prepare) {
 }
 }  // namespace
 
+uint32_t uploadBytes() { return bodyBytes.load(); }
+uint32_t recordingMs() { return capture.filled / (rate / 1000); }
 uint32_t connectionMs() { return readyMs.load(); }
 uint32_t uploadMs() { return uploadedMs.load(); }
 State state() { return stage; }

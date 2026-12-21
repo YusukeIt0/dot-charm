@@ -66,7 +66,8 @@ bool commit(Result& r) {
 
 void fetch(void*) {
   Result r = {0, {}, nullptr, current.slot == 0 ? 1 : 0, 1};
-  auto c = watchnet::client("/v1/pet", &r.install);
+  watchnet::Headers response;
+  auto c = watchnet::client("/v1/pet", &response);
 #ifdef CHARM_WIRELESS
   char version[16], offered[16];
   snprintf(version, sizeof(version), "%u", unsigned(wireless::build));
@@ -87,6 +88,7 @@ void fetch(void*) {
     if (esp_http_client_open(c, 0) == ESP_OK) {
       int length = esp_http_client_fetch_headers(c);
       int code = esp_http_client_get_status_code(c);
+      if (code == 200 || code == 204 || code == 304) r.install = response.install;
       if (code == 304 && current.data) r.state = 3;
       if (code == 200 && length == int(32 + bytes)) {
         uint8_t sum[32];
@@ -162,22 +164,25 @@ void poll(uint32_t now, bool online, bool pause) {
 }
 
 namespace watchnet {
-esp_http_client_handle_t client(const char* path, void* response) {
+esp_http_client_handle_t client(const char* path, Headers* response) {
   using namespace watchpet;
   if (!paired()) return nullptr;
   esp_http_client_config_t cfg = {};
-#ifdef CHARM_WIRELESS
-  if (!strcmp(path, "/v1/pet")) {
+  if (response) {
     cfg.user_data = response;
     cfg.event_handler = [](esp_http_client_event_t* e) -> esp_err_t {
-      if (e->event_id == HTTP_EVENT_ON_HEADER && e->user_data && e->header_key && e->header_value &&
-          !strcasecmp(e->header_key, "X-Charm-Install")) {
-        *static_cast<uint32_t*>(e->user_data) = strtoul(e->header_value, nullptr, 10);
-      }
+      if (e->event_id != HTTP_EVENT_ON_HEADER || !e->user_data || !e->header_key || !e->header_value)
+        return ESP_OK;
+      auto& headers = *static_cast<Headers*>(e->user_data);
+#ifdef CHARM_WIRELESS
+      if (!strcasecmp(e->header_key, "X-Charm-Install"))
+        headers.install = strtoul(e->header_value, nullptr, 10);
+#endif
+      if (!strcasecmp(e->header_key, "X-Charm-Audio") && !strcmp(e->header_value, "rice16-v1"))
+        headers.compact = true;
       return ESP_OK;
     };
   }
-#endif
   cfg.host = charm_pair.host;
   cfg.path = path;
   cfg.port = 443;
