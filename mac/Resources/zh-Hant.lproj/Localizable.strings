@@ -57,9 +57,9 @@
 "dotIDGuide" = "點選「Create tunnel」\n名稱和說明都填「Dot charm」，點選「Create」\n點選 Dot charm 右側的 ⧉ 複製 ID";
 "dotID" = "通道 ID（tunnel_…）";
 "dotIDHelp" = "使用平常與 Dot 聊天的帳號登入。\n\n如果登入後顯示首頁，請回到這裡，再次點選「開啟 OpenAI」。\n\n如果已有 Dot charm 專用通道，直接使用它的 ID。";
-"dotKeyGuide" = "選取「Create new secret key」→「Restricted」。\n只勾選「Tunnels」下的「Read」和「Use」，建立並複製密鑰。";
+"dotKeyGuide" = "點選「Create new secret key」\n在 Project 中選取「Default project」\n向下捲動，選取「Restricted」\n在 Tunnels 中選取「Use」並建立密鑰\n複製新密鑰";
 "dotKey" = "API 密鑰（sk-…）";
-"dotKeyHelp" = "選取「You」和自己的專案。將 Permissions 設為「Restricted」，只勾選 Tunnels 的「Read」和「Use」。\n\n密鑰只會顯示一次。複製後貼到這裡。";
+"dotKeyHelp" = "保留「You」，名稱可以不填。\n\n選取「Use」後，系統會自動選取「Read」。無須選取其他權限。\n\n密鑰只會顯示一次。請複製並貼到這裡。";
 "dotPaste" = "貼上";
 "dotNext" = "下一步";
 "dotSave" = "儲存";
