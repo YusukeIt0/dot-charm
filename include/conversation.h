@@ -59,6 +59,19 @@ struct Scroll {
 struct Bubble {
   const char *text;
   int top, height, width, first, lines;
+  bool waiting() const { return text == nullptr; }
+};
+
+// Only the brightness changes. Keep the bubble and the scroll layout fixed.
+struct ReplyDots {
+  static constexpr int width = 96;
+  template<class Draw>
+  static void paint(uint32_t elapsed, int cx, int cy, Draw draw) {
+    constexpr uint8_t shades[] = {250, 160, 105, 105, 146};
+    const int phase = (elapsed / 210) % 5;
+    for (int i = 0; i < 3; ++i)
+      draw(cx + (i - 1) * 20, cy, shades[(phase + 5 - i) % 5]);
+  }
 };
 
 // Store line offsets in PSRAM. Scrolling only paints the visible lines.
@@ -80,7 +93,7 @@ struct Conversation {
       i += t.bytes();
     }
     if (question && !add(question, font, locale)) return false;
-    if (reply && !add(reply, font, locale)) return false;
+    if ((question || reply) && !add(reply, font, locale)) return false;
     return true;
   }
 
@@ -96,6 +109,12 @@ struct Conversation {
   bool add(const char* text, Typeface& font, int locale) {
     if (count >= int(sizeof(bubbles) / sizeof(Bubble))) return false;
     Bubble& b = bubbles[count++];
+    // A pending reply has no text or line offsets and never enters history.
+    if (!text) {
+      b = {nullptr, height, pitch + 20, ReplyDots::width, rows, 0};
+      height += b.height + 20;
+      return true;
+    }
     b = {text, height, 0, 60, rows, 0};
     const char* start = text;
     do {

@@ -1,5 +1,6 @@
 #include "dialogues.h"
 #include "conversation.h"
+#include "voice_copy.h"
 #include <cassert>
 #include <cstdio>
 #include <fstream>
@@ -137,7 +138,18 @@ void layout() {
     assert(history.restore(store));
     assert(history.append(store, "demo", "demo", 0, 1));
     assert(chat.build(history, font, language, 1) && chat.count == 0);
+    assert(chat.build(history, font, language, 1, "Pending") && chat.count == 2);
+    assert(chat.bubbles[1].waiting() && chat.bubbles[1].height == 56);
     assert(chat.build(history, font, language, 1, "Pending", "...") && chat.count == 2);
+    assert(!chat.bubbles[1].waiting() && !strcmp(chat.bubbles[1].text, "..."));
+    const auto& status = voice::copy[language].state;
+    assert(*status[voice::Sending] && !*status[voice::Waiting]);
+    const char* error = status[voice::Unavailable];
+    assert(*error && !strstr(error, "Mac"));
+    if (language == 0) assert(!strcmp(error, "送信できませんでした"));
+    for (const char* p = error; *p;) assert(font.lookup(nextChar(p), language));
+    assert(font.measure(error, language, 18, 249).width <= 249);
+    assert(font.measure(error, language, 26, 340).width <= 340);
     for (const auto& pair : sampleCopy[language].examples)
       assert(history.append(store, pair.question, pair.answer, 100));
     assert(history.restore(store));
@@ -162,6 +174,32 @@ void layout() {
           assert(measured.width <= b.width - 32 && measured.size == chat.pixels);
         }
       }
+      auto original = store.records;
+      int previousRows = chat.rows;
+      assert(chat.build(history, font, language, size, "Test"));
+      assert(chat.count == 22 && chat.rows == previousRows + 1);
+      auto pending = chat.bubbles[21];
+      assert(pending.waiting() && pending.lines == 0);
+      assert(pending.width == 96 && pending.height == chat.pitch + 20);
+      Scroll scroll;
+      scroll.layout(chat.height, true);
+      scroll.press(200, 0);
+      scroll.move(245, 25);
+      int anchor = scroll.position;
+      int cy = chatTop + pending.top - anchor + pending.height / 2;
+      for (int tick = 0; tick < 10; ++tick) {
+        int dots = 0;
+        ReplyDots::paint(210 * tick, 118, cy, [&](int x, int y, uint8_t light) {
+          assert(x == 98 + 20 * dots && y == cy);
+          assert((light == 250) == (tick % 5 == dots));
+          ++dots;
+        });
+        assert(dots == 3 && scroll.position == anchor && chat.bubbles[21].top == pending.top);
+      }
+      assert(chat.build(history, font, language, size, "Test", "OK"));
+      assert(!chat.bubbles[21].waiting() && chat.bubbles[21].top == pending.top);
+      assert(chat.build(history, font, language, size) && chat.count == 20);
+      assert(store.records == original);
     }
   }
   MemoryStore longText;

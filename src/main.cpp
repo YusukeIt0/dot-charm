@@ -229,6 +229,7 @@ void item(int y, int index, bool selected = false, int locale = -1) {
 charm::Conversation* chat = nullptr;
 charm::Scroll scroll;
 bool chatReady = false;
+uint32_t waitingSince = 0;
 
 void openConversation() {
   const auto* history = device::history();
@@ -236,21 +237,26 @@ void openConversation() {
     void* memory = ps_malloc(sizeof(charm::Conversation));
     if (memory) chat = new (memory) charm::Conversation;
   }
-  const char* tail = voice::answer();
-  if (!tail && voice::question()) tail = voice::copy[ui.language].state[voice::state()];
   chatReady = history && chat && chat->build(*history, typeface, ui.language, ui.size,
-                                             voice::question(), tail);
+                                             voice::question(), voice::answer());
   scroll.layout(chatReady ? chat->height : 0, true);
 }
 
-void drawConversation() {
+void drawReplyDots(uint32_t now, int cx, int cy) {
+  charm::ReplyDots::paint(now - waitingSince, cx, cy, [](int x, int y, uint8_t brightness) {
+    frame.fillCircle(x, y, 6, frame.color565(brightness, brightness, brightness));
+  });
+}
+
+void drawConversation(uint32_t now) {
   using namespace charm;
   const auto& copy = historyCopy[ui.language];
   auto state = voice::state();
   const auto* message = voice::copy[ui.language].state[state];
   if (!chatReady || !chat->count || (state != voice::Idle && !voice::question() && voice::active(state))) {
     companion(158, 132, 12);
-    textLine(state == voice::Idle ? (chatReady ? copy.empty : copy.error) : message, center, 288, 26);
+    if (state == voice::Waiting) drawReplyDots(now, center, 288);
+    else textLine(state == voice::Idle ? (chatReady ? copy.empty : copy.error) : message, center, 288, 26);
     return;
   }
   // The Pet and title stay clear of the scrolling, clipped message area.
@@ -268,6 +274,10 @@ void drawConversation() {
     int x = answer ? 70 : 396 - b.width;
     uint16_t bg = answer ? gray : mint;
     frame.fillRoundRect(x, y, b.width, b.height, 21, bg);
+    if (b.waiting()) {
+      drawReplyDots(now, x + b.width / 2, y + b.height / 2);
+      continue;
+    }
     int first = std::max(0, (chatTop - y - 10) / chat->pitch);
     for (int j = first; j < b.lines; ++j) {
       int cy = y + 10 + j * chat->pitch + chat->pitch / 2;
@@ -735,7 +745,7 @@ void draw(uint32_t now) {
       }
       break;
     }
-    case Screen::Conversation: drawConversation(); break;
+    case Screen::Conversation: drawConversation(now); break;
     case Screen::Settings: drawSettings(pose); break;
     case Screen::Language:
       companion(50, 83, pose);
@@ -792,8 +802,9 @@ void draw(uint32_t now) {
         int height = 4 + level * (9 - abs(column)) / 10;
         frame.fillRoundRect(230 + column * 12, 342 - height / 2, 7, height, 3, mint);
       }
-      textLine(status == voice::Idle ? speech.release : speech.state[status],
-               center, 388, 22, pale, TFT_BLACK, 285);
+      if (status == voice::Waiting) drawReplyDots(now, center, 388);
+      else textLine(status == voice::Idle ? speech.release : speech.state[status],
+                    center, 388, 22, pale, TFT_BLACK, 285);
       break;
     }
   }
@@ -968,6 +979,7 @@ void loop() {
                  voice::active(voice::state()) || ui.screen == Screen::Level);
   const auto previousVoice = voice::state();
   if (voice::poll()) {
+    if (voice::state() == voice::Waiting) waitingSince = now;
     if (ui.screen == Screen::Level && previousVoice == voice::Preparing && voice::state() == voice::Idle)
       ui.recordingSince = millis();
     if (ui.screen == Screen::Conversation) openConversation();
