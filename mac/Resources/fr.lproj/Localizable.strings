@@ -131,3 +131,12 @@
 "pasteID" = "Coller l’ID";
 "pasteKey" = "Coller et enregistrer";
 "chooseAccess" = "Choisir les droits de la clé";
+"macAvailable" = "Mise à jour disponible";
+"macUpdate" = "Mettre à jour l’app Mac";
+"macConfirm" = "Mettre à jour l’app Mac ?";
+"macKeep" = "L’app redémarrera avec vos réglages.";
+"macRestart" = "Mettre à jour et relancer";
+"macInstalling" = "Mise à jour de l’app Mac…";
+"macCurrent" = "Votre app est à jour";
+"macFailed" = "Mise à jour impossible";
+"macIncompatible" = "Mise à jour incompatible avec ce Mac";

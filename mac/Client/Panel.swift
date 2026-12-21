@@ -178,6 +178,7 @@ struct Home: View {
     @ObservedObject var setup: Setup
     @ObservedObject var dot: DotForm
     @ObservedObject var session: DotSession
+    @ObservedObject var updates: MacUpdates
     let removal = AppRemoval()
     @State private var removalFailed = false
 
@@ -199,6 +200,15 @@ struct Home: View {
     }
 
     var body: some View {
+        if let panel = updates.panel {
+            MacUpdatePanel(panel: panel, version: updates.version, close: updates.close,
+                           install: updates.install, retry: { updates.close(); updates.check() })
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         switch setup.page {
         case .network, .watch, .dot, .wifi:
             ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
@@ -218,16 +228,18 @@ struct Home: View {
                 Notice(icon: "wifi.slash", title: "offline", message: "autoRetry", action: "settings",
                        perform: { setup.showSettings(dot) })
             } else {
-                Dashboard(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
+                Dashboard(version: updates.version,
                           status: Setup.statusLabel(connection.stage, session.status, stopped: setup.stopped),
-                          watch: connection.watchContact, settings: { setup.showSettings(dot) })
+                          watch: connection.watchContact, settings: { setup.showSettings(dot) },
+                          updateAvailable: updates.available)
             }
         case .settings:
             SettingsPanel(canEdit: connection.stage == .ready && setup.canResumeDot,
                           stopped: setup.stopped, back: main,
                           usb: { setup.showWatch(fromMenu: true) },
                           edit: { setup.openDot(dot, connect: false, edit: true) },
-                          toggle: toggle, remove: setup.showUninstall)
+                          toggle: toggle, remove: setup.showUninstall, update: updates.check,
+                          updateEnabled: updates.configured)
         case .welcome:
             Notice(icon: "checkmark.circle.fill", title: "welcome", message: "howToTalk",
                    action: "begin", perform: main)

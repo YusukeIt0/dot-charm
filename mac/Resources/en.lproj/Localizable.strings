@@ -131,3 +131,12 @@
 "pasteID" = "Paste ID";
 "pasteKey" = "Paste and save";
 "chooseAccess" = "Choose key permissions";
+"macAvailable" = "Update available";
+"macUpdate" = "Update Mac app";
+"macConfirm" = "Update the Mac app?";
+"macKeep" = "The app will restart with your settings.";
+"macRestart" = "Update and restart";
+"macInstalling" = "Updating Mac app…";
+"macCurrent" = "You’re up to date";
+"macFailed" = "Couldn’t complete the update";
+"macIncompatible" = "This update requires a different Mac or macOS version";

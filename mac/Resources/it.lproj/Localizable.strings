@@ -131,3 +131,12 @@
 "pasteID" = "Incolla ID";
 "pasteKey" = "Incolla e salva";
 "chooseAccess" = "Scegli le autorizzazioni";
+"macAvailable" = "Aggiornamento disponibile";
+"macUpdate" = "Aggiorna app per Mac";
+"macConfirm" = "Aggiornare l’app per Mac?";
+"macKeep" = "L’app si riavvierà con le tue impostazioni.";
+"macRestart" = "Aggiorna e riavvia";
+"macInstalling" = "Aggiornamento dell’app per Mac…";
+"macCurrent" = "L’app è aggiornata";
+"macFailed" = "Aggiornamento non riuscito";
+"macIncompatible" = "Aggiornamento incompatibile con questo Mac";
