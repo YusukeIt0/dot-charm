@@ -1,5 +1,5 @@
 // Command charm-watch owns a single, explicit inspection or installation.
-// Its private pipe carries status codes and an opaque selection token only.
+// The Mac sends its preferred language with the USB operation and selection token.
 package main
 
 import (
@@ -28,7 +28,7 @@ var (
 	bootLine    = regexp.MustCompile(`charm: ready board=30 (466x466|468x468) touch=1 prefs=1 pet=([01]) `)
 )
 
-type request struct{ Port, Action, Selection string }
+type request struct{ Port, Action, Selection, Language string }
 type result struct{ State, Selection string }
 type transport interface {
 	inspect(firmware) (string, error)
@@ -308,7 +308,7 @@ func transact(d transport, f firmware, r request, id string, h history) (out res
 	if e != nil {
 		return result{}, e
 	}
-	p, e := f.decide(data)
+	p, e := f.decide(data, r.Language)
 	if e != nil {
 		return result{}, e
 	}

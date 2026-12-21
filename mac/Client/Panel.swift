@@ -1,7 +1,7 @@
 import SwiftUI
 
 func textFor(_ key: String) -> String {
-    Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+    MacLanguage.bundle.localizedString(forKey: key, value: nil, table: nil)
 }
 
 private struct USBActivity: View {
@@ -21,10 +21,19 @@ struct ConnectionPanel: View {
     let stage: Stage
     let tailscale: Bool
     let watch: WatchStage
+    let page: SetupPage
+    let waitingForBrowser: Bool
+    @ObservedObject var dot: DotForm
+    let showDot: () -> Void
+    let back: () -> Void
     let usbAction: () -> Void
     let perform: () -> Void
     let register: () -> Void
     @State private var help = false
+
+    private var messageKey: String {
+        stage == .idle && tailscale ? "detectedTailscale" : stage.rawValue
+    }
 
     private var status: (String, Color) {
         switch stage {
@@ -43,73 +52,91 @@ struct ConnectionPanel: View {
                     .accessibilityHidden(true)
                 Text("Dot charm").font(.system(size: 23, weight: .semibold))
                 Spacer()
-                Button { help.toggle() } label: {
-                    Image(systemName: "questionmark.circle").font(.system(size: 17))
-                }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
-                .accessibilityLabel(textFor("help"))
-                .popover(isPresented: $help) {
-                    Text(textFor(stage.helpKey)).fixedSize(horizontal: false, vertical: true)
-                        .frame(width: 264, alignment: .leading).padding(18)
+                Text(verbatim: "\(page.rawValue) / 3")
+                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                if page == .network || (page == .dot && dot.step.help != nil) {
+                    Button { help.toggle() } label: {
+                        Image(systemName: "questionmark.circle").font(.system(size: 17))
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .accessibilityLabel(textFor("help"))
+                    .popover(isPresented: $help) {
+                        Text(textFor(page == .dot ? dot.step.help ?? "dotIDHelp" : stage.helpKey)).fixedSize(horizontal: false, vertical: true)
+                            .frame(width: 264, alignment: .leading).padding(18)
+                    }
                 }
             }
-            HStack(spacing: 13) {
-                Image(systemName: "network").font(.system(size: 25, weight: .medium))
-                    .foregroundStyle(Color.accentColor).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(textFor("network")).font(.system(size: 15, weight: .semibold))
-                    HStack(spacing: 5) {
-                        if stage == .checking { ProgressView().controlSize(.small) }
-                        else { Image(systemName: status.0).foregroundStyle(status.1).accessibilityHidden(true) }
-                        Text(textFor(stage == .idle && tailscale ? "detectedTailscale" : stage.rawValue))
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
+            if page == .dot {
+                DotPanel(form: dot, session: dot.session, back: back)
+            } else if page == .watch {
+                HStack(spacing: 13) {
+                    Image(systemName: "stopwatch").font(.system(size: 25, weight: .medium))
+                        .foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 5) {
+                            Text("StopWatch").font(.system(size: 15, weight: .semibold))
+                            if watch.verified {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        Text(textFor(watch.rawValue)).font(.system(size: 13)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    Spacer(minLength: 0)
+                    if watch.busy {
+                        USBActivity()
+                    }
                 }
-                Spacer(minLength: 0)
-            }
-            .padding(18).frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
-
-            HStack {
-                Spacer()
-                if stage.beforeSignIn {
-                    Button(textFor(stage == .idle ? "register" : "reopen"), action: register)
-                        .controlSize(.large)
+                .padding(18).frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
+                .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
+                HStack {
+                    Button(textFor("back"), action: back).disabled(watch.busy)
+                    Spacer()
+                    if let label = watch.button {
+                        Button(textFor(label), action: usbAction).controlSize(.large)
+                    }
+                    if watch.verified {
+                        Button(textFor("nextDot"), action: showDot)
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                    }
                 }
-                if stage == .checking {
-                    Button(textFor(stage.action), action: perform).keyboardShortcut(.cancelAction)
-                } else {
-                    Button(textFor(stage.action), action: perform)
-                        .controlSize(.large).buttonStyle(.borderedProminent)
-                        .keyboardShortcut(.defaultAction)
-                }
-            }
-            HStack(spacing: 13) {
-                Image(systemName: "stopwatch").font(.system(size: 25, weight: .medium))
-                    .foregroundStyle(Color.accentColor).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 5) {
-                        Text("StopWatch").font(.system(size: 15, weight: .semibold))
-                        if watch == .current || watch == .installed {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                                .accessibilityHidden(true)
+            } else {
+                HStack(spacing: 13) {
+                    Image(systemName: "network").font(.system(size: 25, weight: .medium))
+                        .foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(textFor("network")).font(.system(size: 15, weight: .semibold))
+                        HStack(spacing: 5) {
+                            if stage == .checking { ProgressView().controlSize(.small) }
+                            else { Image(systemName: status.0).foregroundStyle(status.1).accessibilityHidden(true) }
+                            Text(textFor(messageKey))
+                                .font(.system(size: 13)).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Text(textFor(watch.rawValue)).font(.system(size: 13)).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
-                if watch.busy {
-                    USBActivity()
-                } else if let label = watch.button {
-                    Button(textFor(label), action: usbAction).fixedSize()
+                .padding(18).frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
+                .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
+
+                HStack {
+                    Spacer()
+                    if stage.beforeSignIn {
+                        Button(textFor(stage == .idle ? "register" : "reopen"), action: register)
+                            .controlSize(.large)
+                    }
+                    if stage == .checking {
+                        Button(textFor(stage.action), action: perform).keyboardShortcut(.cancelAction)
+                    } else {
+                        Button(textFor(waitingForBrowser ? "refresh" : stage.action), action: perform)
+                            .controlSize(.large).buttonStyle(.borderedProminent)
+                            .keyboardShortcut(.defaultAction)
+                    }
                 }
             }
-            .padding(18).frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
-            .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
         }
         .padding(.horizontal, 28).padding(.bottom, 26).padding(.top, 15)
         .frame(width: 454)
@@ -118,10 +145,21 @@ struct ConnectionPanel: View {
 struct Home: View {
     @ObservedObject var connection: Connection
     @ObservedObject var setup: Setup
+    @ObservedObject var dot: DotForm
     var body: some View {
         ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
-                        watch: setup.watch, usbAction: setup.perform, perform: connection.perform) {
+                        watch: setup.watch, page: setup.page,
+                        waitingForBrowser: connection.waitingForBrowser, dot: dot,
+                        showDot: setup.showDot, back: {
+            if setup.page == .dot { setup.showWatch() } else { setup.showNetwork() }
+        }, usbAction: setup.perform, perform: {
+            if connection.stage == .ready { setup.showWatch() }
+            else { connection.perform() }
+        }) {
             connection.register { NSWorkspace.shared.open($0) }
+        }
+        .task(id: setup.page) {
+            if setup.page == .dot { await dot.open() } else { dot.clear() }
         }
     }
 }

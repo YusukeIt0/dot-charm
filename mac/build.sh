@@ -27,6 +27,7 @@ plutil -lint -s Info.plist Resources/*/Localizable.strings
       [[ $found == 1 ]] || { echo "Missing license for $module" >&2; exit 1; }
     done > "$contents/Resources/ThirdPartyNotices.txt"
 )
+bash pack-dot.sh "$contents" >&2
 bash pack-watch.sh "$contents" "$stage" >&2
 swift Icon.swift "$stage/AppIcon.iconset"
 iconutil -c icns "$stage/AppIcon.iconset" -o "$contents/Resources/AppIcon.icns"
