@@ -4,7 +4,7 @@
 namespace charm {
 enum class Screen { Home, Conversation, Settings, Size, Language, WiFi, Level,
                     Password, Connection, Forget, Clock, Region, Cities, Calibrate,
-                    CityMenu, EditDate, EditTime, ClearHistory };
+                    CityMenu, EditDate, EditTime };
 
 inline bool validClock(int year, int hours, int minutes) {
   return year >= 2025 && year < 2100 && hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60;
@@ -93,11 +93,10 @@ struct Interface {
       return;
     }
     if (screen == Screen::Settings) {
-      if (x < 92 || x > 374 || y < 115 || y >= 415) return;
+      if (x < 78 || x > 388 || y < 142 || y >= 398) return;
       page = language / 3;
-      const Screen choices[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock,
-                                Screen::ClearHistory};
-      screen = choices[(y - 115) / 60];
+      const Screen choices[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock};
+      screen = choices[(y - 142) / 64];
       return;
     }
     const int start = screen == Screen::Language ? 132 : 150;

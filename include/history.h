@@ -120,13 +120,5 @@ class History {
     charge += cost(n);
     return trim(store);
   }
-
-  template<class Store>
-  bool clear(Store& store) {
-    if (!ready || !store.clear()) return false;
-    memset(data, 0, sizeof(data));
-    used = charge = latest = 0;
-    return true;
-  }
 };
 }  // namespace charm

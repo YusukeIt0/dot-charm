@@ -14,7 +14,6 @@ This preview for the C152 StopWatch can join Wi-Fi, set its clock and display a 
 | Release | Stop the meter and return to the previous screen |
 | Yellow and blue together | Open settings |
 | Drag up or down in the conversation | Read newer or older messages |
-| Settings → Clear history | Confirm removal of this watch’s local exchanges |
 | Settings → Wi-Fi | Pick a 2.4 GHz network or manage up to ten connections |
 | Settings → Date & time | Use automatic settings or edit the city, date and time |
 
@@ -28,11 +27,11 @@ The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplif
 
 ## Conversation history
 
-Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. The preview includes ten localized sample exchanges. Clearing them leaves the history empty across restarts. Voice tests do not add messages.
+Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. The preview includes ten localized sample exchanges. Voice tests do not add messages.
 
 A dedicated 192 KiB partition stores complete question and reply pairs, local sequence numbers and timestamps. Space is reserved for the storage engine and the next write. When the budget is exceeded, the oldest complete pairs are removed after the new record commits. Short messages fit in greater numbers. A single record including metadata must fit within 24 KiB. An oversized record is rejected before eviction.
 
-The history is local to this watch. Clearing it requires confirmation and affects only that history. Anyone holding an unlocked watch can read it. Removal does not guarantee physical erasure of flash cells.
+The history is local to this watch. Anyone holding an unlocked watch can read it. Automatic removal of older exchanges does not guarantee physical erasure of flash cells.
 
 ## Wi-Fi
 
