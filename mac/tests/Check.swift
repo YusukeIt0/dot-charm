@@ -39,7 +39,12 @@ struct Check {
             precondition(labels["idle"]!.contains("Tailscale"))
             precondition(labels["permission"]!.contains("Enable Funnel"))
             precondition(labels[Stage.permission.helpKey]!.contains("Tailscale"))
-            precondition(labels["dotIDGuide"]!.contains("Create tunnel"))
+            let steps = labels["dotIDGuide"]!.components(separatedBy: "\n")
+            precondition(steps.count == 3 && steps[0].contains("Create tunnel"))
+            precondition(steps[1].contains("Dot charm") && steps[2].contains("Dot charm"))
+            precondition(steps[2].filter { $0 == "⧉" }.count == 1)
+            precondition(labels["dotIDHelp"]!.contains(labels["dotPlatform"]!))
+            precondition(labels["dotIDHelp"]!.contains("Dot charm"))
             for key in ["current", "installed"] {
                 precondition(!labels[key]!.contains("\n"))
             }

@@ -54,9 +54,9 @@
 "nextUSB" = "StopWatch 설정";
 "nextDot" = "Dot 연결";
 "dotPlatform" = "OpenAI 열기";
-"dotIDGuide" = "‘Create tunnel’에서 ‘Dot charm’을 만들고 터널 ID를 복사하세요.";
+"dotIDGuide" = "‘Create tunnel’을 누르세요.\n이름과 설명에 ‘Dot charm’을 입력하고 ‘Create’를 누르세요.\nDot charm 오른쪽의 ⧉를 눌러 ID를 복사하세요.";
 "dotID" = "터널 ID(tunnel_…)";
-"dotIDHelp" = "평소 Dot과 대화하는 계정으로 로그인하세요. 이름과 설명에 ‘Dot charm’을 입력하세요. 다른 앱과 공유하지 말고 본인만 사용하세요.";
+"dotIDHelp" = "평소 Dot과 대화하는 계정으로 로그인하세요.\n\n홈 화면이 열리면 여기로 돌아와 ‘OpenAI 열기’를 다시 누르세요.\n\n이미 Dot charm 전용 터널이 있다면 해당 ID를 사용하세요.";
 "dotKeyGuide" = "‘Create new secret key’ → ‘Restricted’를 선택하세요.\n‘Tunnels’에서 ‘Read’와 ‘Use’만 선택하고 키를 만든 뒤 복사하세요.";
 "dotKey" = "API 키(sk-…)";
 "dotKeyHelp" = "‘You’와 본인의 프로젝트를 선택하세요. Permissions에서 ‘Restricted’를 선택하고 Tunnels의 ‘Read’와 ‘Use’만 켜세요.\n\n키는 한 번만 표시됩니다. 복사해서 여기에 붙여넣으세요.";

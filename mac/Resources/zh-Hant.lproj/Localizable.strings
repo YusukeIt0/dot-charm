@@ -54,9 +54,9 @@
 "nextUSB" = "設定 StopWatch";
 "nextDot" = "連接 Dot";
 "dotPlatform" = "開啟 OpenAI";
-"dotIDGuide" = "選取「Create tunnel」，命名為「Dot charm」，再複製通道 ID。";
+"dotIDGuide" = "點選「Create tunnel」\n名稱和說明都填「Dot charm」，點選「Create」\n點選 Dot charm 右側的 ⧉ 複製 ID";
 "dotID" = "通道 ID（tunnel_…）";
-"dotIDHelp" = "使用平常與 Dot 聊天的帳號登入。名稱和說明皆填入「Dot charm」。僅供自己使用，請勿與其他 App 共用。";
+"dotIDHelp" = "使用平常與 Dot 聊天的帳號登入。\n\n如果登入後顯示首頁，請回到這裡，再次點選「開啟 OpenAI」。\n\n如果已有 Dot charm 專用通道，直接使用它的 ID。";
 "dotKeyGuide" = "選取「Create new secret key」→「Restricted」。\n只勾選「Tunnels」下的「Read」和「Use」，建立並複製密鑰。";
 "dotKey" = "API 密鑰（sk-…）";
 "dotKeyHelp" = "選取「You」和自己的專案。將 Permissions 設為「Restricted」，只勾選 Tunnels 的「Read」和「Use」。\n\n密鑰只會顯示一次。複製後貼到這裡。";

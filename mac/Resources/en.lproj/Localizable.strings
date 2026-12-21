@@ -54,9 +54,9 @@
 "nextUSB" = "Set up StopWatch";
 "nextDot" = "Connect to Dot";
 "dotPlatform" = "Open OpenAI";
-"dotIDGuide" = "Select “Create tunnel”, name it “Dot charm” and copy the tunnel ID.";
+"dotIDGuide" = "Choose “Create tunnel”.\nUse “Dot charm” for Name and Description → Create\nClick ⧉ on the right of Dot charm to copy the ID.";
 "dotID" = "Tunnel ID (tunnel_…)";
-"dotIDHelp" = "Sign in with the account you use for Dot. Enter “Dot charm” as the name and description. Keep it private and separate from other apps.";
+"dotIDHelp" = "Sign in with the account you use for Dot.\n\nIf you land on the home page, return here and click “Open OpenAI” again.\n\nIf you already have a private tunnel for Dot charm, reuse its ID.";
 "dotKeyGuide" = "Choose “Create new secret key” → “Restricted”.\nSelect only “Read” and “Use” under “Tunnels”. Create and copy the key.";
 "dotKey" = "API key (sk-…)";
 "dotKeyHelp" = "Choose “You” and your own project. Under Permissions choose “Restricted”. Enable only “Read” and “Use” for Tunnels.\n\nThe key appears once. Copy it and paste it here.";

@@ -37,9 +37,9 @@ If a write is interrupted, reconnect the same device to the same Mac, select **C
 
 ## Save your Dot settings
 
-Use the personal OpenAI account you use for Dot. The app shows one field at a time. **Open OpenAI** goes directly to the page for that field.
+Sign in with the personal OpenAI account you use for Dot. If sign-in lands on the OpenAI home page, return to Dot charm and select **Open OpenAI** again.
 
-1. In [Tunnels](https://platform.openai.com/settings/organization/tunnels), choose **Create tunnel**. Use **Dot charm** for the name and description. Keep it private and separate from other apps. Copy the tunnel ID, return to Dot charm and choose **Paste** → **Next**.
+1. In [Tunnels](https://platform.openai.com/settings/organization/tunnels), choose **Create tunnel**. Enter **Dot charm** for both **Name** and **Description**, then select **Create**. If you already have a private tunnel for Dot charm, reuse it. Click the copy icon (two overlapping squares) on the right of the **Dot charm** row. Return to Dot charm and choose **Paste** → **Next**.
 2. In [API keys](https://platform.openai.com/settings/organization/api-keys), choose **Create new secret key**. Select **You**, your personal project and **Restricted**. Under **Tunnels**, select only **Read** and **Use**. Create the key and copy it before leaving the page. Return to Dot charm and choose **Paste** → **Save**.
 
 The **?** button gives help for the current field. If these options are missing, check [OpenAI tunnel permissions](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). Creating a tunnel requires **Manage** on your account. The runtime key does not need it.
