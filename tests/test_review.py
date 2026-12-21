@@ -171,7 +171,10 @@ class ReviewTests(unittest.TestCase):
             r.check(7)
 
     def test_invalid_or_partial_diff(self):
-        for content in ["", "diff --git a/a b/a\nBinary files a/a and b/a differ", self.patch * 8000]:
+        self.patch += '+if "GIT binary patch" in text:\n'
+        self.assertEqual(r.snapshot(7, "main1")[0]["diff"], self.patch)
+        for content in ["", "diff --git a/a b/a\nBinary files a/a and b/a differ",
+                        "diff --git a/a b/a\nGIT binary patch\nliteral 30\n", self.patch * 8000]:
             self.patch = content
             with self.assertRaises(r.Blocked):
                 r.snapshot(7, "main1")

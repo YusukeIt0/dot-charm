@@ -159,8 +159,8 @@ def snapshot(number, main, expected=""):
         require(not expected or expected == head, "Superseded PR revision.")
         require(0 < pr["changed_files"] <= 50, "Review requires 1 to 50 files.")
         patch = api(f"pulls/{number}", diff=True)
-        require(len(patch.encode()) <= 240000 and "GIT binary patch" not in patch
-                and not re.search(r"^Binary files ", patch, re.M)
+        require(len(patch.encode()) <= 240000
+                and not re.search(r"^(?:GIT binary patch$|Binary files )", patch, re.M)
                 and len(re.findall("^diff --git ", patch, re.M)) == pr["changed_files"],
                 "The patch is incomplete, binary or too large to review.")
         require(api(f"pulls/{number}")["head"]["sha"] == head, "Head changed while reading.")
