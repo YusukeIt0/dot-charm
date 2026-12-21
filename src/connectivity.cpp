@@ -9,23 +9,25 @@
 #include <sys/time.h>
 #include <atomic>
 #include <esp_log.h>
+#include <nvs.h>
 
 // Arduino ships a different esp_crt_bundle.h. Use the IDF bundle linked with esp_http_client.
 extern "C" esp_err_t esp_crt_bundle_attach(void* conf);
 
 namespace device {
-AccessPoint nearby[maxNetworks];
+charm::NetworkScan networks;
 int found = 0;
 Link link = Link::Offline;
 Sync sync = Sync::Idle;
 bool automatic = true;
 int zone = -1;
-String savedName, activeName;
+String activeName;
 
 namespace {
 Preferences* prefs = nullptr;
 charm::Network pending;
-bool joiningSaved = false, synced = false, scanning = false, showScan = false;
+charm::NetworkHistory history;
+bool synced = false, scanning = false, showScan = false, tryingSaved = false;
 std::atomic<bool> freshAddress{false};
 uint32_t joinStart = 0, lastAttempt = 0, lastSync = 0, syncStart = 0, scanStart = 0;
 bool waitingTime = false, waitingZone = false, zoneError = false;
@@ -162,10 +164,22 @@ void pollClock(uint32_t now) {
   }
 }
 
-void join(bool saved) {
+void restoreNetworks() {
+  // Preferences::isKey cannot distinguish a missing key from a read error.
+  nvs_handle_t handle;
+  if (nvs_open(settingsName, NVS_READONLY, &handle) != ESP_OK) return;
+  uint8_t bytes[sizeof(charm::NetworkList)];
+  size_t length = sizeof(bytes);
+  auto result = nvs_get_blob(handle, charm::networkKey, bytes, &length);
+  nvs_close(handle);
+  if (result == ESP_OK) history.restore(bytes, length);
+  else if (result == ESP_ERR_NVS_NOT_FOUND) history.restore(nullptr, 0);
+  charm::clearBytes(bytes, sizeof(bytes));
+}
+
+void join() {
   cancelSync();
   activeName = pending.ssid;
-  joiningSaved = saved;
   lastAttempt = joinStart = millis();
   link = Link::Joining;
   WiFi.mode(WIFI_STA);
@@ -175,25 +189,50 @@ void join(bool saved) {
   WiFi.begin(pending.ssid, pending.password[0] ? pending.password : nullptr);
 }
 
+void tryNext() {
+  int index = networks.next(history);
+  if (index < 0) {
+    tryingSaved = false;
+    return;
+  }
+  pending = history[index];
+  join();
+}
+
+void startScan(bool reconnecting) {
+  tryingSaved = reconnecting;
+  scanStart = millis();
+  if (reconnecting) lastAttempt = scanStart;
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(false);
+  scanning = WiFi.scanNetworks(true, false, true, 220) == WIFI_SCAN_RUNNING;
+  networks.start(history);
+  found = scanning ? scanningList : networks.count;
+  if (!scanning) tryingSaved = false;
+}
+
 void finishScan(uint32_t now) {
   int count = WiFi.scanComplete();
   if (count == WIFI_SCAN_RUNNING && now - scanStart < 10000) return;
   scanning = false;
-  found = 0;
-  for (int i = 0; showScan && i < count && found < maxNetworks; ++i) {
+  for (int i = 0; i < count; ++i) {
     String name = WiFi.SSID(i);
-    if (!name.length() || name.length() > 32) continue;
-    bool duplicate = false;
-    for (int j = 0; j < found; ++j) duplicate |= name == nearby[j].name;
-    if (duplicate) continue;
     auto mode = WiFi.encryptionType(i);
     bool open = mode == WIFI_AUTH_OPEN;
     bool supported = open || mode == WIFI_AUTH_WPA2_PSK || mode == WIFI_AUTH_WPA_WPA2_PSK ||
                      mode == WIFI_AUTH_WPA3_PSK || mode == WIFI_AUTH_WPA2_WPA3_PSK;
-    nearby[found++] = {name, open, supported};
+    networks.add(name.c_str(), open, supported);
   }
   WiFi.scanDelete();
-  if (!showScan && savedName.isEmpty() && link == Link::Offline) WiFi.mode(WIFI_OFF);
+  networks.finish();
+  found = networks.count;
+  if (tryingSaved && showScan) {
+    // The user opened the list during a background scan. Hand over the
+    // results without racing a manual choice, then resume on exit.
+    tryingSaved = false;
+    lastAttempt = now - 60000;
+  } else if (tryingSaved) tryNext();
+  if (!showScan && !history.count() && link == Link::Offline) WiFi.mode(WIFI_OFF);
 }
 }  // namespace
 
@@ -222,79 +261,90 @@ void begin(Preferences* storage) {
       }
     }
   }
-  reconnect();
+  restoreNetworks();
+  if (history.count()) startScan(true);
 }
 
 void scan() {
   showScan = true;
+  if (!history.ready()) {
+    found = storageError;
+    return;
+  }
   if (scanning) return;
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(false);
-  scanStart = millis();
-  scanning = WiFi.scanNetworks(true, false, true, 220) == WIFI_SCAN_RUNNING;
-  found = scanning ? -1 : 0;
+  // ESP32 cannot scan while associating. Defer a foreground scan until idle.
+  if (link == Link::Joining) found = scanningList;
+  else startScan(false);
 }
 
 void leaveScan() {
   showScan = false;
-  for (auto& entry : nearby) entry.name = "";
-  if (!scanning && link == Link::Offline && savedName.isEmpty()) WiFi.mode(WIFI_OFF);
+  if (!scanning && link == Link::Offline && !history.count()) WiFi.mode(WIFI_OFF);
 }
 
 void connect(const char* ssid, const char* password) {
-  if (strlen(ssid) > 32 || strlen(password) > 63) return;
+  if (!history.ready() || strlen(ssid) > 32 || strlen(password) > 63) return;
+  tryingSaved = false;
   pending.clear();
   strcpy(pending.ssid, ssid);
   strcpy(pending.password, password);
-  if (pending.valid()) join(false);
+  if (pending.valid()) join();
   else pending.clear();
 }
 
-void reconnect() {
-  if (!prefs || prefs->getBytesLength("network") != sizeof(pending)) return;
-  pending.clear();
-  if (prefs->getBytes("network", &pending, sizeof(pending)) == sizeof(pending) && pending.valid()) {
-    savedName = pending.ssid;
-    join(true);
-  } else pending.clear();
+bool saved(const char* ssid) {
+  return history.find(ssid) >= 0;
 }
 
-bool forget() {
-  if (prefs && prefs->isKey("network") && !prefs->remove("network")) return false;
+void reconnect(const char* ssid) {
+  int index = history.find(ssid);
+  if (index < 0) return;
+  tryingSaved = false;
+  pending = history[index];
+  join();
+}
+
+bool forget(const char* ssid) {
+  if (!prefs || !history.forget(*prefs, ssid)) return false;
+  if (activeName != ssid) return true;
   cancelSync();
+  tryingSaved = false;
   pending.clear();
-  savedName = activeName = "";
+  activeName = "";
   link = Link::Offline;
   WiFi.disconnect(false, true);
-  WiFi.mode(WIFI_OFF);
+  if (!history.count()) WiFi.mode(WIFI_OFF);
+  lastAttempt = millis() - 60000;
   return true;
 }
 
-void poll(uint32_t now) {
-  if (scanning) finishScan(now);
+void poll(uint32_t now, bool editing) {
+  if (editing) tryingSaved = false;
   if (link == Link::Joining) {
     if (freshAddress.load() && WiFi.isConnected() && WiFi.SSID() == activeName) {
-      link = Link::Online;
-      if (!joiningSaved) {
-        if (prefs && prefs->putBytes("network", &pending, sizeof(pending)) == sizeof(pending))
-          savedName = pending.ssid;
-        else link = Link::SaveError;
-      }
+      tryingSaved = false;
+      link = prefs && history.connected(*prefs, pending) ? Link::Online : Link::SaveError;
       pending.clear();
       if (automatic) startSync();
-    } else if (now - joinStart >= 18000) {
+    } else if (now - joinStart >= 18000 ||
+               (now - joinStart >= 3000 &&
+                (WiFi.status() == WL_CONNECT_FAILED || WiFi.status() == WL_NO_SSID_AVAIL))) {
       link = Link::Failed;
       WiFi.disconnect(false, true);
       pending.clear();
       lastAttempt = now;
+      if (tryingSaved && !showScan) tryNext();
     }
   } else if ((link == Link::Online || link == Link::SaveError) && !WiFi.isConnected()) {
     cancelSync();
     link = Link::Offline;
     lastAttempt = now - 50000;
-  } else if ((link == Link::Offline || link == Link::Failed) && savedName.length() &&
-             !scanning && !showScan && now - lastAttempt >= 60000) {
-    reconnect();
+  }
+  if (scanning) finishScan(now);
+  else if (showScan && found == scanningList && link != Link::Joining) startScan(false);
+  else if (!editing && !showScan && history.count() &&
+           (link == Link::Offline || link == Link::Failed) && now - lastAttempt >= 60000) {
+    startScan(true);
   }
   if ((link == Link::Online || link == Link::SaveError) &&
       sync != Sync::Busy && automatic &&

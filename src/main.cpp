@@ -193,7 +193,7 @@ int flashKey = charm::Keyboard::None;
 uint32_t flashStart = 0;
 bool controlFeedback = false;
 String selected;
-bool unsecured = false, supported = true;
+bool unsecured = false, supported = true, inRange = false, forgetFailed = false;
 int listPage = 0, region = 0;
 bool redraw = false;
 
@@ -203,10 +203,11 @@ void button(int x, int y, int w, int index, bool active = false) {
 }
 
 // Network names are untrusted UTF-8. Do not pass them to a printf-style API.
-void networkName(String name, int x, int y, int width, uint16_t bg = TFT_BLACK, int pixels = 24) {
+void networkName(String name, int x, int y, int width, uint16_t bg = TFT_BLACK, int pixels = 24,
+                 uint16_t color = TFT_WHITE) {
   for (unsigned i = 0; i < name.length(); ++i)
     if (uint8_t(name[i]) < 32 || name[i] == 127) name[i] = ' ';
-  textLine(name.c_str(), x, y, pixels, TFT_WHITE, bg, width);
+  textLine(name.c_str(), x, y, pixels, color, bg, width);
 }
 
 void pageBar(int count) {
@@ -231,21 +232,27 @@ int linkText() {
   }
 }
 
+bool online(const String& name) {
+  return name == device::activeName &&
+         (device::link == device::Link::Online || device::link == device::Link::SaveError);
+}
+
 void drawWifi() {
   textLine("Wi-Fi  2.4 GHz", center, 49);
-  if (device::activeName.length()) {
-    button(center, 100, 312, -1);
-    networkName(device::activeName, 218, 100, 244, gray);
-    frame.fillCircle(363, 100, 6, device::link == device::Link::Online ? mint : pale);
-  } else label(Rescan, center, 100, mint);
-  if (device::found <= 0) label(device::found < 0 ? Searching : Empty, center, 218);
+  label(Rescan, center, 100, mint);
+  if (device::found <= 0)
+    label(device::found == device::storageError ? SaveFailed : device::found < 0 ? Searching : Empty,
+          center, 218);
   for (int row = 0; row < 3; ++row) {
     int idx = listPage * 3 + row;
     if (idx >= device::found) break;
-    const auto& network = device::nearby[idx];
+    const auto& network = device::networks.rows[idx];
     int y = 161 + row * 58;
+    bool current = online(network.name);
     button(center, y, 350, -1);
-    networkName(network.name, 215, y, 284, gray);
+    networkName(network.name, center, y, 250, gray, 24,
+                current ? mint : network.visible ? TFT_WHITE : 0x94b2);
+    if (current) frame.fillCircle(90, y, 6, mint);
     if (!network.open) {
       frame.drawRoundRect(373, y - 11, 12, 15, 6, pale);
       frame.fillRoundRect(370, y - 3, 18, 14, 4, pale);
@@ -323,22 +330,31 @@ void option(int y, int index) {
   label(index, center, y, TFT_WHITE, gray);
 }
 
+// Drawing and touch handling must agree on which actions are available.
+int connectionAction(int row) {
+  if (device::link == device::Link::Joining) return -1;
+  const bool known = device::saved(selected.c_str());
+  if (row == 2) return known ? Forget : -1;
+  if (!inRange || !supported || online(selected)) return -1;
+  if (row == 0 && (known || unsecured)) return Join;
+  if (row == 1 && !unsecured) return Password;
+  return -1;
+}
+
 void drawConnection() {
-  textLine("Wi-Fi", center, 57);
+  textLine("Wi-Fi", center, 51);
   if (ui.screen == Screen::Forget) {
-    networkName(device::savedName, center, 130, 320, TFT_BLACK, 33);
+    networkName(selected, center, 130, 320, TFT_BLACK, 33);
     label(ForgetPrompt, center, 195);
     option(288, Forget);
   } else {
-    networkName(device::activeName, center, 132, 340, TFT_BLACK, 34);
-    label(linkText(), center, 180, mint);
-    if (device::link != device::Link::Joining) {
-      bool retry = device::savedName.length() && device::link != device::Link::Online;
-      option(retry ? 230 : 249, Rescan);
-      if (device::savedName.length()) {
-        option(retry ? 296 : 322, Forget);
-        if (retry) label(Reconnect, center, 355, mint);
-      }
+    networkName(selected, center, 102, 322, TFT_BLACK, 32);
+    int status = selected == device::activeName ? linkText() : Offline;
+    if (inRange && !supported && !online(selected)) status = Unsupported;
+    label(forgetFailed ? SaveFailed : status, center, 151, mint);
+    for (int row = 0; row < 3; ++row) {
+      int action = connectionAction(row);
+      if (action >= 0) option(206 + row * 67, action);
     }
   }
   label(Back, center, 405, mint);
@@ -528,20 +544,29 @@ void tapPanel(int x, int y) {
     return;
   }
   if (ui.screen == Screen::Connection) {
-    if (y >= 375) ui.screen = Screen::Settings;
-    else if (device::link != device::Link::Joining && abs(x - center) <= 156) {
-      bool retry = device::savedName.length() && device::link != device::Link::Online;
-      if (abs(y - (retry ? 230 : 249)) <= 30) ui.screen = Screen::WiFi;
-      else if (device::savedName.length() && abs(y - (retry ? 296 : 322)) <= 30)
-        ui.screen = Screen::Forget;
-      else if (retry && y >= 332) device::reconnect();
+    if (y >= 375) ui.screen = Screen::WiFi;
+    else if (abs(x - center) <= 156) {
+      for (int row = 0; row < 3; ++row) {
+        if (abs(y - (206 + row * 67)) > 29) continue;
+        forgetFailed = false;
+        switch (connectionAction(row)) {
+          case Join:
+            if (device::saved(selected.c_str())) device::reconnect(selected.c_str());
+            else device::connect(selected.c_str(), "");
+            break;
+          case Password: ui.screen = Screen::Password; break;
+          case Forget: ui.screen = Screen::Forget; break;
+        }
+      }
     }
     return;
   }
   if (ui.screen == Screen::Forget) {
     if (y >= 375) ui.screen = Screen::Connection;
-    else if (abs(y - 288) <= 30 && abs(x - center) <= 156)
-      ui.screen = device::forget() ? Screen::Settings : Screen::Connection;
+    else if (abs(y - 288) <= 30 && abs(x - center) <= 156) {
+      forgetFailed = !device::forget(selected.c_str());
+      ui.screen = forgetFailed ? Screen::Connection : Screen::WiFi;
+    }
     return;
   }
   if (ui.screen == Screen::Region || ui.screen == Screen::Cities || ui.screen == Screen::WiFi) {
@@ -565,21 +590,22 @@ void tapPanel(int x, int y) {
         listPage = 0;
       }
     } else if (y >= 76 && y < 134 && abs(x - center) <= 159) {
-      if (device::activeName.length()) ui.screen = Screen::Connection;
-      else { device::scan(); listPage = 0; }
+      device::scan();
+      listPage = 0;
     } else if (y >= 134 && abs(x - center) < 178) {
       int pos = listPage * 3 + (y - 134) / 59;
       if (pos >= listCount() || y >= 311) return;
-      const auto& network = device::nearby[pos];
+      const auto& network = device::networks.rows[pos];
       selected = network.name;
       unsecured = network.open;
       supported = network.supported;
-      ui.screen = Screen::Password;
+      inRange = network.visible;
+      forgetFailed = false;
+      ui.screen = device::saved(network.name) || online(selected) ? Screen::Connection : Screen::Password;
     }
     return;
   }
   ui.tap(x, y);
-  if (ui.screen == Screen::WiFi && device::activeName.length()) ui.screen = Screen::Connection;
 }
 
 void draw(uint32_t now) {
@@ -763,7 +789,7 @@ void setup() {
   if (!startTypeface()) {
     while (true) { Serial.println("charm: font initialization failed"); delay(1500); }
   }
-  persistent = prefs.begin("charm", false);
+  persistent = prefs.begin(device::settingsName, false);
   if (persistent) {
     charm::Alignment stored;
     if (prefs.getBytesLength("alignment") == sizeof(stored) &&
@@ -791,7 +817,6 @@ void loop() {
     if (before.screen == Screen::Password) {
       controlFeedback = false;
       keyboard.clear();
-      selected = "";
     }
     if (ui.screen == Screen::WiFi) {
       listPage = 0;
@@ -801,7 +826,8 @@ void loop() {
   }
   if (persistent && ui.language != before.language) prefs.putUChar("language", ui.language);
   if (persistent && ui.size != before.size) prefs.putUChar("size", ui.size);
-  device::poll(millis());
+  device::poll(millis(), ui.screen == Screen::Password || ui.screen == Screen::Connection ||
+                         ui.screen == Screen::Forget);
   if (ui.screen == Screen::Level) readLevel();
   if (ui.screen != before.screen || ui.page != before.page || redraw || oldCount != device::found ||
       oldLink != device::link || oldSync != device::sync ||

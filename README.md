@@ -13,7 +13,7 @@ This preview for the C152 StopWatch can join Wi-Fi and set its clock. The sample
 | Blue button, hold for 350 ms | Show local microphone activity |
 | Release | Stop the meter and return to the previous screen |
 | Swipe down | Open settings |
-| Settings → Wi-Fi | Pick a 2.4 GHz network or manage the saved connection |
+| Settings → Wi-Fi | Pick a 2.4 GHz network or manage up to ten connections |
 | Settings → Date & time | Use automatic settings or edit the city, date and time |
 
 The home screen centers Wi-Fi and battery icons above the local date, weekday, time and companion. A slash marks a disconnected network. The battery shows an estimated level, turns red below 20% and shows a lightning bolt while charging. A dash indicates an unavailable reading.
@@ -24,13 +24,21 @@ The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplif
 
 ## Wi-Fi
 
-Open Settings → Wi-Fi and choose an access point from the passive scan. Arrows move through up to 36 distinct names, three per page. For a saved connection, use **Rescan** to switch networks. Open networks require an explicit **Join** tap. For personal WPA2/WPA3 networks, enter 8–63 printable ASCII characters. Touch a letter to preview it at the top of the screen. Slide across the seven-column keyboard to correct the selection, then lift to enter the highlighted character. Slide out of the character grid before releasing to cancel. The left arrow at the top returns to network selection.
+Open Settings → Wi-Fi. The list shows known networks in range first, followed by up to 36 other names from the passive scan. The current connection is green. Out-of-range entries appear in gray at the end. Use the arrows to move three names at a time or **Rescan** to refresh the list.
+
+Select a known network and tap **Join** to switch without retyping its password. Use **Password** to enter a replacement if the old one stops working. To remove one entry, select it, tap **Forget** and confirm. This also works out of range. Removing a different network leaves the current connection alone.
+
+Joining a new open network requires an explicit **Join** tap. For personal WPA2/WPA3 networks, enter 8–63 printable ASCII characters. Touch a letter to preview it at the top of the screen. Slide across the seven-column keyboard to correct the selection, then lift to enter the highlighted character. Slide out of the character grid before releasing to cancel. The left arrow at the top returns to network selection.
 
 The lower row responds on contact. **ABC** toggles case, **123** selects numbers, and the delete key erases one character. In numeric mode use **#+=** for additional symbols and **abc** to return to letters. Hold the eye to reveal the end of the passphrase. Tap **Join** to connect.
 
 If touches consistently land away from their displayed targets, swipe down to Settings and hold its heading for one second. Tap the center of each of the four highlighted dots in order. A consistent set of readings applies a local correction and returns home. Inconsistent samples repeat the check. Yellow cancels without changing the saved calibration. No keyboard coordinates are logged. A network that requires a browser sign-in or enterprise credentials is outside this preview.
 
-The watch saves one network name and password in local non-volatile storage after the selected network assigns an IP address. The Wi-Fi screen shows the connection state without a separate saved indicator. An unsuccessful join preserves the last working entry. On power-up the watch tries that entry and retries if the connection drops. To stop reconnecting, select **Forget** in the Wi-Fi status screen and confirm. This removes the saved entry without securely erasing the entire flash. On a device without flash encryption, someone with physical access may read saved credentials. Keep flash dumps private. USB status excludes network names and secrets.
+The watch remembers up to ten network names and passwords locally. On startup or after losing the connection, it tries compatible networks in range in order of most recent successful use. It keeps a working connection even if a more recently used network comes back. Only a successful join with a fresh IP address changes the saved password or priority. Joining an eleventh distinct network replaces the least recently used entry.
+
+Firmware updates preserve the list and its order. A watch with the original single entry can use it immediately. The next change writes the versioned 972-byte list to the same key. If the stored data cannot be read or validated, the watch blocks changes to the list. Stop the update and retain the existing settings for recovery.
+
+Forgetting a network does not securely erase the entire flash. On a device without flash encryption, someone with physical access may read saved credentials. Keep flash dumps private. USB status excludes network names and secrets.
 
 ## Date and time
 

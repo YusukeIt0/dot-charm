@@ -1,31 +1,28 @@
 #pragma once
 #include <Arduino.h>
 #include <Preferences.h>
-#include "controls.h"
+#include "networks.h"
 
 namespace device {
 enum class Link { Offline, Joining, Online, Failed, SaveError };
 enum class Sync { Idle, Busy, Done, Failed };
-struct AccessPoint {
-  String name;
-  bool open;
-  bool supported;
-};
-constexpr int maxNetworks = 36;
-extern AccessPoint nearby[maxNetworks];
+constexpr char settingsName[] = "charm";
+constexpr int scanningList = -1, storageError = -2;
+extern charm::NetworkScan networks;
 extern int found;
 extern Link link;
 extern Sync sync;
 extern bool automatic;
 extern int zone;
-extern String savedName, activeName;
+extern String activeName;
 void begin(Preferences* storage);
-void poll(uint32_t now);
+void poll(uint32_t now, bool editing);
 void scan();
 void leaveScan();
 void connect(const char* ssid, const char* password);
-void reconnect();
-bool forget();
+bool saved(const char* ssid);
+void reconnect(const char* ssid);
+bool forget(const char* ssid);
 bool setAutomatic(bool enabled);
 bool selectZone(int id);
 bool setManualUtc(time_t epoch);
