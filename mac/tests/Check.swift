@@ -372,7 +372,7 @@ extension Check {
         precondition(first.enabled && first.page == .welcome)
         first.returnToMain(.ready, dot)
         precondition(first.page == .home)
-        first.showSettings()
+        first.showSettings(dot)
         first.showUninstall()
         precondition(first.page == .uninstall)
         first.cancelUninstall()
@@ -384,7 +384,7 @@ extension Check {
         // Cancelling an edit must not leave the recovery page loading forever.
         store.pair = DotCredentials(tunnelID: "tunnel_" + String(repeating: "x", count: 24),
                                     apiKey: "sk-" + String(repeating: "z", count: 48))
-        first.showSettings()
+        first.showSettings(dot)
         first.openDot(dot, connect: false, edit: true)
         first.dismiss(.ready, dot)
         precondition(!first.editing && first.page == .home && dot.input.isEmpty)
@@ -427,6 +427,24 @@ extension Check {
         precondition(launch.page == .home)
         returning.session.receive(.keyRejected)
         precondition(returning.session.status == .keyRejected && launch.page == .dot)
+        for _ in 0..<100 where returning.step == .loading {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let saved = store.pair?.apiKey
+        for closeWindow in [true, false] {
+            returning.edit(keyOnly: true)
+            precondition(returning.step == .key && returning.input.isEmpty)
+            returning.input = "unsaved replacement"
+            launch.showSettings(returning)
+            precondition(launch.page == .settings && returning.input.isEmpty)
+            if closeWindow { launch.dismiss(.ready, returning) }
+            else { launch.returnToMain(.ready, returning) }
+            for _ in 0..<100 where returning.step == .loading {
+                try? await Task.sleep(nanoseconds: 10_000_000)
+            }
+            precondition(launch.page == .dot && returning.step == .saved && returning.input.isEmpty)
+            precondition(returning.session.status == .keyRejected && store.pair?.apiKey == saved)
+        }
         launch.stop(newNetwork, returning)
         let stopped = Setup(defaults: defaults)
         stopped.bind(newNetwork, returning)

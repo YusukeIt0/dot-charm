@@ -173,7 +173,7 @@ final class DotForm: ObservableObject {
 
     func edit(keyOnly: Bool = false) {
         guard step == .saved, let savedID else { return }
-        if !session.status.active { session.stop() }
+        if !session.status.active && session.status != .keyRejected { session.stop() }
         if keyOnly {
             draftID = savedID
             input = ""

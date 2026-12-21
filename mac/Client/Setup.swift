@@ -281,28 +281,33 @@ final class Setup: ObservableObject {
         return [.checking, .preparing, .ready].contains(stage) ? "checking" : "notConnected"
     }
 
-    func dismiss(_ stage: Stage, _ dot: DotForm) {
-        guard !watch.busy, !dot.saving else { return }
-        if page == .dot && dot.step != .saved && !dot.session.status.active {
+    private func leaveDotEntry(_ dot: DotForm) {
+        guard page == .dot, !dot.saving else { return }
+        // Key replacement can start outside the settings editor.
+        if editing || dot.step != .saved {
             pending?.cancel()
             dot.clear()
         }
+        editing = false
+    }
+
+    func dismiss(_ stage: Stage, _ dot: DotForm) {
+        guard !watch.busy, !dot.saving else { return }
+        leaveDotEntry(dot)
         if !page.wizard || page == .dot || maintenance {
             returnToMain(stage, dot)
         }
     }
 
-    func showSettings() {
-        guard !watch.busy, !editing, page != .settings, page != .uninstall else { return }
+    func showSettings(_ dot: DotForm) {
+        guard !watch.busy, !dot.saving, page != .settings, page != .uninstall else { return }
+        leaveDotEntry(dot)
         page = .settings
     }
 
     func leaveForUSB(_ dot: DotForm) {
         guard !dot.saving, !watch.busy else { return }
-        if page == .dot && !dot.session.status.active {
-            pending?.cancel()
-            dot.clear()
-        }
+        leaveDotEntry(dot)
         showWatch(fromMenu: true)
     }
 

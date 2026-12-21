@@ -83,7 +83,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
     }
     @objc private func settings() {
         guard !dot.saving else { return }
-        setup.showSettings()
+        setup.showSettings(dot)
         show()
     }
     @objc private func resume() { setup.startOverNetwork(network); show() }

@@ -216,11 +216,11 @@ struct Home: View {
         case .home:
             if connection.stage == .offline {
                 Notice(icon: "wifi.slash", title: "offline", message: "autoRetry", action: "settings",
-                       perform: setup.showSettings)
+                       perform: { setup.showSettings(dot) })
             } else {
                 Dashboard(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
                           status: Setup.statusLabel(connection.stage, session.status, stopped: setup.stopped),
-                          watch: connection.watchContact, settings: setup.showSettings)
+                          watch: connection.watchContact, settings: { setup.showSettings(dot) })
             }
         case .settings:
             SettingsPanel(canEdit: connection.stage == .ready && setup.canResumeDot,
