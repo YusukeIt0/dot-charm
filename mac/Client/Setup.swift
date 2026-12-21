@@ -78,7 +78,7 @@ struct USBPort: Equatable {
 }
 
 enum WatchStage: String, Decodable, CaseIterable {
-    case unplugged, multiple, detected, inspecting, install, blank, update, current
+    case unplugged, multiple, detected, inspecting, install, blank, update, current, needsNetwork
     case writing, installed, unsupported, usbRetry, recover, restoring, restored
 
     static func detect(_ count: Int) -> WatchStage {
@@ -93,7 +93,7 @@ enum WatchStage: String, Decodable, CaseIterable {
     var button: String? { operation?.label }
     var operation: (label: String, command: String)? {
         switch self {
-        case .detected, .restored: return ("inspectUSB", "inspect")
+        case .detected, .restored, .needsNetwork: return ("inspectUSB", "inspect")
         case .usbRetry: return ("again", "inspect")
         case .install, .blank: return ("installUSB", rawValue)
         case .update: return ("updateUSB", rawValue)

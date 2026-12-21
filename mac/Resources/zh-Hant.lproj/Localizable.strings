@@ -145,3 +145,4 @@
 "watchUpdating" = "正在等待更新";
 "watchUpdated" = "已更新";
 "watchUnconfirmed" = "請查看手錶";
+"needsNetwork" = "手錶已檢查。請連接 Dot charm。";

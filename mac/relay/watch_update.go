@@ -17,6 +17,16 @@ type watchUpdate struct {
 	result         string
 }
 
+// A healthy idle watch checks in every five minutes.
+const watchFresh = 6 * time.Minute
+
+func (u *watchUpdate) expired(now time.Time) bool {
+	if u.sent {
+		return now.Sub(u.started) >= 3*time.Minute
+	}
+	return now.Sub(u.started) >= watchFresh
+}
+
 func number(s string) uint32 {
 	n, err := strconv.ParseUint(s, 10, 32)
 	if err != nil {
@@ -40,11 +50,11 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 	switch {
 	case build == u.pending && u.sent:
 		u.result = "watchUpdated"
-	case u.sent && now.Sub(u.started) < 3*time.Minute:
+	case u.sent && !u.expired(now):
 		return
-	case next == u.pending && !u.sent && now.Sub(u.started) < 90*time.Second:
+	case next == u.pending && !u.sent && !u.expired(now):
 		w.Header().Set("X-Charm-Install", strconv.FormatUint(uint64(next), 10))
-		u.sent = true
+		u.sent, u.started = true, now
 		return
 	default:
 		u.result = "watchUnconfirmed"
@@ -55,10 +65,10 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 func (u *watchUpdate) display(e event, request uint32, now time.Time) event {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if now.Sub(u.seen) > 90*time.Second {
+	if now.Sub(u.seen) >= watchFresh {
 		u.offer = 0
 	}
-	if u.pending != 0 && now.Sub(u.started) >= 3*time.Minute {
+	if u.pending != 0 && u.expired(now) {
 		u.pending = 0
 		u.result = "watchUnconfirmed"
 	}

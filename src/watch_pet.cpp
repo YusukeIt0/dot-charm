@@ -149,7 +149,9 @@ void poll(uint32_t now, bool online, bool pause) {
     nextCheck = now + (r.state == 3 ? 300000u : r.state == 2 ? 1500u : (2000u << failures));
   }
 #ifdef CHARM_WIRELESS
-  if (wireless::offer() && int32_t(nextCheck - now) > 30000) nextCheck = now + 30000;
+  // Announce a new offer once, then keep the normal idle cadence.
+  static wireless::Announce notice;
+  if (notice.changed(wireless::offer())) nextCheck = now;
 #endif
   if (online && !wasOnline) { nextCheck = now; failures = 0; }
   wasOnline = online;

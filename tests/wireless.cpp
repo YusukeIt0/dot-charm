@@ -20,6 +20,24 @@ struct Slot {
 };
 int main() {
   using namespace wireless;
+  assert(startup(false, false) == Continue && startup(false, true) == Continue);
+  assert(startup(true, false) == RollBack && startup(true, true) == Confirm);
+  Request request;
+  request.receive(2, 10);
+  assert(!request.consume(2, 20, false));
+  assert(request.consume(2, 3500, true));
+  assert(!request.consume(2, 3501, true));
+  request.receive(2, 5000);
+  assert(!request.consume(3, 5010, true));
+  assert(!request.consume(2, 5020, true));
+  request.receive(2, 0xffffff00);
+  assert(!request.consume(2, 60000, true));
+  Announce notice;
+  unsigned calls = 0, due = 300;
+  for (unsigned t = 0; t < 3600; ++t) {
+    if (notice.changed(2) || t >= due) { ++calls; due = t + 300; }
+  }
+  assert(calls == 12 && notice.changed(3));
   uint8_t update[8193]{};
   for (int failure = 0; failure <= 8; ++failure) {
     Slot slot(failure);

@@ -23,7 +23,9 @@ Profile profile;
 const uint16_t* fallback;
 namespace {
 std::atomic<State> status{Idle};
-std::atomic<uint32_t> requested{0}, advertised{0};
+Request requested;
+std::atomic<uint32_t> advertised{0};
+bool enabled = false;
 std::atomic<int> percent{0};
 std::atomic<bool> power{false};
 Manifest selected;
@@ -169,25 +171,33 @@ bool begin() {
 void booted(bool healthy) {
   const auto* running = esp_ota_get_running_partition();
   esp_ota_img_states_t boot;
-  if (!healthy || int(M5.getBoard()) != 30 || !running || !target() ||
-      esp_ota_get_state_partition(running, &boot) != ESP_OK) {
-    ESP.restart();
+  if (!running || esp_ota_get_state_partition(running, &boot) != ESP_OK) {
+    status = Failed;
     return;
   }
-  if (boot == ESP_OTA_IMG_PENDING_VERIFY) {
-    if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) ESP.restart();
-  } else if (esp_ota_get_last_invalid_partition()) {
-    status = Recovered;
+  healthy = healthy && int(M5.getBoard()) == 30 && target();
+  // Restart only a trial boot. On an established installation the clock
+  // can still be used even if history, touch or storage is unavailable.
+  switch (startup(boot == ESP_OTA_IMG_PENDING_VERIFY, healthy)) {
+    case RollBack: ESP.restart(); return;
+    case Confirm:
+      if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) { ESP.restart(); return; }
+      break;
+    case Continue:
+      if (boot != ESP_OTA_IMG_VALID || !healthy) { status = Failed; return; }
+      if (esp_ota_get_last_invalid_partition()) status = Recovered;
+      break;
   }
+  enabled = true;
 }
 State state() { return status; }
 void leave() { if (status == Recovered) status = Idle; }
 int progress() { return percent; }
 bool working() { auto s = state(); return s == Checking || s == Installing || s == Restart; }
 uint32_t offer() { return status == Available ? advertised.load() : 0; }
-void remote(uint32_t version) { if (version && version == offer()) requested = version; }
+void remote(uint32_t version) { if (version && version == offer()) requested.receive(version, millis()); }
 void check(bool online, bool busy) {
-  if (working()) return;
+  if (!enabled || working()) return;
   nextCheck = millis() + 12u * 3600u * 1000u;
   if (!online || time(nullptr) < 1704067200) status = Failed;
   else if (busy) status = Busy;
@@ -204,15 +214,15 @@ void install(bool online, bool busy) {
   }
 }
 void poll(bool online, bool busy, bool atHome) {
-  uint32_t version = requested.exchange(0);
-  if (version && offer() == version) install(online, busy || !atHome);
+  if (!enabled) return;
+  if (requested.consume(offer(), millis(), atHome && online && !busy)) install(true, false);
   if (status == Restart) { delay(300); ESP.restart(); }
   static uint32_t lastPower = 0;
   if (status == Installing && millis() - lastPower >= 1000) {
     lastPower = millis();
     power = enoughPower(M5.Power.getBatteryLevel(), M5.Power.isCharging());
   }
-  if (online && atHome && !busy && !working() && time(nullptr) >= 1704067200 &&
+  if (!requested.version && online && atHome && !busy && !working() && time(nullptr) >= 1704067200 &&
       int32_t(millis() - nextCheck) >= 0) check(true, false);
 }
 }

@@ -115,7 +115,7 @@ struct ConnectionPanel: View {
                 HStack {
                     Button(textFor("back"), action: back).buttonStyle(.link).disabled(watch.busy)
                     Spacer()
-                    if stage != .ready && (watch.verified || [.install, .blank, .update].contains(watch)) {
+                    if stage != .ready && (watch.verified || [.install, .blank, .update, .needsNetwork].contains(watch)) {
                         Button(textFor("network"), action: back).controlSize(.large)
                     } else if let label = watch.button {
                         Button(textFor(label), action: usbAction).controlSize(.large).buttonStyle(.borderedProminent)

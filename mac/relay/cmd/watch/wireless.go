@@ -195,7 +195,29 @@ func (f firmware) prepareWireless(d transport, r request, id string) (plan, []by
 		return plan{}, nil, e
 	}
 	slot, e := watchpair.ForUSB(f.network, id, false)
-	if e != nil || slot == nil {
+	if e != nil || len(data) != flashSize {
+		return plan{}, nil, errUnsafe
+	}
+	if slot == nil {
+		if r.Action != "inspect" {
+			return plan{}, nil, errUnsafe
+		}
+		// Report only the physical layout. No enrollment, selection for
+		// writing or credentials are inferred from an offline inspection.
+		if digest(data[tableAt:tableAt+3072]) == wirelessDigest {
+			if !bytes.HasPrefix(data, f.loader) {
+				return plan{}, nil, errUnsafe
+			}
+			start := profileAt + pairAt
+			if _, err := f.wireless.existing(data, data[start:start+watchpair.Size], f.font); err != nil {
+				return plan{}, nil, err
+			}
+		} else if _, err := f.decide(data, r.Language); err != nil {
+			return plan{}, nil, err
+		}
+		return plan{action: "needsNetwork"}, nil, nil
+	}
+	if len(slot) > 0 && len(slot) != watchpair.Size {
 		return plan{}, nil, errUnsafe
 	}
 	// During inspection no key has to be generated for a new installation.

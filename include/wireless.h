@@ -51,6 +51,33 @@ inline bool enoughPower(int percent, bool charging) {
   return percent >= 0 && percent <= 100 && (percent >= 35 || (charging && percent >= 15));
 }
 enum State : uint8_t { Idle, Checking, Available, Current, Charging, Busy, Failed, Installing, Restart, Recovered };
+enum BootAction { Continue, Confirm, RollBack };
+inline BootAction startup(bool pending, bool healthy) {
+  return !pending ? Continue : healthy ? Confirm : RollBack;
+}
+
+// Only the main loop handles delivery and starts an install. Expire a request
+// rather than interrupt an active session or apply it to another release.
+struct Request {
+  uint32_t version = 0, since = 0;
+  void receive(uint32_t build, uint32_t now) { version = build; since = now; }
+  bool consume(uint32_t offer, uint32_t now, bool idle) {
+    if (offer != version || now - since >= 60000) version = 0;
+    if (!idle || !version) return false;
+    version = 0;
+    return true;
+  }
+};
+
+struct Announce {
+  uint32_t last = 0;
+  bool changed(uint32_t version) {
+    if (version == last) return false;
+    last = version;
+    return version != 0;
+  }
+};
+
 // The only operation that changes the next boot is select(), after read-back.
 template<class Slot>
 State stage(Slot& slot, uint8_t* data, size_t n) {

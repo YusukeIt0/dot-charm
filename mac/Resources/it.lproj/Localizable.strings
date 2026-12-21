@@ -145,3 +145,4 @@
 "watchUpdating" = "In attesa di aggiornamento";
 "watchUpdated" = "Aggiornato";
 "watchUnconfirmed" = "Controlla l’orologio";
+"needsNetwork" = "Orologio verificato. Connettiti a Dot charm per continuare.";

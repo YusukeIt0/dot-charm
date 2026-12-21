@@ -145,3 +145,4 @@
 "watchUpdating" = "本体の更新を待っています";
 "watchUpdated" = "更新しました";
 "watchUnconfirmed" = "本体を確認してください";
+"needsNetwork" = "本体を確認しました。Dot charmと接続してください。";

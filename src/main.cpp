@@ -1012,7 +1012,12 @@ void handleInput(uint32_t now) {
 void setup() {
   Serial.begin(115200);
 #ifdef CHARM_WIRELESS
-  if (!wireless::begin()) { ESP.restart(); return; }
+  bool validProfile = wireless::begin();
+  if (!validProfile) {
+    wireless::profile = {};
+    wireless::profile.language = 1;
+    wireless::fallback = nullptr;
+  }
 #endif
   auto config = M5.config();
   config.internal_spk = false;
@@ -1054,7 +1059,7 @@ void setup() {
   // Mount once at startup so a layout problem is visible during USB verification.
   device::history();
 #ifdef CHARM_WIRELESS
-  wireless::booted(persistent && device::history() && M5.Touch.isEnabled() &&
+  wireless::booted(validProfile && persistent && device::history() && M5.Touch.isEnabled() &&
                    (watchpet::paired() || !wireless::profile.credentials.host[0]));
 #endif
 }

@@ -93,6 +93,20 @@ func TestWirelessMigration(t *testing.T) {
 				t.Fatalf("%s: expected %s, got %s (%v)", action, expected, got.State, err)
 			}
 		}
+		offline := f
+		offline.network = t.TempDir()
+		checkOffline := func() {
+			t.Helper()
+			writes := len(dev.writes)
+			got, e := transact(dev, offline, request{Action: "inspect"}, "watch", h)
+			if e != nil || got.State != "needsNetwork" {
+				t.Fatal("offline inspection", got.State, e)
+			}
+			if _, e := transact(dev, offline, request{Action: action, Selection: "watch"}, "watch", h); e == nil || len(dev.writes) != writes {
+				t.Fatal("offline write allowed")
+			}
+		}
+		checkOffline()
 		run("inspect", action)
 		plan, e := f.wirelessPlan(source, "de", slot)
 		if e != nil {
@@ -111,6 +125,7 @@ func TestWirelessMigration(t *testing.T) {
 			}
 		}
 		run(action, "installed")
+		checkOffline()
 		run("inspect", "current")
 		if !bytes.HasPrefix(dev.flash[appAt:], f.wireless.app) || !erased(dev.flash[appAt+radioSize:profileAt]) ||
 			!bytes.Equal(dev.flash[profileAt+pairAt:profileAt+pairAt+len(slot)], slot) {

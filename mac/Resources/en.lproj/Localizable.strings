@@ -145,3 +145,4 @@
 "watchUpdating" = "Waiting for update";
 "watchUpdated" = "Updated";
 "watchUnconfirmed" = "Check the watch";
+"needsNetwork" = "Watch checked. Connect to Dot charm to continue.";

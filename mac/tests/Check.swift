@@ -178,6 +178,7 @@ struct Check {
         await checkDot()
         await checkHome()
         precondition(WatchStage.detect(2) == .multiple && WatchStage.multiple.button == nil)
+        precondition(!WatchStage.needsNetwork.verified && WatchStage.needsNetwork.operation?.command == "inspect")
         precondition(WatchStage.detected.button == "inspectUSB")
         precondition(WatchStage.allCases.allSatisfy { !$0.busy || $0.button == nil })
         precondition(WatchStage.unsupported.button == nil)
