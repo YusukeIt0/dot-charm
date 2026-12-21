@@ -14,6 +14,7 @@ LAYOUT = [
     (1, 2, 0x9d0000, 0x6000, b"nvs"),
     (1, 3, 0x9e0000, 0x10000, b"coredump"),
     (0, 0, APP, 0x3e0000, b"charm"),
+    (1, 0x42, 0xe00000, 0x200000, b"pet"),
 ]
 
 
@@ -30,11 +31,14 @@ def check_build(root=ROOT, *, installer=False, build_root=None):
         magic, kind, subtype, start, size, name, flags = unpack_from("<HBBII16sI", table, i * 32)
         if magic != 0x50aa or flags or (kind, subtype, start, size, name.rstrip(b"\0")) != expected:
             raise ValueError(f"Unexpected partition {i}")
-    if not (0 < len(app) <= LAYOUT[-1][3] and app[0] == 0xe9 and 16 < len(font) <= LAYOUT[0][3]):
+    if not (0 < len(app) <= LAYOUT[4][3] and app[0] == 0xe9 and 16 < len(font) <= LAYOUT[0][3]):
         raise ValueError("Invalid application or font size")
     if sha256(font[16:]).digest()[:16] != font[:16] or font[:16] not in app:
         raise ValueError("Font does not match firmware. Clean and rebuild.")
     if installer:
+        pairing = b"DotCharm/Pair1:"
+        if app.count(pairing) != 1 or pairing + bytes(2816) not in app:
+            raise ValueError("Expected a blank installer pairing slot")
         marker = b"DotCharm/Atlas1:"
         if app.count(marker) != 1 or marker + bytes(4 + 13 * 192 * 208 * 2) not in app or (sprite and sprite in app):
             raise ValueError("Expected a blank installer sprite slot")

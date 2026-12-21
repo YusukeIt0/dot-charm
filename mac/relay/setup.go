@@ -19,6 +19,7 @@ type localNode interface {
 }
 type event struct {
 	State string `json:"state"`
+	Pet   string `json:"pet,omitempty"`
 	Link  string `json:"link,omitempty"`
 }
 
@@ -97,7 +98,7 @@ func (s *setup) inspect(ctx context.Context, node localNode, now time.Time) even
 	return s.permission
 }
 
-func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *json.Encoder) error {
+func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *json.Encoder, publish func(event) event) error {
 	var last event
 	var s setup
 	for {
@@ -118,6 +119,7 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 		} else {
 			s.waitingSince = time.Time{}
 		}
+		next = publish(next)
 		if last != next {
 			if err := out.Encode(next); err != nil {
 				return err
@@ -125,7 +127,10 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 			last = next
 		}
 		delay := 2 * time.Second
-		if next.State == "ready" || next.State == "offline" {
+		if next.State == "ready" {
+			delay = 4 * time.Second
+		}
+		if next.State == "offline" {
 			delay = 15 * time.Second
 		}
 		select {

@@ -16,7 +16,7 @@ The window checks for both Mac editions of Tailscale and common local daemon loc
 
 If you share Tailscale with family or coworkers, open **?** on the permissions screen. The [default Funnel policy](https://tailscale.com/docs/features/tailscale-funnel#access-controls) also allows them to publish services from their own devices on the internet. If that scope is too broad, leave the setting unchanged and consult your network administrator.
 
-The app checks the device’s permission for HTTPS on port 443 and the availability of a certificate domain. This build does not start a public listener. Watch pairing, speech and chat are not available yet. A ready state means the network prerequisites passed.
+The app checks the device’s permission for HTTPS on port 443 and the availability of a certificate domain. Keep this Mac running. Dot charm uses a separate Funnel address so your watch can connect from another Wi-Fi network. Only a watch with the matching USB credentials can retrieve the image.
 
 ## Set up the StopWatch over USB
 
@@ -24,7 +24,7 @@ Dot charm uses the Mac’s first preferred language at launch. The first USB ins
 
 1. Connect one M5Stack StopWatch C152 with a USB data cable. Close other serial monitors. For independent USB setup or recovery, choose **Set up StopWatch** from the stopwatch menu in the Mac menu bar. This works without Tailscale.
 2. Select **Check**. The device restarts during inspection. The timer shows elapsed time. A check can take more than a minute.
-3. Select **Install** or **Update** if offered. Keep the cable attached until the app confirms startup. A matching watch needs no write.
+3. Select **Install** or **Update** if offered. Keep the cable attached until the app confirms startup. The installer pairs this watch with the Mac automatically when the network is ready. A matching watch needs no write.
 4. When the app confirms startup or reports that no update was needed, select **Connect to Dot**.
 
 To check again with the same cable connected, choose **Set up StopWatch** from the menu bar and select **Check**. Only **Check** restarts the watch for inspection. It never writes firmware.
@@ -59,17 +59,21 @@ Use a private tunnel and a private plugin for your own account only. Keep Dot ch
 5. Choose **Copy request**, paste it into your usual Dot conversation and send it. Review any permission request for the connection check. Once the conversation subscribes, the Mac sends one check automatically. An existing subscription skips setup. The request includes the current Dot’s Pet, when available.
 6. **This Mac received Dot’s reply** means the subscriber returned the fresh request ID. This confirms the connection even if no Pet was attached. Only the intended conversation should subscribe. If the check times out, retry and check which conversation has access.
 
-The first check asks for the original Pet sheet in the same reply. The subscriber must check its profile and the source Pet. The Mac compares the two reported IDs before downloading the [private file](https://developers.openai.com/plugins/reference#define-file-inputs). Matching IDs are the subscriber’s report. The Mac cannot independently verify who owns an image. A desktop selection alone is insufficient. A standard avatar, an unavailable file or an older connection-only reply leaves the Mac without a new Pet.
+The first check asks for the original Pet sheet in the same reply. The subscriber must check its profile and the source Pet. The Mac compares the two reported IDs before downloading the [private file](https://developers.openai.com/plugins/reference#define-file-inputs). Matching IDs are the subscriber’s report. The Mac cannot independently verify who owns an image. A desktop selection alone is insufficient. If Dot cannot supply a custom Pet, the watch keeps its existing face.
 
-The helper accepts PNG and WebP sheets up to 8 MiB from supported OpenAI file hosts over HTTPS. It keeps the 13 converted frames in memory for the current connection, including while the watch is offline. It discards them on a new check, unsubscribe, subscription expiry or helper exit. It never saves image links, Pet IDs or the original file. This preview does not send those frames to the watch yet.
+The helper accepts PNG and WebP sheets up to 8 MiB from supported OpenAI file hosts over HTTPS. It keeps the 13 converted frames in memory for the current connection, including while the watch is offline. It discards them on a new check, unsubscribe, subscription expiry or helper exit. It never saves image links, Pet IDs or the original file.
 
-The Mac can receive a reply while the StopWatch is offline. If the watch needs Wi-Fi, press the yellow and blue buttons together on the watch. Tap **Wi-Fi**, choose a 2.4 GHz network, enter the password if asked and tap **Join**. Check for **Connected** on the watch. This connects the watch to Wi-Fi only. The Mac cannot detect the watch’s Wi-Fi status or pair with it yet.
+If the watch is already on Wi-Fi, leave Dot charm running and wait for your Pet. The first connection can take [up to ten minutes](https://tailscale.com/kb/1223/funnel#dns-propagation). If the watch needs Wi-Fi, open **How to connect to Wi-Fi** and press the yellow and blue buttons together on the watch. Tap **Wi-Fi**, choose a 2.4 GHz network, enter the password if asked and tap **Join**. Check for **Connected** on the watch. Once the watch has internet access and a valid clock, it retrieves the image automatically. The Mac confirms delivery after the watch checks back with its saved image. A successful Dot reply alone does not confirm delivery.
 
 Closing the window keeps the helper running. Stopping the connection or quitting the app stops the helper. To reconnect, open **Connect to Dot** from the menu bar and choose **Connect to Dot**. To remove access, cancel the subscription in ChatGPT and remove the private plugin. Stopping the helper alone leaves your saved settings intact.
 
-The API key and ID stay together in the Mac’s Keychain. The app passes them to the bundled helper through a private pipe. The helper uses the key with OpenAI, opens no listening port, and sends no audio, chat history or artwork. The local subscription record includes the callback and signing material, scoped to the tunnel under `~/Library/Application Support/Dot charm/Dot`. A check expires after five minutes. A subscription expires within 24 hours unless refreshed. Expired records are removed on the next access. Do not share this directory.
+The API key and ID stay together in the Mac’s Keychain. The app passes them to the bundled helper through a private pipe. The helper uses the key only with OpenAI. It passes converted frames to the network helper through a local socket. Audio and chat history stay off this connection. The local subscription record includes the callback and signing material, scoped to the tunnel under `~/Library/Application Support/Dot charm/Dot`. A check expires after five minutes. A subscription expires within 24 hours unless refreshed. Expired records are removed on the next access. Do not share this directory.
 
 ## Privacy and recovery
+
+USB installation generates credentials locally for one watch. Keep the Mac’s private Network folder and flash backups private. The watch stores a client key in flash. Anyone with physical access to an unencrypted flash dump may be able to reuse that key. The key is separate from your OpenAI and Tailscale credentials.
+
+A paired Mac with a Pet opens an internet-facing Funnel listener. It requires mutual TLS and only serves the Pet. Disconnect Dot or quit the app to stop sharing. The watch keeps the last verified image across restarts and Wi-Fi changes.
 
 The USB recovery copy can contain Wi-Fi credentials, conversation history and artwork. It is stored locally in a user-only directory under `~/Library/Application Support/Dot charm/Recovery/USB`. Never share the files. Each watch keeps one previous copy and, during an incomplete operation, a pending recovery file. The installer does not upload flash contents or include them in diagnostics.
 

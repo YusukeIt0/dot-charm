@@ -21,7 +21,7 @@
 "stop" = "Verbindung beenden";
 "quit" = "Dot charm beenden";
 "help" = "Über Fernzugriff";
-"about" = "Mit Funnel erreicht die Uhr diesen Mac über das Internet. Diese Version prüft nur die Berechtigung und veröffentlicht keinen Dienst.";
+"about" = "Mit Funnel empfängt deine Uhr dein Pet über das Internet. Nur die per USB gekoppelte Uhr hat Zugriff auf das Bild.";
 "register" = "Konto erstellen";
 "reopen" = "Registrierung öffnen";
 "signature" = "Warte auf Tailnet-Lock-Signatur";
@@ -73,7 +73,9 @@
 "dotRequest" = "Anfrage kopieren und an deinen Dot senden.\nBestätige die Anfrage, falls du gefragt wirst.";
 "dotWaiting" = "Warten auf Dot …";
 "dotConfirmed" = "Dieser Mac hat die Antwort von Dot erhalten.";
-"watchWiFiTitle" = "Falls die Uhr keine Wi-Fi-Verbindung hat";
+"petWaiting" = "Verbinde die Uhr mit dem Wi-Fi.\nSchon verbunden? Warte, bis dein Pet ankommt.";
+"petDone" = "Deine Uhr hat dein Pet empfangen.";
+"watchWiFiTitle" = "Wi-Fi einrichten";
 "watchWiFiGuide" = "Drücke Gelb und Blau an der Uhr gleichzeitig.\nWähle unter Wi-Fi ein 2,4-GHz-Netz.\nGib ggf. das Passwort ein und tippe auf OK.\nWarte, bis die Uhr „Verbunden“ anzeigt.";
 "dotFailed" = "Verbindung zu Dot fehlgeschlagen.";
 "dotAdded" = "Schon hinzugefügt";

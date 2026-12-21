@@ -21,7 +21,7 @@
 "stop" = "Arrêter la connexion";
 "quit" = "Quitter Dot charm";
 "help" = "À propos de l’accès à distance";
-"about" = "Funnel permet à la montre de joindre ce Mac via Internet. Cette version vérifie les autorisations sans publier de service.";
+"about" = "Funnel permet de recevoir votre Pet par Internet. Seule la montre associée par USB peut accéder à l’image.";
 "register" = "Créer un compte";
 "reopen" = "Revoir l’inscription";
 "signature" = "Signature Tailnet Lock en attente";
@@ -73,7 +73,9 @@
 "dotRequest" = "Copiez la demande et envoyez-la à votre Dot.\nAcceptez la demande si nécessaire.";
 "dotWaiting" = "En attente de la réponse de Dot…";
 "dotConfirmed" = "Ce Mac a reçu la réponse de Dot.";
-"watchWiFiTitle" = "Si la montre n’est pas connectée au Wi-Fi";
+"petWaiting" = "Connectez la montre au Wi-Fi.\nDéjà connectée ? Attendez que votre Pet arrive.";
+"petDone" = "Votre montre a reçu votre Pet.";
+"watchWiFiTitle" = "Se connecter au Wi-Fi";
 "watchWiFiGuide" = "Appuyez en même temps sur les boutons jaune et bleu.\nDans Wi-Fi, choisissez un réseau 2,4 GHz.\nEntrez le mot de passe si nécessaire, puis touchez OK.\nVérifiez que la montre affiche « Connecté ».";
 "dotFailed" = "Connexion à Dot impossible.";
 "dotAdded" = "Déjà ajouté";

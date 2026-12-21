@@ -21,7 +21,7 @@
 "stop" = "停止连接";
 "quit" = "退出 Dot charm";
 "help" = "关于远程连接";
-"about" = "允许使用 Funnel 后，可通过互联网连接到这台 Mac。此版本仅检查权限，不会对外开放服务。";
+"about" = "Funnel 让手表可以通过互联网接收 Pet。只有通过 USB 配对的手表才能获取图片。";
 "register" = "注册账号";
 "reopen" = "重新打开注册页面";
 "signature" = "等待 Tailnet Lock 签名";
@@ -73,7 +73,9 @@
 "dotRequest" = "复制请求并发给你常用的 Dot。\n如需确认，请选择允许。";
 "dotWaiting" = "正在等待 Dot 回复…";
 "dotConfirmed" = "这台 Mac 已收到 Dot 的回复。";
-"watchWiFiTitle" = "如果设备尚未连接 Wi-Fi";
+"petWaiting" = "请将手表连接到 Wi-Fi。\n已连接？请等候手表接收 Pet。";
+"petDone" = "手表已收到 Pet。";
+"watchWiFiTitle" = "如何连接 Wi-Fi";
 "watchWiFiGuide" = "同时按下设备上的黄色和蓝色按钮\n在「Wi-Fi」中选择 2.4 GHz 网络\n如有需要，输入密码，然后轻点「连接」\n确认设备显示「已连接」";
 "dotFailed" = "无法连接到 Dot。";
 "dotAdded" = "已添加";

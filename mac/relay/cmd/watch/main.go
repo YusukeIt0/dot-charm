@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/YusukeIt0/dot-charm/mac/relay/internal/watchpair"
 	"golang.org/x/sys/unix"
 )
 
@@ -103,6 +104,22 @@ func (d *device) inspect(f firmware) (string, error) {
 		return "", err
 	}
 	switch digest(table) {
+	case oldTable:
+		app, e := d.read(appAt, appSize)
+		if e != nil {
+			return "", e
+		}
+		if _, _, e = f.upgrade(app); e != nil {
+			return "", e
+		}
+		available, e := d.read(cacheAt, flashSize-cacheAt)
+		if e != nil {
+			return "", e
+		}
+		if !erased(available) {
+			return "", errUnsafe
+		}
+		return "update", nil
 	case tableDigest:
 		app, err := d.read(appAt, appSize)
 		if err != nil {
@@ -273,6 +290,7 @@ func perform(r request, base, home string) (result, error) {
 		}
 		return result{}, e
 	}
+	f.network = filepath.Join(home, "Library", "Application Support", "Dot charm", "Network")
 	return transact(d, f, r, d.id, history{base: filepath.Join(dir, d.id)})
 }
 
@@ -302,6 +320,27 @@ func transact(d transport, f firmware, r request, id string, h history) (out res
 	}
 	if r.Action == "inspect" {
 		action, err := d.inspect(f)
+		if err == nil && action == "current" && f.network != "" {
+			slot, e := watchpair.ForUSB(f.network, id, false)
+			if e != nil {
+				return result{}, errUnsafe
+			}
+			if slot != nil {
+				app, e := d.read(appAt, appSize)
+				if e != nil {
+					return result{}, e
+				}
+				current, e := pairSlot(app)
+				if e != nil {
+					return result{}, e
+				}
+				if blankSlot(current) {
+					action = "update"
+				} else if !bytes.Equal(current, slot) {
+					return result{}, errUnsafe
+				}
+			}
+		}
 		return result{action, id}, err
 	}
 	data, e := d.read(0, flashSize)
@@ -312,6 +351,31 @@ func transact(d transport, f firmware, r request, id string, h history) (out res
 	if e != nil {
 		return result{}, e
 	}
+	if f.network != "" && (r.Action == p.action || (r.Action == "update" && p.action == "current")) {
+		enrollment, e := watchpair.ForUSB(f.network, id, false)
+		if e != nil {
+			return result{}, errUnsafe
+		}
+		if enrollment != nil {
+			if p.action == "current" {
+				p.action = "update"
+				current, ok := image(data[appAt:appAt+appSize], false)
+				if !ok {
+					return result{}, errUnsafe
+				}
+				p.writes = []block{{appAt, current}}
+			}
+			if len(p.writes) > 0 && p.writes[0].offset == appAt {
+				current, e := pairSlot(p.writes[0].data)
+				if e != nil || (!blankSlot(current) && !bytes.Equal(enrollment, current)) {
+					return result{}, errUnsafe
+				}
+				if !blankSlot(current) && bytes.Equal(data[appAt:appAt+len(p.writes[0].data)], p.writes[0].data) && len(p.writes) == 1 {
+					return result{"current", id}, nil
+				}
+			}
+		}
+	}
 	if p.action == "current" {
 		return result{p.action, id}, nil
 	}
@@ -320,6 +384,19 @@ func transact(d transport, f firmware, r request, id string, h history) (out res
 	}
 	if e = d.verifySnapshot(); e != nil {
 		return result{}, e
+	}
+	if f.network != "" && p.writes[0].offset == appAt {
+		slot, err := watchpair.ForUSB(f.network, id, true)
+		if err != nil {
+			return result{}, errUnsafe
+		}
+		if len(slot) > 0 {
+			next, err := pairedImage(p.writes[0].data, slot)
+			if err != nil {
+				return result{}, err
+			}
+			p.writes[0].data = next
+		}
 	}
 	if e = h.save(data, p); e != nil {
 		return result{}, e

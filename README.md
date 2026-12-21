@@ -2,11 +2,11 @@
 
 An independent voice-first interface for the M5Stack StopWatch. The device UI pairs a local companion sprite with a round conversation display. No glasses or phone companion app is required for device setup.
 
-This preview for the C152 StopWatch can join Wi-Fi, set its clock and display a scrollable local conversation. The included exchanges are examples. There is no chat account, relay, wake word or online voice service.
+This preview for the C152 StopWatch can join Wi-Fi, set its clock and display a scrollable local conversation. The included exchanges are examples. Voice messages and live chat are not available yet.
 
 ## Mac companion
 
-The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can request a reply and an optional Pet sheet from your Dot via a private OpenAI tunnel. Watch pairing is not available yet. The watch firmware works on its own.
+The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can request a reply and an optional Pet sheet from your Dot via a private OpenAI tunnel. The USB installer pairs the watch with the Mac. Join Wi-Fi on the watch to get your Pet automatically. The watch keeps the last complete image offline.
 
 The Mac app and a new StopWatch installation use the Mac’s first preferred language, with English as the fallback. Updates keep the watch’s current language.
 
@@ -122,7 +122,9 @@ Inspect the specific board, flash capacity, security state, existing table and c
 
 ### Upgrade from the dedicated layout without history
 
-The new table reserves `0x9a0000` through `0x9cffff` for history in the unused tail of the former font area. The application and settings offsets are unchanged. Verify the installed table and the old and new font sizes before switching. Stop if the old font overlaps this range, if its contents cannot be accounted for or if any existing settings cannot be retained. Keep the preceding table with the previous application for rollback. When the installed font already matches, only the application and table need replacement, in that order. Verify both before restarting. Never erase the settings or a previously initialized history partition.
+The two Pet cache slots occupy 0xe00000 through 0xffffff. The USB installer checks that this area is unused before adding the partition. The device downloads a new image into the inactive slot and verifies it before marking it complete. Use the Mac installer for a paired watch. A standalone build has no pairing credentials.
+
+The table reserves `0x9a0000` through `0x9cffff` for history in the unused tail of the former font area. The application and settings offsets are unchanged. Verify the installed table and the old and new font sizes before switching. Stop if the old font overlaps this range, if its contents cannot be accounted for or if any existing settings cannot be retained. Keep the preceding table with the previous application for rollback. When the installed font already matches, only the application and table need replacement, in that order. Verify both before restarting. Never erase the settings or a previously initialized history partition.
 
 For subsequent updates on a watch **already migrated to this exact layout**, verify the connected device and its current table first. With esptool 5 and the correct serial port in `PORT`, install both payloads in a single operation. This leaves the table, bootloader and settings intact. Do not use this command for an original watch or a previous layout.
 

@@ -10,7 +10,7 @@ export PLATFORMIO_BUILD_DIR="$stage/watch-build"
 python3 -m platformio run -e installer
 python3 -c 'import os; from pathlib import Path; from tools.check_build import check_build; check_build(installer=True, build_root=Path(os.environ["PLATFORMIO_BUILD_DIR"]))'
 cp "$PLATFORMIO_BUILD_DIR"/installer/{bootloader,firmware,partitions}.bin .runtime/font.bin "$out/"
-(cd mac/relay && CHARM_WATCH_PAYLOAD="$out" go test -mod=readonly -count=1 -run TestBundledInstall ./cmd/watch)
+(cd mac/relay && CHARM_WATCH_PAYLOAD="$out" go test -mod=readonly -count=1 -run "TestBundledInstall|TestPerOwnerInstallation" ./cmd/watch)
 
 fetch() {
   local dest="$stage/$1"

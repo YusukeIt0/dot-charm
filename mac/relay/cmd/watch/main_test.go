@@ -285,3 +285,74 @@ func TestBundledInstall(t *testing.T) {
 		t.Fatal("lost custom Pet")
 	}
 }
+
+func TestPerOwnerInstallation(t *testing.T) {
+	path := os.Getenv("CHARM_WATCH_PAYLOAD")
+	if path == "" {
+		t.Skip("requires the bundled public image")
+	}
+	f, e := loadFirmware(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var previous []byte
+	for _, host := range []string{"a.example.ts.net", "different.user.ts.net"} {
+		f.network = t.TempDir()
+		if os.Chmod(f.network, 0700) != nil || os.WriteFile(filepath.Join(f.network, "watch-host"), []byte(host), 0600) != nil {
+			t.Fatal("host")
+		}
+		h := history{base: filepath.Join(t.TempDir(), "board")}
+		dev := &memoryWatch{flash: emptyFlash()}
+		step := func(action, want string) {
+			t.Helper()
+			got, e := transact(dev, f, request{Action: action, Selection: "test", Language: "it"}, "test", h)
+			if e != nil || got.State != want {
+				t.Fatal(action, got.State, e)
+			}
+		}
+		step("inspect", "blank")
+		step("blank", "installed")
+		app, ok := image(dev.flash[appAt:], false)
+		slot, e := pairSlot(app)
+		if !ok || e != nil || !bytes.HasPrefix(slot, []byte(host+"\x00")) || bytes.Equal(slot, previous) {
+			t.Fatal("not a private install")
+		}
+		previous = bytes.Clone(slot)
+		if orig, e := pairSlot(f.app); e != nil || !blankSlot(orig) {
+			t.Fatal("installer modified")
+		}
+		step("inspect", "current")
+		copy(dev.flash[historyAt:], []byte("history"))
+		copy(dev.flash[settingsAt:], []byte("prefs"))
+		copy(dev.flash[appAt+appSize:], []byte("factory data"))
+		copy(dev.flash[cacheAt:], []byte("cached pet"))
+		app[90] ^= 1
+		if _, ok = image(app, true); !ok {
+			t.Fatal("image")
+		}
+		saved := bytes.Clone(dev.flash)
+		step("inspect", "update")
+		step("update", "installed")
+		step("inspect", "current")
+		now, _ := pairSlot(dev.flash[appAt : appAt+appSize])
+		if !bytes.Equal(now, previous) || !bytes.Equal(saved[:appAt], dev.flash[:appAt]) || !bytes.Equal(saved[appAt+appSize:], dev.flash[appAt+appSize:]) {
+			t.Fatal("settings or pairing changed")
+		}
+	}
+}
+
+func TestClaimOnlyBlankCache(t *testing.T) {
+	b := emptyFlash()
+	b[appAt+appSize] = 4
+	b[cacheAt-1] = 3
+	if !cacheSpaceFree(b) {
+		t.Fatal("mistook factory data outside the cache for an occupied slot")
+	}
+	for _, pos := range []int{cacheAt, cacheAt + 0xfffff, flashSize - 1} {
+		b[pos] = 0
+		if cacheSpaceFree(b) {
+			t.Fatal("accepted occupied cache")
+		}
+		b[pos] = 255
+	}
+}
