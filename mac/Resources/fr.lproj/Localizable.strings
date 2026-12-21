@@ -63,14 +63,14 @@
 "dotPaste" = "Coller";
 "dotNext" = "Suivant";
 "dotSave" = "Enregistrer";
-"dotEdit" = "Modifier";
+"dotEdit" = "Modifier l’ID et la clé";
 "dotSaved" = "Réglages enregistrés.";
 "dotStarting" = "Connexion en cours…";
 "dotPlugin" = "ChatGPT → + → Ajouter un serveur MCP personnalisé.\nChoisissez Tunnel → Dot charm et ajoutez-le.";
 "dotRequest" = "Copiez la demande et envoyez-la à votre Dot.\nAcceptez la demande si nécessaire.";
 "dotWaiting" = "En attente de la réponse de Dot…";
 "dotConfirmed" = "Dot a répondu.";
-"dotFailed" = "Connexion impossible. Vérifiez le réseau et les réglages.";
+"dotFailed" = "Connexion à Dot impossible.";
 "dotAdded" = "Déjà ajouté";
 "dotOpen" = "Ouvrir ChatGPT";
 "dotCopy" = "Copier la demande";

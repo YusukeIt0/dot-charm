@@ -46,7 +46,7 @@ Sign in with the personal OpenAI account you use for Dot. If sign-in lands on th
 
 The **?** button gives help for the current field. If these options are missing, check [OpenAI tunnel permissions](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). Creating a tunnel requires **Manage** on your account. The runtime key does not need it.
 
-After starting this step, you can return from the menu bar using **Connect to Dot** without restarting the watch. To replace the key, choose **Edit**, keep the existing ID and paste the new key. Unsaved changes do not replace the saved pair.
+After starting this step, you can return from the menu bar using **Connect to Dot** without restarting the watch. To replace the key, choose **Edit ID and key**, keep the existing ID and paste the new key. Unsaved changes do not replace the saved pair.
 
 ## Connect to Dot
 

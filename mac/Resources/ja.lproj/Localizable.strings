@@ -63,14 +63,14 @@
 "dotPaste" = "貼り付け";
 "dotNext" = "次へ";
 "dotSave" = "保存";
-"dotEdit" = "変更";
+"dotEdit" = "IDとキーを編集";
 "dotSaved" = "設定を保存しました。";
 "dotStarting" = "接続しています…";
 "dotPlugin" = "ChatGPTで「＋」→「カスタムMCPサーバーを追加」\n「トンネル」で「Dot charm」を選んで追加";
 "dotRequest" = "依頼文をコピーして、いつものDotに送信\n確認が出たら許可してください。";
 "dotWaiting" = "Dotの返事を待っています…";
 "dotConfirmed" = "Dotからの返事を確認しました。";
-"dotFailed" = "接続できません。通信と設定を確認してください。";
+"dotFailed" = "接続できませんでした。";
 "dotAdded" = "追加済み";
 "dotOpen" = "ChatGPTを開く";
 "dotCopy" = "依頼文をコピー";
