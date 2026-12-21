@@ -922,7 +922,8 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t lastDraw = 0, reported = 0;
+  static uint32_t lastDraw = 0, reported = 0, sentAt = 0;
+  static bool timingVoice = false;
   M5.update();
   uint32_t now = millis();
   const auto before = ui;
@@ -936,6 +937,10 @@ void loop() {
     const bool send = voice::submit(voice::state(), before.buttonHeld, M5.BtnB.isPressed(),
                                     M5.BtnA.isPressed(), duration, ui.limitMs);
     voice::finish(send, expired);
+    if (voice::state() == voice::Sending) {
+      sentAt = now;
+      timingVoice = true;
+    }
     if (send || expired) ui.screen = Screen::Conversation;
   }
   if (ui.screen != before.screen) {
@@ -972,6 +977,11 @@ void loop() {
       oldLink != device::link || oldSync != device::sync ||
       now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u)) {
     draw(now);
+    if (timingVoice && voice::state() != voice::Sending) {
+      timingVoice = false;
+      if (ui.screen == Screen::Conversation && chatReady && (voice::question() || voice::saved()) && Serial)
+        Serial.printf("charm: voice_display_ms=%lu\n", static_cast<unsigned long>(millis() - sentAt));
+    }
     redraw = false;
     lastDraw = now;
   }

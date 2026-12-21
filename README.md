@@ -134,7 +134,7 @@ For subsequent updates on a watch **already migrated to this exact layout**, ver
 python tools/check_build.py && python -m esptool --chip esp32s3 --port "$PORT" --baud 921600 write-flash 0x10000 .runtime/font.bin 0xa10000 .pio/build/stopwatch/firmware.bin
 ```
 
-For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. Verify `charm: history=ready` after migration and another restart. The report omits SSIDs, credentials, audio and conversation content.
+For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. Verify `charm: history=ready` after migration and another restart. In the conversation view, `voice_display_ms` measures the time from button release through the first draw with the recognized question. The report omits SSIDs, credentials, audio and conversation content.
 
 ## License
 

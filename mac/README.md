@@ -97,6 +97,8 @@ The checks cover network states, browser destinations, USB safety, interrupted w
 
 The build compiles the pinned [whisper.cpp](https://github.com/ggml-org/whisper.cpp) source into a standalone Apple silicon helper. The app verifies the full SHA-256 digest of the multilingual model before use. It checks the app's Models folder, common whisper.cpp caches, the standard Hugging Face cache and the local whisper.cpp models folder. A matching file is used in place. Other model formats do not qualify. A verified download is stored in `~/Library/Application Support/Dot charm/Models`.
 
+While the paired watch can send speech, the helper keeps the verified model in memory. It prepares Metal with silence, creates fresh recognition state for every utterance and falls back to CPU processing locally if the GPU helper fails. Closing the voice connection releases the model. No configuration is required.
+
 The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign `charm-network`, `charm-watch`, `charm-dot` and `charm-speech` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.
 
 For a visual check, build `tests/Preview.swift` with all files in `Client` except `App.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses a mock store and creates no network identity or Keychain item.

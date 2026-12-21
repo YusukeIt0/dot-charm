@@ -59,43 +59,44 @@ void captured(void*, void* data, size_t count) {
   peak = value;
 }
 
-int exchange(const char* path, size_t length, char*& body, size_t& size) {
-  auto c = watchnet::client(path);
-  if (!c) return 0;
+// One connection per turn. Only a GET may be retried, even when the upload
+// completed but the first response was lost.
+int exchange(esp_http_client_handle_t c, size_t length, bool shown, bool& uploaded,
+             char*& body, size_t& size) {
+  if (!c || esp_http_client_set_method(c, length ? HTTP_METHOD_PUT : HTTP_METHOD_GET) != ESP_OK ||
+      esp_http_client_set_header(c, "X-Charm-Wait", shown ? "reply" : "transcript") != ESP_OK)
+    return 0;
+  if (length && esp_http_client_set_header(c, "Content-Type", "application/octet-stream") != ESP_OK)
+    return 0;
+  if (esp_http_client_open(c, length) != ESP_OK) return 0;
   if (length) {
-    esp_http_client_set_method(c, HTTP_METHOD_PUT);
-    esp_http_client_set_header(c, "Content-Type", "application/octet-stream");
-  }
-  int status = 0;
-  if (esp_http_client_open(c, length) == ESP_OK) {
     size_t sent = 0;
     while (sent < length) {
       int n = esp_http_client_write(c, reinterpret_cast<char*>(pcm) + sent,
                                     std::min<size_t>(4096, length - sent));
-      if (n <= 0) break;
+      if (n <= 0) return 0;
       sent += n;
     }
-    if (sent == length) {
-      int n = esp_http_client_fetch_headers(c);
-      status = esp_http_client_get_status_code(c);
-      if (!length && (status == 200 || status == 202)) {
-        if (n < 0 || n > int(status == 202 ? maxQuestion : maxQuestion + 1 + maxAnswer)) status = 0;
-        else if (n > 0) {
-          body = static_cast<char*>(ps_malloc(n + 1));
-          if (!body || !watchnet::readAll(c, reinterpret_cast<uint8_t*>(body), n)) {
-            if (body) charm::clearBytes(body, n + 1);
-            free(body);
-            body = nullptr;
-            status = 0;
-          } else {
-            size = n;
-            body[n] = 0;
-          }
-        }
-      }
-    }
+    uploaded = true;
+    clearPCM();
   }
-  esp_http_client_cleanup(c);
+  int n = esp_http_client_fetch_headers(c);
+  if (n < 0) return 0;
+  int status = esp_http_client_get_status_code(c);
+  if (status != 200 && status != 202) return status;
+  if (n > int(status == 202 ? maxQuestion : maxQuestion + 1 + maxAnswer)) return 0;
+  if (n > 0) {
+    body = static_cast<char*>(ps_malloc(n + 1));
+    if (!body) return 0;
+    if (!watchnet::readAll(c, reinterpret_cast<uint8_t*>(body), n)) {
+      charm::clearBytes(body, n + 1);
+      free(body);
+      body = nullptr;
+      return 0;
+    }
+    size = n;
+    body[n] = 0;
+  }
   return status;
 }
 
@@ -111,25 +112,29 @@ void transfer(void*) {
   for (unsigned i = 0; i < sizeof(random); i++) snprintf(path + 10 + 2*i, 3, "%02x", random[i]);
   char* body = nullptr;
   size_t n = 0;
-  int code = exchange(path, capture.filled * sizeof(int16_t), body, n);
-  clearPCM();
-  bool shown = false;
+  bool uploaded = false, shown = false;
+  auto client = watchnet::client(path);
+  int code = exchange(client, capture.filled * sizeof(int16_t), false, uploaded, body, n);
+  if (!uploaded) clearPCM();
   uint32_t start = millis();
-  // Polling can retry after a lost connection. Never resend an utterance.
-  if (code == 202) {
-    while (millis() - start < 300000u) {
-      delay(shown ? 2300 : 1000);
-      code = exchange(path, 0, body, n);
-      if (code == 0) continue;
-      if (code != 202) break;
-      if (body && !shown && !memchr(body, 0, n)) {
-        post(Waiting, body);
-        body = nullptr;
-        shown = true;
-      }
-      dispose(body);
+  while (uploaded && (code == 202 || code == 0) && millis() - start < 300000u) {
+    if (code == 0) {
+      if (client) esp_http_client_cleanup(client);
+      delay(350);
+      client = watchnet::client(path);
     }
+    if (body && !shown && !memchr(body, 0, n)) {
+      post(Waiting, body);
+      body = nullptr;
+      shown = true;
+    }
+    dispose(body);
+    uint32_t requestAt = millis();
+    code = exchange(client, 0, shown, uploaded, body, n);
+    // Keep an endpoint that returns immediately without progress from spinning.
+    if (code == 202 && (!body || shown) && millis() - requestAt < 300u) delay(350);
   }
+  if (client) esp_http_client_cleanup(client);
   char* reply = nullptr;
   if (code == 200 && split(body, n, reply)) post(Idle, body, reply);
   else {

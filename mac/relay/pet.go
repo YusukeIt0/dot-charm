@@ -161,12 +161,15 @@ func (p *publication) refresh(ready bool) bool {
 func (s *petService) setCapabilities(flags byte) {
 	previous := s.capabilities.Swap(uint32(flags))
 	if previous&2 != 0 && flags&2 == 0 {
-		s.voice.reset()
+		s.voice.enable(false)
 		if s.worker != nil {
 			s.worker.stop()
 		}
-	} else if previous&2 == 0 && flags&2 != 0 && s.worker != nil {
-		s.worker.warm()
+	} else if previous&2 == 0 && flags&2 != 0 {
+		s.voice.enable(true)
+		if s.worker != nil {
+			s.worker.warm()
+		}
 	}
 	if flags&1 == 0 {
 		s.delivered.Store(false)
@@ -180,7 +183,7 @@ func (p *publication) start(ln net.Listener, flags byte) {
 	p.service.setCapabilities(flags)
 	server := &http.Server{Handler: p.service, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 65 * time.Second, WriteTimeout: 90 * time.Second, MaxHeaderBytes: 4096,
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}}
-	server.SetKeepAlivesEnabled(false)
+	server.IdleTimeout = 8 * time.Second
 	done := make(chan struct{})
 	p.server, p.done = server, done
 	go func() { defer close(done); _ = server.Serve(ln) }()
