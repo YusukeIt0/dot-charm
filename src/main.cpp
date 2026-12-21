@@ -4,6 +4,7 @@
 #include "connectivity.h"
 #include "clock_editor.h"
 #include "interface.h"
+#include "orientation.h"
 #include "settings_summary.h"
 #include "conversation.h"
 #include "watch_history.h"
@@ -305,6 +306,7 @@ int level = 0;
 
 charm::Keyboard keyboard;
 charm::Alignment alignment;
+charm::Orientation orientation;
 int alignX[4], alignY[4], step = 0;
 uint32_t readyAt = 0;
 int flashKey = charm::Keyboard::None;
@@ -772,9 +774,9 @@ void draw(uint32_t now) {
       char progress[8];
       snprintf(progress, sizeof(progress), "%d / 4", step + 1);
       textLine(progress, center, center, 40);
-      const int x = charm::Alignment::targetX(step), y = charm::Alignment::targetY(step);
-      frame.drawCircle(x, y, 28, mint);
-      frame.fillCircle(x, y, 8, mint);
+      const auto dot = orientation.target(step, frame.width(), frame.height());
+      frame.drawCircle(dot.x, dot.y, 28, mint);
+      frame.fillCircle(dot.x, dot.y, 8, mint);
       break;
     }
     case Screen::Forget:
@@ -814,6 +816,21 @@ void draw(uint32_t now) {
 
 int startX = 0, startY = 0;
 bool touching = false;
+void updateOrientation(uint32_t now) {
+  if (!M5.Imu.isEnabled() ||
+      !orientation.due(now, ui.screen, M5.Touch.getCount() != 0,
+                       M5.BtnA.isPressed() || M5.BtnB.isPressed())) return;
+  if (!(M5.Imu.update() & m5::IMU_Class::sensor_mask_accel)) {
+    orientation.sample(0, 0, 0);
+    return;
+  }
+  const auto& a = M5.Imu.getImuData().accel;
+  if (orientation.sample(a.x, a.y, a.z)) {
+    frame.setRotation(orientation.inverted ? 2 : 0);
+    redraw = true;
+  }
+}
+
 void handleInput(uint32_t now) {
   if (ui.buttons(now, M5.BtnA.isPressed(), M5.BtnB.isPressed())) {
     touching = false;
@@ -838,8 +855,8 @@ void handleInput(uint32_t now) {
     }
     return;
   }
-  int x = alignment.x(detail.x);
-  int y = alignment.y(detail.y);
+  const auto point = orientation.touch(alignment, detail.x, detail.y, frame.width(), frame.height());
+  int x = point.x, y = point.y;
   if (ui.screen == Screen::Conversation) {
     if (detail.wasPressed()) scroll.press(y, now);
     else if (detail.isPressed()) scroll.move(y, now);
@@ -888,6 +905,11 @@ void handleInput(uint32_t now) {
     return;
   }
   if (detail.wasPressed()) {
+    if (ui.navigateOnPress(x, y)) {
+      touching = false;  // The release must not activate the next screen.
+      tapPanel(x, y);
+      return;
+    }
     touching = true;
     startX = x;
     startY = y;
@@ -942,7 +964,12 @@ void loop() {
   const int oldCount = device::found;
   const auto oldLink = device::link;
   const auto oldSync = device::sync;
+  const auto oldPet = watchpet::pixels();
+  const bool wasInverted = orientation.inverted;
+  updateOrientation(now);
   handleInput(now);
+  const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasPressed() &&
+                          (ui.screen == Screen::Settings || before.screen == Screen::Settings);
   if (before.screen == Screen::Level && ui.screen != Screen::Level) {
     const auto duration = now - before.recordingSince;
     const bool expired = duration >= ui.limitMs;
@@ -986,10 +1013,19 @@ void loop() {
     redraw = true;
   }
   if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());
+  // A full transfer stalls input polling. Static menus only need a frame
+  // when their content or orientation changes.
+  const bool staticMenu = ui.screen == Screen::Settings || ui.screen == Screen::Language ||
+                          ui.screen == Screen::Size;
   if (ui.screen != before.screen || ui.page != before.page || redraw || oldCount != device::found ||
-      oldLink != device::link || oldSync != device::sync ||
-      now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u)) {
+      oldLink != device::link || oldSync != device::sync || oldPet != watchpet::pixels() ||
+      (!staticMenu && now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u))) {
     draw(now);
+    if (Serial && wasInverted != orientation.inverted)
+      Serial.printf("charm: flip=%d rotation_ms=%lu\n", orientation.inverted,
+                    static_cast<unsigned long>(orientation.elapsed(millis())));
+    if (Serial && openedMenu)
+      Serial.printf("charm: menu_ms=%lu\n", static_cast<unsigned long>(millis() - now));
     if (timingVoice && voice::state() != voice::Sending) {
       timingVoice = false;
       if (ui.screen == Screen::Conversation && chatReady && (voice::question() || voice::saved())) {
@@ -1004,12 +1040,12 @@ void loop() {
   }
   if (now - reported >= 2500) {
     if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
-    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u paired=%d cache=%d fetch=%u voice=%u saved=%u\n",
+    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u paired=%d cache=%d fetch=%u voice=%u saved=%u imu=%d flip=%d\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, petAvailable(),
       static_cast<int>(ui.screen), clockSet ? "set" : "unset", int(device::link), int(device::sync),
       static_cast<unsigned>(ui.language), watchpet::paired(), watchpet::pixels() != nullptr, watchpet::status(),
-      unsigned(voice::state()), unsigned(voice::saved()));
+      unsigned(voice::state()), unsigned(voice::saved()), M5.Imu.isEnabled(), orientation.inverted);
     if (Serial && displays)
       Serial.printf("charm: voice_display_ms=%lu ready_ms=%lu uploaded_ms=%lu turns=%lu\n",
                     static_cast<unsigned long>(displayMs), static_cast<unsigned long>(connectionMs),
