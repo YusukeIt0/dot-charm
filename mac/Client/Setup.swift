@@ -58,6 +58,7 @@ enum WatchStage: String, Decodable, CaseIterable {
     }
 
     var busy: Bool { self == .inspecting || self == .writing || self == .restoring }
+    var verified: Bool { self == .current || self == .installed }
     var button: String? { operation?.label }
     var operation: (label: String, command: String)? {
         switch self {
@@ -77,19 +78,33 @@ private struct Reply: Decodable {
     let Selection: String
 }
 
+enum SetupPage: Int { case network = 1, watch, dot }
+
 @MainActor
 final class Setup: ObservableObject {
-    @Published private(set) var showingWatch = false
+    @Published private(set) var page: SetupPage = .network
     @Published private(set) var tailscale = false
     @Published private(set) var watch: WatchStage = .unplugged
     private var target: USBPort?
     private var selection = ""
     private var timer: AnyCancellable?
 
-    func showWatch() { showingWatch = true }
+    // A return visit must not require another USB inspection or a watch restart.
+    private let defaults: UserDefaults
+    private static let dotStarted = "DotSetupStarted"
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    var canResumeDot: Bool { defaults.bool(forKey: Self.dotStarted) && !watch.busy }
+
+    func showDot() {
+        guard watch.verified || canResumeDot else { return }
+        defaults.set(true, forKey: Self.dotStarted)
+        page = .dot
+    }
+
+    func showWatch() { page = .watch }
 
     func showNetwork() {
-        if !watch.busy { showingWatch = false }
+        if !watch.busy { page = .network }
     }
 
     func start() {

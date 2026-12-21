@@ -1,18 +1,44 @@
 import SwiftUI
 
+private struct PreviewStore: DotStore {
+    let locked: Bool
+    func load() throws -> DotCredentials? {
+        if locked { throw DotKeychain.Failure.unavailable }
+        return nil
+    }
+    func save(_ pair: DotCredentials, replacing: Bool) throws {}
+}
+
 // Render the actual panel without launching the network helper.
 @main @MainActor
 struct Preview {
-    static func main() throws {
+    static func main() async throws {
         let app = NSApplication.shared
         let folder = URL(fileURLWithPath: CommandLine.arguments[1])
         app.applicationIconImage = NSImage(contentsOf: folder.appendingPathComponent("AppIcon.icns"))
         let cases = Stage.allCases.map { ($0.rawValue, $0, false, WatchStage.unplugged) }
             + WatchStage.allCases.map { ("usb-" + $0.rawValue, Stage.idle, true, $0) }
             + [("waiting", .permission, true, .detected), ("existing", .idle, true, .detected)]
+            + ["dot-id", "dot-key", "dot-invalid", "dot-saved", "dot-locked"].map {
+                ($0, Stage.ready, true, WatchStage.current)
+            }
         for (name, stage, installed, watch) in cases {
+            let form = DotForm(store: PreviewStore(locked: name == "dot-locked"))
+            let page: SetupPage = name.hasPrefix("dot-") ? .dot : name.hasPrefix("usb-") ? .watch : .network
+            if page == .dot {
+                await form.open()
+                if name == "dot-key" || name == "dot-invalid" || name == "dot-saved" {
+                    form.paste("tunnel_" + String(repeating: "x", count: 24))
+                    await form.advance()
+                }
+                if name == "dot-invalid" { form.paste("wrong") }
+                if name == "dot-saved" {
+                    form.paste("sk-" + String(repeating: "z", count: 48))
+                    await form.advance()
+                }
+            }
             let panel = ConnectionPanel(stage: stage, tailscale: installed, watch: watch,
-                                        showingWatch: name.hasPrefix("usb-"), waitingForBrowser: name == "waiting",
+                                        page: page, waitingForBrowser: name == "waiting", dot: form, showDot: {},
                                         back: {}, usbAction: {}, perform: {}, register: {})
                 .padding(.vertical, 8).background(Color(nsColor: .windowBackgroundColor))
             let view = NSHostingView(rootView: panel)

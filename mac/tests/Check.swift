@@ -2,7 +2,7 @@ import Foundation
 
 @main
 struct Check {
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         let base = URL(fileURLWithPath: CommandLine.arguments[1])
         let dirs = try FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "lproj" }
@@ -11,7 +11,10 @@ struct Check {
             let bytes = try Data(contentsOf: dir.appendingPathComponent("Localizable.strings"))
             let labels = try PropertyListDecoder().decode([String: String].self, from: bytes)
             var keys = Set(["network", "show", "stop", "quit", "help", "register", "reopen"])
-            keys.formUnion(["detectedTailscale", "back", "done"])
+            keys.formUnion(["detectedTailscale", "back", "nextDot", "dotPlatform", "dotIDGuide",
+                            "dotID", "dotIDHelp", "dotKeyGuide", "dotKey", "dotKeyHelp", "dotPaste",
+                            "dotNext", "dotSave", "dotEdit", "dotSaved", "dotBadID", "dotBadKey",
+                            "dotReadError", "dotSaveError", "dotPageError"])
             for stage in WatchStage.allCases {
                 keys.insert(stage.rawValue)
                 if let label = stage.button { keys.insert(label) }
@@ -25,8 +28,13 @@ struct Check {
             precondition(labels["idle"]!.contains("Tailscale"))
             precondition(labels["permission"]!.contains("Enable Funnel"))
             precondition(labels[Stage.permission.helpKey]!.contains("Tailscale"))
+            precondition(labels["dotIDGuide"]!.contains("Create tunnel"))
+            for name in ["Create new secret key", "Restricted", "Tunnels", "Read", "Use"] {
+                precondition(labels["dotKeyGuide"]!.contains(name))
+            }
             if dir.lastPathComponent == "ja.lproj" {
                 precondition(labels["network"] == "Dot charmと接続")
+                precondition(labels["nextDot"] == "Dotと接続")
                 precondition(labels["permission"] == "「Enable Funnel」を押して戻ってください。")
             }
         }
@@ -38,12 +46,25 @@ struct Check {
         precondition(!Tailscale.installed(application: { _ in false }, executable: { _ in false }))
         precondition(WatchStage.detect(0) == .unplugged && WatchStage.detect(1) == .detected)
         precondition(Stage.allCases.filter { $0.action == "nextUSB" } == [.ready])
-        let guide = Setup()
-        precondition(!guide.showingWatch)
+        let suite = "DotCharmTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let guide = Setup(defaults: defaults)
+        precondition(guide.page == .network)
         guide.showWatch()
-        precondition(guide.showingWatch && guide.watch == .unplugged)
+        precondition(guide.page == .watch && guide.watch == .unplugged)
+        guide.showDot()
+        precondition(guide.page == .watch && !guide.canResumeDot)
+        precondition(WatchStage.allCases.filter(\.verified) == [.current, .installed])
+        defaults.set(true, forKey: "DotSetupStarted")
+        let returning = Setup(defaults: defaults)
+        returning.showDot()
+        precondition(returning.page == .dot && returning.canResumeDot)
+        returning.showWatch()
+        precondition(returning.page == .watch)
         guide.showNetwork()
-        precondition(!guide.showingWatch)
+        precondition(guide.page == .network)
+        await checkDot()
         precondition(WatchStage.detect(2) == .multiple && WatchStage.multiple.button == nil)
         precondition(WatchStage.detected.button == "inspectUSB")
         precondition(WatchStage.allCases.allSatisfy { !$0.busy || $0.button == nil })
@@ -100,5 +121,87 @@ struct Check {
             precondition(Update(state: .signin, link: url).browserURL == nil)
         }
         print("All screen labels and browser destinations passed")
+    }
+}
+
+// No real credentials, Keychain calls, browser windows or network requests.
+private final class SampleStore: DotStore, @unchecked Sendable {
+    var pair: DotCredentials?
+    var denyRead = false
+    var denyWrite = false
+    func load() throws -> DotCredentials? {
+        if denyRead { throw DotKeychain.Failure.unavailable }
+        return pair
+    }
+    func save(_ value: DotCredentials, replacing: Bool) throws {
+        precondition(replacing == (pair != nil))
+        if denyWrite { throw DotKeychain.Failure.unavailable }
+        pair = value
+    }
+}
+
+extension Check {
+    @MainActor static func checkDot() async {
+        let store = SampleStore()
+        let form = DotForm(store: store)
+        let id = "tunnel_" + String(repeating: "x", count: 24)
+        let key = "sk-" + String(repeating: "z", count: 48)
+        await form.open()
+        precondition(form.step == .tunnel && form.input.isEmpty)
+        let pages = DotStep.allCases.compactMap { $0.url?.absoluteString }
+        precondition(pages == ["https://platform.openai.com/settings/organization/tunnels",
+                               "https://platform.openai.com/settings/organization/api-keys"])
+        form.openPage { _ in false }
+        precondition(form.issue == "dotPageError")
+        form.paste(key)
+        precondition(form.issue == "dotBadID" && form.input.isEmpty)
+        form.input = id + "/other"
+        await form.advance()
+        precondition(form.step == .tunnel && store.pair == nil)
+        form.paste(" \n" + id + " ")
+        await form.advance()
+        precondition(form.step == .key && form.input.isEmpty && store.pair == nil)
+        form.paste(id)
+        precondition(form.issue == "dotBadKey")
+        for invalid in ["", id, "sk-short", "sk-admin-" + key, key + " space", key + "\n" + id] {
+            form.input = invalid
+            await form.advance()
+            precondition(form.step == .key && form.issue == "dotBadKey" && store.pair == nil)
+        }
+        form.paste(key)
+        form.back { preconditionFailure() }
+        precondition(form.step == .tunnel && form.input == id && store.pair == nil)
+        await form.advance()
+        form.paste(key + "\n")
+        await form.advance()
+        precondition(form.step == .saved && form.input.isEmpty && store.pair?.tunnelID == id && store.pair?.apiKey == key)
+        let restored = DotForm(store: store)
+        await restored.open()
+        precondition(restored.step == .saved && restored.input.isEmpty)
+        restored.edit()
+        precondition(restored.step == .tunnel && restored.input == id)
+        restored.input = id + "2"
+        restored.back { preconditionFailure() }
+        precondition(restored.step == .saved && store.pair?.tunnelID == id)
+        restored.edit()
+        restored.paste(id + "2")
+        await restored.advance()
+        precondition(restored.input.isEmpty)
+        restored.paste(key + "2")
+        store.denyWrite = true
+        await restored.advance()
+        precondition(restored.issue == "dotSaveError" && store.pair?.tunnelID == id && store.pair?.apiKey == key)
+        store.denyWrite = false
+        await restored.advance()
+        precondition(restored.step == .saved && store.pair?.tunnelID == id + "2" && store.pair?.apiKey == key + "2")
+        store.denyRead = true
+        await restored.open()
+        precondition(restored.step == .locked && restored.input.isEmpty)
+        await restored.advance()
+        precondition(restored.step == .locked && store.pair?.tunnelID == id + "2")
+        store.denyRead = false
+        await restored.open()
+        precondition(restored.step == .saved)
+        print("Dot setup navigation, validation, save, replacement and recovery passed")
     }
 }

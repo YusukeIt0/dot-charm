@@ -21,8 +21,10 @@ struct ConnectionPanel: View {
     let stage: Stage
     let tailscale: Bool
     let watch: WatchStage
-    let showingWatch: Bool
+    let page: SetupPage
     let waitingForBrowser: Bool
+    @ObservedObject var dot: DotForm
+    let showDot: () -> Void
     let back: () -> Void
     let usbAction: () -> Void
     let perform: () -> Void
@@ -50,28 +52,30 @@ struct ConnectionPanel: View {
                     .accessibilityHidden(true)
                 Text("Dot charm").font(.system(size: 23, weight: .semibold))
                 Spacer()
-                Text(showingWatch ? "2 / 2" : "1 / 2")
+                Text(verbatim: "\(page.rawValue) / 3")
                     .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                if !showingWatch {
+                if page == .network || (page == .dot && dot.step.help != nil) {
                     Button { help.toggle() } label: {
                         Image(systemName: "questionmark.circle").font(.system(size: 17))
                     }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
                     .accessibilityLabel(textFor("help"))
                     .popover(isPresented: $help) {
-                        Text(textFor(stage.helpKey)).fixedSize(horizontal: false, vertical: true)
+                        Text(textFor(page == .dot ? dot.step.help ?? "dotIDHelp" : stage.helpKey)).fixedSize(horizontal: false, vertical: true)
                             .frame(width: 264, alignment: .leading).padding(18)
                     }
                 }
             }
-            if showingWatch {
+            if page == .dot {
+                DotPanel(form: dot, back: back)
+            } else if page == .watch {
                 HStack(spacing: 13) {
                     Image(systemName: "stopwatch").font(.system(size: 25, weight: .medium))
                         .foregroundStyle(Color.accentColor).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 5) {
                             Text("StopWatch").font(.system(size: 15, weight: .semibold))
-                            if watch == .current || watch == .installed {
+                            if watch.verified {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                                     .accessibilityHidden(true)
                             }
@@ -93,8 +97,8 @@ struct ConnectionPanel: View {
                     if let label = watch.button {
                         Button(textFor(label), action: usbAction).controlSize(.large)
                     }
-                    if watch == .current || watch == .installed {
-                        Button(textFor("done")) { NSApp.keyWindow?.orderOut(nil) }
+                    if watch.verified {
+                        Button(textFor("nextDot"), action: showDot)
                             .buttonStyle(.borderedProminent).controlSize(.large)
                     }
                 }
@@ -141,15 +145,21 @@ struct ConnectionPanel: View {
 struct Home: View {
     @ObservedObject var connection: Connection
     @ObservedObject var setup: Setup
+    @StateObject private var dot = DotForm()
     var body: some View {
         ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
-                        watch: setup.watch, showingWatch: setup.showingWatch,
-                        waitingForBrowser: connection.waitingForBrowser,
-                        back: setup.showNetwork, usbAction: setup.perform, perform: {
+                        watch: setup.watch, page: setup.page,
+                        waitingForBrowser: connection.waitingForBrowser, dot: dot,
+                        showDot: setup.showDot, back: {
+            if setup.page == .dot { setup.showWatch() } else { setup.showNetwork() }
+        }, usbAction: setup.perform, perform: {
             if connection.stage == .ready { setup.showWatch() }
             else { connection.perform() }
         }) {
             connection.register { NSWorkspace.shared.open($0) }
+        }
+        .task(id: setup.page) {
+            if setup.page == .dot { await dot.open() } else { dot.clear() }
         }
     }
 }
