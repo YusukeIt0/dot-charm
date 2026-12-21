@@ -7,13 +7,15 @@ func textFor(_ key: String) -> String {
 struct ConnectionPanel: View {
     let stage: Stage
     let perform: () -> Void
+    let register: () -> Void
     @State private var help = false
 
     private var status: (String, Color) {
         switch stage {
         case .ready: return ("checkmark.circle.fill", .green)
-        case .admin, .offline, .unavailable, .retry: return ("exclamationmark.circle.fill", .orange)
-        case .idle: return ("circle", .secondary)
+        case .admin, .offline, .unavailable, .unknown, .retry: return ("exclamationmark.circle.fill", .orange)
+        case .signature, .approval: return ("lock.fill", .orange)
+        case .idle, .registering: return ("info.circle", .secondary)
         default: return ("clock", .accentColor)
         }
     }
@@ -31,7 +33,7 @@ struct ConnectionPanel: View {
                 .buttonStyle(.plain).foregroundStyle(.secondary)
                 .accessibilityLabel(textFor("help"))
                 .popover(isPresented: $help) {
-                    Text(textFor("about")).fixedSize(horizontal: false, vertical: true)
+                    Text(textFor(stage.helpKey)).fixedSize(horizontal: false, vertical: true)
                         .frame(width: 264, alignment: .leading).padding(18)
                 }
             }
@@ -55,6 +57,10 @@ struct ConnectionPanel: View {
 
             HStack {
                 Spacer()
+                if stage.beforeSignIn {
+                    Button(textFor(stage == .idle ? "register" : "reopen"), action: register)
+                        .controlSize(.large)
+                }
                 if stage == .checking {
                     Button(textFor(stage.action), action: perform).keyboardShortcut(.cancelAction)
                 } else {
@@ -71,6 +77,8 @@ struct ConnectionPanel: View {
 struct Home: View {
     @ObservedObject var connection: Connection
     var body: some View {
-        ConnectionPanel(stage: connection.stage, perform: connection.perform)
+        ConnectionPanel(stage: connection.stage, perform: connection.perform) {
+            connection.register { NSWorkspace.shared.open($0) }
+        }
     }
 }

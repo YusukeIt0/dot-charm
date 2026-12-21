@@ -1,5 +1,6 @@
-"network" = "外出先からの接続";
-"idle" = "未設定";
+"network" = "Dot charmと接続";
+"idle" = "まずTailscaleを設定します。\n新規登録後はこの画面に戻ってください。";
+"registering" = "端末の追加を求められたら、\nここで「ログイン」を押してください。";
 "checking" = "確認中…";
 "signin" = "ブラウザでログインしてください";
 "approval" = "管理者の端末承認を待っています";
@@ -9,7 +10,7 @@
 "retry" = "Funnelの許可を確認できませんでした";
 "unavailable" = "接続を開始できませんでした";
 "ready" = "準備完了・本体は未登録";
-"login" = "Tailscaleにログイン";
+"login" = "ログイン";
 "browser" = "ブラウザを開く";
 "allow" = "許可画面を開く";
 "done" = "閉じる";
@@ -21,3 +22,11 @@
 "quit" = "Dot charmを終了";
 "help" = "接続について";
 "about" = "Funnelを許可すると、外出先からこのMacに接続できるようになります。この版では接続の準備まで行い、インターネットには公開しません。";
+"register" = "新規登録";
+"reopen" = "登録画面を開く";
+"signature" = "Tailnet Lockの署名待ち";
+"machines" = "端末一覧を開く";
+"unknown" = "接続状態を確認できませんでした";
+"startHelp" = "Dot charmにはTailscaleの接続機能が入っています。初めての方は「新規登録」を選び、登録したアカウントでこのMacを接続してください。";
+"signatureHelp" = "署名できる端末で「Machines」を開き、このMacの dot-charm を確認して署名してください。";
+"approvalHelp" = "Tailscaleの管理者に、このMacの dot-charm の承認を依頼してください。";

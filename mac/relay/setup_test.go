@@ -14,9 +14,12 @@ import (
 )
 
 type fixture struct {
-	status  *ipnstate.Status
-	feature *tailcfg.QueryFeatureResponse
-	queries int
+	status    *ipnstate.Status
+	feature   *tailcfg.QueryFeatureResponse
+	queries   int
+	lock      ipnstate.TailnetLockStatus
+	lockErr   error
+	lockReads int
 }
 
 func (f *fixture) StatusWithoutPeers(context.Context) (*ipnstate.Status, error) {
@@ -25,6 +28,14 @@ func (f *fixture) StatusWithoutPeers(context.Context) (*ipnstate.Status, error) 
 	}
 	return f.status, nil
 }
+func (f *fixture) TailnetLockStatus(context.Context) (*ipnstate.TailnetLockStatus, error) {
+	f.lockReads++
+	if f.lockErr != nil {
+		return nil, f.lockErr
+	}
+	return &f.lock, nil
+}
+
 func (f *fixture) QueryFeature(_ context.Context, key string) (*tailcfg.QueryFeatureResponse, error) {
 	if key != "funnel" {
 		panic("unexpected feature")
@@ -110,4 +121,54 @@ func TestFreshSetupRechecksPermission(t *testing.T) {
 	if s.inspect(context.Background(), node, time.Now()).State != "admin" {
 		t.Fatal("port 443 required")
 	}
+}
+
+func TestNewUserWithoutStandaloneClient(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	now := time.Now()
+	var s setup
+	node := &fixture{status: &ipnstate.Status{BackendState: "NeedsLogin", AuthURL: "https://login.tailscale.com/a/example"}}
+	if got := s.inspect(t.Context(), node, now); got.State != "signin" || got.Link != node.status.AuthURL || node.lockReads != 0 || node.queries != 0 {
+		t.Fatal("expected the embedded node's sign-in page before enrollment")
+	}
+	node.status = &ipnstate.Status{BackendState: "Running", Self: &ipnstate.PeerStatus{}}
+	node.feature = &tailcfg.QueryFeatureResponse{URL: "https://login.tailscale.com/f/example"}
+	if got := s.inspect(t.Context(), node, now); got.State != "permission" || node.queries != 1 {
+		t.Fatal("unlocked user should advance without a signing prompt")
+	}
+}
+
+func TestSignatureBeforeFunnel(t *testing.T) {
+	now := time.Now()
+	var s setup
+	st := &ipnstate.Status{Self: &ipnstate.PeerStatus{CapMap: tailcfg.NodeCapMap{nodecap.HTTPS: {}, nodecap.Funnel: {}, nodecap.FunnelPorts + "?ports=443": {}}}, CertDomains: []string{"example.ts.net"}}
+	node := &fixture{status: st, lock: ipnstate.TailnetLockStatus{Enabled: true}}
+	check := func(want string, queries int) {
+		t.Helper()
+		got := s.inspect(t.Context(), node, now)
+		if got.State != want || node.queries != queries || want != "permission" && got.Link != "" {
+			t.Fatalf("expected %s/%d queries, got %s/%d", want, queries, got.State, node.queries)
+		}
+		now = now.Add(2 * time.Second)
+	}
+	for _, backend := range []string{"Starting", "NeedsMachineAuth", "Running"} {
+		st.BackendState = backend
+		check("signature", 0)
+	}
+	node.lockErr = errors.New("private diagnostic")
+	check("unknown", 0)
+	node.lockErr = nil
+	node.lock.NodeKeySigned = true
+	check("ready", 0)
+	delete(st.Self.CapMap, nodecap.Funnel)
+	node.feature = &tailcfg.QueryFeatureResponse{URL: "https://login.tailscale.com/f/example"}
+	check("permission", 1)
+	node.lock.NodeKeySigned = false
+	check("signature", 1)
+	node.feature = &tailcfg.QueryFeatureResponse{}
+	node.lock.NodeKeySigned = true
+	check("admin", 2)
+	st.BackendState = "NeedsMachineAuth"
+	node.lock = ipnstate.TailnetLockStatus{}
+	check("approval", 2)
 }

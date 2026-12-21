@@ -1,5 +1,6 @@
-"network" = "Accesso remoto";
-"idle" = "Da configurare";
+"network" = "Connetti a Dot charm";
+"idle" = "Per prima cosa configura Tailscale.\nDopo la registrazione, torna qui.";
+"registering" = "Quando Tailscale ti chiede di aggiungere un dispositivo, torna qui e accedi.";
 "checking" = "Verifica in corso…";
 "signin" = "Accedi nel browser";
 "approval" = "In attesa di approvazione del dispositivo";
@@ -9,7 +10,7 @@
 "retry" = "Impossibile verificare l’accesso a Funnel";
 "unavailable" = "Impossibile avviare la connessione";
 "ready" = "Pronto · Nessun dispositivo abbinato";
-"login" = "Accedi a Tailscale";
+"login" = "Accedi";
 "browser" = "Apri il browser";
 "allow" = "Controlla i permessi";
 "done" = "Chiudi";
@@ -21,3 +22,11 @@
 "quit" = "Esci da Dot charm";
 "help" = "Informazioni sull’accesso remoto";
 "about" = "Funnel permette al dispositivo di raggiungere questo Mac tramite Internet. Questa versione verifica solo i permessi e non pubblica servizi.";
+"register" = "Crea account";
+"reopen" = "Riapri registrazione";
+"signature" = "In attesa della firma di Tailnet Lock";
+"machines" = "Mostra dispositivi";
+"unknown" = "Impossibile verificare la connessione";
+"startHelp" = "Dot charm include Tailscale. Se è la prima volta, scegli «Crea account», poi accedi qui con lo stesso account per collegare questo Mac.";
+"signatureHelp" = "Apri «Machines» su un dispositivo di firma. Verifica che dot-charm appartenga a questo Mac prima di firmarlo.";
+"approvalHelp" = "Chiedi all’amministratore di Tailscale di approvare il dispositivo dot-charm di questo Mac.";

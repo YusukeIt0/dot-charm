@@ -14,6 +14,7 @@ import (
 
 type localNode interface {
 	StatusWithoutPeers(context.Context) (*ipnstate.Status, error)
+	TailnetLockStatus(context.Context) (*ipnstate.TailnetLockStatus, error)
 	QueryFeature(context.Context, string) (*tailcfg.QueryFeatureResponse, error)
 }
 type event struct {
@@ -38,7 +39,22 @@ type setup struct {
 func (s *setup) inspect(ctx context.Context, node localNode, now time.Time) event {
 	st, err := node.StatusWithoutPeers(ctx)
 	if err != nil || st == nil {
+		s.lastQuery = time.Time{}
 		return event{State: "offline"}
+	}
+	// A node can already be Running and have HTTPS/Funnel capabilities
+	// while its peers still reject it. Check the embedded node itself.
+	switch st.BackendState {
+	case "Starting", "NeedsMachineAuth", "Running":
+		lock, err := node.TailnetLockStatus(ctx)
+		if err != nil || lock == nil {
+			s.lastQuery = time.Time{}
+			return event{State: "unknown"}
+		}
+		if lock.Enabled && !lock.NodeKeySigned {
+			s.lastQuery = time.Time{}
+			return event{State: "signature"}
+		}
 	}
 	if st.BackendState != "Running" {
 		s.lastQuery = time.Time{}
@@ -97,7 +113,7 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 				s.waitingSince = now
 			}
 			if now.Sub(s.waitingSince) > 30*time.Second {
-				next = event{State: "retry"}
+				next = event{State: "unknown"}
 			}
 		} else {
 			s.waitingSince = time.Time{}

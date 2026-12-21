@@ -8,7 +8,7 @@ struct Preview {
         let folder = URL(fileURLWithPath: CommandLine.arguments[1])
         app.applicationIconImage = NSImage(contentsOf: folder.appendingPathComponent("AppIcon.icns"))
         for stage in Stage.allCases {
-            let panel = ConnectionPanel(stage: stage, perform: {})
+            let panel = ConnectionPanel(stage: stage, perform: {}, register: {})
                 .padding(.vertical, 8).background(Color(nsColor: .windowBackgroundColor))
             let view = NSHostingView(rootView: panel)
             let size = view.fittingSize

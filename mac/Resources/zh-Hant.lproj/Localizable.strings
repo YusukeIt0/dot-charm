@@ -1,5 +1,6 @@
-"network" = "遠端連線";
-"idle" = "尚未設定";
+"network" = "連接 Dot charm";
+"idle" = "請先設定 Tailscale。\n註冊後，請回到這裡登入。";
+"registering" = "當 Tailscale 提示加入裝置時，請回到這裡登入。";
 "checking" = "檢查中…";
 "signin" = "請在瀏覽器登入";
 "approval" = "正在等待管理員核准裝置";
@@ -9,7 +10,7 @@
 "retry" = "無法確認 Funnel 權限";
 "unavailable" = "無法啟動連線";
 "ready" = "準備就緒 · 尚未配對";
-"login" = "登入 Tailscale";
+"login" = "登入";
 "browser" = "打開瀏覽器";
 "allow" = "檢視權限";
 "done" = "關閉";
@@ -21,3 +22,11 @@
 "quit" = "結束 Dot charm";
 "help" = "關於遠端連線";
 "about" = "允許使用 Funnel 後，即可透過網際網路連線到這台 Mac。這個版本只檢查權限，不會對外開放服務。";
+"register" = "建立帳號";
+"reopen" = "重新開啟註冊頁面";
+"signature" = "等待 Tailnet Lock 簽署";
+"machines" = "打開裝置列表";
+"unknown" = "無法確認連線狀態";
+"startHelp" = "Dot charm 已內建 Tailscale。首次使用時，請選擇「建立帳號」，再回到這裡用該帳號登入以連接這台 Mac。";
+"signatureHelp" = "請在有簽署權限的裝置上打開「Machines」，確認 dot-charm 屬於這台 Mac 後再簽署。";
+"approvalHelp" = "請聯絡 Tailscale 管理員核准這台 Mac 的 dot-charm 裝置。";

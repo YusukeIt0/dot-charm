@@ -38,7 +38,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(withTitle: textFor("show"), action: #selector(show), keyEquivalent: "").target = self
-        if network.stage != .idle {
+        if !network.stage.beforeSignIn {
             menu.addItem(withTitle: textFor("stop"), action: #selector(stop), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())

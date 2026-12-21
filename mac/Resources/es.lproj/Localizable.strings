@@ -1,5 +1,6 @@
-"network" = "Acceso remoto";
-"idle" = "Sin configurar";
+"network" = "Conectar con Dot charm";
+"idle" = "Primero configura Tailscale.\nVuelve aquí después de registrarte.";
+"registering" = "Cuando Tailscale te pida añadir un dispositivo, vuelve aquí e inicia sesión.";
 "checking" = "Comprobando…";
 "signin" = "Inicia sesión en el navegador";
 "approval" = "Esperando la aprobación del dispositivo";
@@ -9,7 +10,7 @@
 "retry" = "No se pudo confirmar el acceso a Funnel";
 "unavailable" = "No se pudo iniciar la conexión";
 "ready" = "Listo · Sin dispositivo enlazado";
-"login" = "Iniciar sesión en Tailscale";
+"login" = "Iniciar sesión";
 "browser" = "Abrir navegador";
 "allow" = "Revisar permisos";
 "done" = "Cerrar";
@@ -21,3 +22,11 @@
 "quit" = "Salir de Dot charm";
 "help" = "Acerca del acceso remoto";
 "about" = "Funnel permite que el reloj se conecte a este Mac por internet. Esta versión solo comprueba los permisos y no publica ningún servicio.";
+"register" = "Crear cuenta";
+"reopen" = "Volver al registro";
+"signature" = "Esperando la firma de Tailnet Lock";
+"machines" = "Ver dispositivos";
+"unknown" = "No se pudo comprobar la conexión";
+"startHelp" = "Dot charm incluye Tailscale. Si aún no tienes una cuenta, elige «Crear cuenta» e inicia sesión aquí con esa cuenta para conectar este Mac.";
+"signatureHelp" = "Abre «Machines» en un dispositivo de firma. Comprueba que dot-charm pertenece a este Mac antes de firmarlo.";
+"approvalHelp" = "Pide al administrador de Tailscale que apruebe el dispositivo dot-charm de este Mac.";

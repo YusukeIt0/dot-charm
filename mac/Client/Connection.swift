@@ -2,16 +2,32 @@ import AppKit
 import Combine
 
 enum Stage: String, Decodable, CaseIterable {
-    case idle, checking, signin, approval, permission, admin, offline, retry, unavailable, ready
+    case idle, registering, checking, signin, approval, signature, permission, admin, offline, retry, unknown, unavailable, ready
+
+    var beforeSignIn: Bool { self == .idle || self == .registering }
+
+    var registration: URL? {
+        beforeSignIn ? URL(string: "https://login.tailscale.com/start") : nil
+    }
+
+    var helpKey: String {
+        switch self {
+        case .idle, .registering, .signin: return "startHelp"
+        case .signature: return "signatureHelp"
+        case .approval: return "approvalHelp"
+        default: return "about"
+        }
+    }
 
     var action: String {
         switch self {
-        case .idle: return "login"
+        case .idle, .registering: return "login"
         case .signin: return "browser"
         case .permission: return "allow"
         case .ready: return "done"
         case .checking: return "cancel"
-        case .approval, .admin: return "refresh"
+        case .signature, .approval: return "machines"
+        case .admin, .unknown: return "refresh"
         default: return "again"
         }
     }
@@ -22,6 +38,9 @@ struct Update: Decodable {
     var link: String?
 
     var browserURL: URL? {
+        if state == .signature || state == .approval {
+            return URL(string: "https://console.tailscale.com/admin/machines")
+        }
         guard state == .signin || state == .permission,
               let link, let url = URL(string: link), url.scheme == "https",
               url.host == "login.tailscale.com", url.user == nil, url.password == nil,
@@ -46,10 +65,16 @@ final class Connection: ObservableObject {
         if defaults.bool(forKey: resumeKey) { start(openBrowser: false) }
     }
 
+    func register(openPage: (URL) -> Bool) {
+        guard let page = stage.registration, openPage(page) else { return }
+        // Creating an account in the browser does not enroll this Mac.
+        stage = .registering
+    }
+
     func perform() {
         switch stage {
-        case .idle: start(openBrowser: true)
-        case .signin, .permission: open()
+        case .idle, .registering: start(openBrowser: true)
+        case .signin, .permission, .signature, .approval: open()
         case .checking: stop()
         case .ready: NSApp.keyWindow?.orderOut(nil)
         case .unavailable: start(openBrowser: false)

@@ -1,5 +1,6 @@
-"network" = "Fernzugriff";
-"idle" = "Nicht eingerichtet";
+"network" = "Mit Dot charm verbinden";
+"idle" = "Richte zuerst Tailscale ein.\nKehre nach der Registrierung hierher zurück.";
+"registering" = "Wenn Tailscale dich auffordert, ein Gerät hinzuzufügen, kehre hierher zurück und melde dich an.";
 "checking" = "Wird geprüft…";
 "signin" = "Im Browser anmelden";
 "approval" = "Gerät wartet auf Freigabe";
@@ -9,7 +10,7 @@
 "retry" = "Funnel-Berechtigung nicht bestätigt";
 "unavailable" = "Verbindung fehlgeschlagen";
 "ready" = "Bereit · Keine Uhr gekoppelt";
-"login" = "Bei Tailscale anmelden";
+"login" = "Anmelden";
 "browser" = "Browser öffnen";
 "allow" = "Berechtigungen prüfen";
 "done" = "Schließen";
@@ -21,3 +22,11 @@
 "quit" = "Dot charm beenden";
 "help" = "Über Fernzugriff";
 "about" = "Mit Funnel erreicht die Uhr diesen Mac über das Internet. Diese Version prüft nur die Berechtigung und veröffentlicht keinen Dienst.";
+"register" = "Konto erstellen";
+"reopen" = "Registrierung öffnen";
+"signature" = "Warte auf Tailnet-Lock-Signatur";
+"machines" = "Geräteliste öffnen";
+"unknown" = "Verbindungsstatus nicht verfügbar";
+"startHelp" = "Tailscale ist in Dot charm integriert. Wähle „Konto erstellen“, falls du noch kein Konto hast. Melde dich dann hier an, um diesen Mac zu verbinden.";
+"signatureHelp" = "Öffne „Machines“ auf einem Signiergerät. Prüfe, ob dot-charm zu diesem Mac gehört, und signiere das Gerät.";
+"approvalHelp" = "Bitte die Tailscale-Administration, dot-charm für diesen Mac freizugeben.";

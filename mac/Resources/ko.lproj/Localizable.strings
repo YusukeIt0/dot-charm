@@ -1,5 +1,6 @@
-"network" = "원격 연결";
-"idle" = "설정 안 됨";
+"network" = "Dot charm에 연결";
+"idle" = "먼저 Tailscale을 설정하세요.\n가입 후 이 화면으로 돌아오세요.";
+"registering" = "Tailscale에서 기기를 추가하라는 안내가 나오면 이 화면으로 돌아와 로그인하세요.";
 "checking" = "확인 중…";
 "signin" = "브라우저에서 로그인하세요";
 "approval" = "관리자의 기기 승인을 기다리는 중";
@@ -9,7 +10,7 @@
 "retry" = "Funnel 권한을 확인할 수 없습니다";
 "unavailable" = "연결을 시작할 수 없습니다";
 "ready" = "준비 완료 · 기기 미등록";
-"login" = "Tailscale 로그인";
+"login" = "로그인";
 "browser" = "브라우저 열기";
 "allow" = "권한 확인";
 "done" = "닫기";
@@ -21,3 +22,11 @@
 "quit" = "Dot charm 종료";
 "help" = "원격 연결 안내";
 "about" = "Funnel을 허용하면 외부에서 이 Mac에 연결할 수 있습니다. 이 버전에서는 권한만 확인하며 서비스를 인터넷에 공개하지 않습니다.";
+"register" = "계정 만들기";
+"reopen" = "가입 화면 다시 열기";
+"signature" = "Tailnet Lock 서명 대기 중";
+"machines" = "기기 목록 열기";
+"unknown" = "연결 상태를 확인할 수 없습니다";
+"startHelp" = "Dot charm에는 Tailscale이 내장되어 있습니다. 처음 사용한다면 ‘계정 만들기’를 선택한 뒤 여기에서 같은 계정으로 로그인해 이 Mac을 연결하세요.";
+"signatureHelp" = "서명 권한이 있는 기기에서 ‘Machines’를 열고 dot-charm이 이 Mac에 속하는지 확인한 후 서명하세요.";
+"approvalHelp" = "Tailscale 관리자에게 이 Mac의 dot-charm 기기 승인을 요청하세요.";
