@@ -82,6 +82,16 @@ int main() {
   }
   chord(true, 100);
   assert(ui.screen == Screen::Settings);
+  // Browsing languages and going back must leave both settings untouched.
+  for (int page = 0; page < 3; ++page) {
+    ui.tap(233, 238);
+    assert(ui.screen == Screen::Language && ui.page == 0);
+    for (int step = 0; step < page; ++step) ui.tap(306, 352);
+    ui.tap(233, 352);
+    assert(ui.screen == Screen::Language && ui.page == page);
+    ui.tap(233, 405);
+    assert(ui.screen == Screen::Settings && ui.language == 0 && ui.size == 1);
+  }
   for (int locale = 0; locale < 9; ++locale) {
     ui.tap(220, 238);
     assert(ui.screen == Screen::Language);
@@ -94,6 +104,11 @@ int main() {
     ui.tap(220, 302);
     ui.tap(220, 180 + size * 78);
     assert(ui.size == size && ui.screen == Screen::Settings);
+    ui.tap(233, 302);
+    ui.tap(233, 375);  // Gap between Large and Back.
+    assert(ui.screen == Screen::Size && ui.size == size);
+    ui.tap(233, 405);
+    assert(ui.screen == Screen::Settings && ui.language == 8 && ui.size == size);
   }
   ui.tap(210, 174);
   assert(ui.screen == Screen::WiFi);

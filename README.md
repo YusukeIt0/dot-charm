@@ -23,7 +23,7 @@ Press both buttons together to open settings. Either button can lead by up to 15
 
 Only a hold on blue alone starts the microphone. Taps and long touches on the home or conversation screen leave it off. The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
 
-The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. The device remembers the language and size. The keyboard, network names and clock share the same local font as the settings and conversation.
+The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. In **Language** and **Text size**, tap an option to save it or **Back** to return to Settings without changing the selection. The keyboard, network names and clock share the same local font as the settings and conversation.
 
 ## Conversation history
 
