@@ -1,0 +1,144 @@
+import SwiftUI
+
+struct Dashboard: View {
+    let version: String
+    let status: String
+    let watch: WatchContact
+    let settings: () -> Void
+
+    private var contact: String {
+        guard status == "connected" else { return "checking" }
+        switch watch {
+        case .recent: return "watchSeen"
+        case .silent: return "watchSilent"
+        case .unknown: return "watchUnknown"
+        }
+    }
+
+    private func row(_ icon: String, _ label: String, _ value: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).font(.system(size: 20)).foregroundStyle(Color.accentColor)
+                .frame(width: 26).accessibilityHidden(true)
+            Text(label).font(.system(size: 15, weight: .medium))
+            Spacer()
+            Text(value).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 18).frame(minHeight: 58)
+    }
+
+    var body: some View {
+        VStack(spacing: 22) {
+            HStack(spacing: 11) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Dot charm").font(.system(size: 23, weight: .semibold))
+                    HStack(spacing: 6) {
+                        if status == "checking" {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Circle().fill(status == "connected" ? Color.green : .orange).frame(width: 9, height: 9)
+                        }
+                        Text(textFor(status)).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button(action: settings) {
+                    Image(systemName: "gearshape").font(.system(size: 21)).frame(width: 38, height: 38)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    .accessibilityLabel(textFor("settings")).help(textFor("settings"))
+            }
+            VStack(spacing: 0) {
+                row("macbook", textFor("macApp"), version)
+                Divider().padding(.leading, 55)
+                row("stopwatch", "StopWatch", textFor(contact))
+            }.cardSurface()
+        }.padding(.horizontal, 26).padding(.top, 16).padding(.bottom, 32).frame(width: 466)
+    }
+}
+
+extension View {
+    func cardSurface() -> some View {
+        background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
+    }
+}
+
+struct SettingsPanel: View {
+    let canEdit: Bool
+    let stopped: Bool
+    let back, usb, edit, toggle, remove: () -> Void
+
+    private func row(_ icon: String, _ key: String, detail: Bool = true, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 17)).frame(width: 22)
+                    .foregroundStyle(key == "uninstall" ? Color.red : Color.accentColor)
+                Text(textFor(key)).font(.system(size: 15, weight: .medium))
+                Spacer()
+                if detail {
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                }
+            }.padding(.horizontal, 16).frame(minHeight: 42).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                HStack {
+                    Button(action: back) {
+                        Label(textFor("back"), systemImage: "chevron.left")
+                    }.buttonStyle(.link).keyboardShortcut(.cancelAction)
+                    Spacer()
+                }
+                Text(textFor("settings")).font(.system(size: 16, weight: .semibold))
+            }
+            VStack(spacing: 0) {
+                row("stopwatch", "watchSettings", usb)
+                if canEdit {
+                    Divider().padding(.leading, 49)
+                    row("link", "dotSettings", edit)
+                }
+            }.cardSurface()
+            VStack(spacing: 0) {
+                row(stopped ? "play.circle" : "pause.circle", stopped ? "resume" : "stop", detail: false, toggle)
+                Divider().padding(.leading, 49)
+                row("trash", "uninstall", detail: false, remove).foregroundStyle(.red)
+            }.cardSurface()
+        }.padding(.horizontal, 26).padding(.top, 8).padding(.bottom, 22).frame(width: 466)
+    }
+}
+
+struct Notice: View {
+    let icon, title, message, action: String
+    var destructive = false
+    var cancel: (() -> Void)?
+    let perform: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 10) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 43, height: 43).accessibilityHidden(true)
+                Text("Dot charm").font(.system(size: 21, weight: .semibold))
+            }
+            VStack(alignment: .leading, spacing: 17) {
+                Label(textFor(title), systemImage: icon)
+                    .font(.system(size: 17, weight: .semibold))
+                Text(textFor(message)).foregroundStyle(.secondary).lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(20).frame(maxWidth: .infinity, minHeight: 138, alignment: .leading).cardSurface()
+            HStack {
+                if let cancel {
+                    Button(textFor("cancel"), action: cancel).buttonStyle(.link).keyboardShortcut(.cancelAction)
+                }
+                Spacer()
+                Button(textFor(action), action: perform).controlSize(.large)
+                    .buttonStyle(.borderedProminent).tint(destructive ? .red : .accentColor)
+            }
+        }.padding(.horizontal, 26).padding(.top, 10).padding(.bottom, 22).frame(width: 466)
+    }
+}

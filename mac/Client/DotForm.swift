@@ -99,6 +99,9 @@ final class DotForm: ObservableObject {
     private var savedID: String?
     private var draftID = ""
     private var revision = UUID()
+    var onSaved: (() -> Void)?
+    var saving: Bool { step == .saving }
+
 
     init(store: any DotStore = DotKeychain(), status: DotStatus = .idle) {
         self.store = store
@@ -168,9 +171,16 @@ final class DotForm: ObservableObject {
         session.showPlugins(open)
     }
 
-    func edit() {
-        guard step == .saved, !session.status.active, let savedID else { return }
-        session.stop()
+    func edit(keyOnly: Bool = false) {
+        guard step == .saved, let savedID else { return }
+        if !session.status.active { session.stop() }
+        if keyOnly {
+            draftID = savedID
+            input = ""
+            issue = nil
+            step = .key
+            return
+        }
         input = savedID
         issue = nil
         step = .tunnel
@@ -213,6 +223,7 @@ final class DotForm: ObservableObject {
             draftID = ""
             input = ""
             step = .saved
+            onSaved?()
         } catch {
             guard current == revision else { return }
             issue = "dotSaveError"

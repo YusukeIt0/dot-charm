@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"time"
 
@@ -26,6 +25,7 @@ type petService struct {
 	capabilities atomic.Uint32
 	source       images
 	delivered    atomic.Bool
+	seen         atomic.Int64
 }
 
 func (s images) load(check bool) []byte {
@@ -59,14 +59,20 @@ func (s images) load(check bool) []byte {
 	return buf
 }
 func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if strings.HasPrefix(r.RequestURI, "/v1/voice/") && s.capabilities.Load()&2 != 0 {
-		s.voice.serve(w, r, s.source)
-		return
-	}
-	if r.Method != http.MethodGet || r.RequestURI != "/v1/pet" || r.ContentLength != 0 || r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
+	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+	if voiceRoute.MatchString(r.RequestURI) && s.capabilities.Load()&2 != 0 {
+		s.seen.Store(time.Now().Unix())
+		s.voice.serve(w, r, s.source)
+		return
+	}
+	if r.Method != http.MethodGet || r.RequestURI != "/v1/pet" || r.ContentLength != 0 {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	s.seen.Store(time.Now().Unix())
 	b := s.source.load(false)
 	w.Header().Set("Cache-Control", "no-store")
 	if b == nil {
@@ -200,10 +206,28 @@ func (s *petService) status() string {
 	return "waiting"
 }
 
+// A correctly authenticated request proves recent contact, not a permanent
+// connection. The watch normally checks its Pet every five minutes.
+func (s *petService) watchStatus(now time.Time) string {
+	if s == nil {
+		return ""
+	}
+	last := s.seen.Load()
+	if last == 0 {
+		return "unknown"
+	}
+	elapsed := now.Unix() - last
+	if elapsed < 0 || elapsed > 360 {
+		return "silent"
+	}
+	return "recent"
+}
+
 func (p *publication) update(e event) event {
 	if !p.refresh(e.State == "ready") && e.State == "ready" {
 		return event{State: "retry"}
 	}
 	e.Pet = p.service.status()
+	e.Watch = p.service.watchStatus(time.Now())
 	return e
 }

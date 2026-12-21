@@ -108,7 +108,12 @@ private struct Reply: Decodable {
     let Selection: String
 }
 
-enum SetupPage: Int { case network = 1, watch, dot }
+enum SetupPage: Int {
+    case network = 1, watch, dot, wifi, home, settings, welcome, interrupted, stopped, uninstall
+
+    var wizard: Bool { [.network, .watch, .dot, .wifi].contains(self) }
+    var step: Int { self == .wifi ? 2 : rawValue }
+}
 
 @MainActor
 final class Setup: ObservableObject {
@@ -122,17 +127,197 @@ final class Setup: ObservableObject {
     // A return visit must not require another USB inspection or a watch restart.
     private let defaults: UserDefaults
     private static let dotStarted = "DotSetupStarted"
+    private static let enabled = "ResumeDot"
+    private static let paired = "WatchSetupVerified"
+    private static let stopped = "ConnectionStopped"
+    var enabled: Bool { defaults.bool(forKey: Self.enabled) }
+    var stopped: Bool { defaults.bool(forKey: Self.stopped) }
+    var paired: Bool { defaults.bool(forKey: Self.paired) || defaults.bool(forKey: Self.dotStarted) }
+    private(set) var editing = false
+    private(set) var maintenance = false
+    private var pending: Task<Void, Never>?
+
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
     var canResumeDot: Bool { defaults.bool(forKey: Self.dotStarted) && !watch.busy }
 
+    // The network and Dot have independent lifetimes. Only a fresh, voice-enabled
+    // reply allows automatic Dot startup. A prior wizard visit is a bookmark.
+    func bind(_ network: Connection, _ dot: DotForm) {
+        network.onStage = { [weak self, weak dot] stage in
+            if let dot { self?.networkChanged(stage, dot) }
+        }
+        dot.session.onStatus = { [weak self, weak dot, weak network] status in
+            guard let self, let dot, network?.stage == .ready, !self.stopped else { return }
+            self.statusChanged(status, dot)
+        }
+        dot.onSaved = { [weak self, weak dot, weak network] in
+            guard let self, let dot else { return }
+            self.editing = false
+            // A replacement does not inherit the previous tunnel's consent.
+            self.defaults.set(false, forKey: Self.enabled)
+            dot.session.stop()
+            guard network?.stage == .ready, !self.stopped else { return }
+            self.openDot(dot, connect: true)
+        }
+        if stopped || (paired && !network.enabled) {
+            defaults.set(true, forKey: Self.stopped)
+            page = .stopped
+        } else if enabled && network.enabled {
+            page = .home
+        }
+    }
+
+    func networkChanged(_ stage: Stage, _ dot: DotForm) {
+        if stage != .ready {
+            pending?.cancel()
+            if dot.session.status.active { dot.session.stop() }
+            if !editing && !dot.saving { dot.clear() }
+            if !maintenance && !editing && !dot.saving && !stopped && page != .uninstall && page != .settings {
+                page = enabled && [.offline, .checking].contains(stage) ? .home : .network
+            }
+            return
+        }
+        guard !stopped, !editing, !dot.saving else { return }
+        if enabled {
+            if !maintenance && page != .settings && page != .uninstall { page = .home }
+            if !dot.session.status.active {
+                openDot(dot, connect: true)
+            }
+        } else if !maintenance && page == .network {
+            page = paired ? .interrupted : .watch
+        }
+    }
+
+    func statusChanged(_ status: DotStatus, _ dot: DotForm) {
+        if status == .confirmed {
+            let first = !enabled
+            defaults.set(true, forKey: Self.enabled)
+            if page == .dot && !editing { page = first ? .welcome : .home }
+        } else if status == .plugin && enabled && page == .home {
+            // Subscription expired. Reuse the installed plugin and offer the request.
+            page = .dot
+            dot.session.request()
+        } else if status == .request || status == .enableVoice || status == .plugin || status == .keyRejected || status == .failed {
+            if page == .home || page == .welcome { page = .dot }
+        }
+    }
+
+    func startOverNetwork(_ network: Connection) {
+        defaults.set(false, forKey: Self.stopped)
+        page = enabled ? .home : .network
+        network.reconnect()
+    }
+
+    func stop(_ network: Connection, _ dot: DotForm) {
+        guard !watch.busy, !dot.saving else { return }
+        pending?.cancel()
+        defaults.set(true, forKey: Self.stopped)
+        maintenance = false
+        editing = false
+        dot.clear()
+        dot.session.stop()
+        network.stop()
+        page = .stopped
+    }
+
+    func openDot(_ dot: DotForm, connect: Bool, edit: Bool = false) {
+        guard !stopped, canResumeDot, !dot.saving else { return }
+        pending?.cancel()
+        editing = edit
+        if !connect || edit { page = .dot }
+        pending = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            await dot.open()
+            guard let self, !Task.isCancelled, !self.stopped else { return }
+            if edit { dot.edit() }
+            else if connect && dot.step == .saved { await dot.connect() }
+            else if self.page == .home || self.page == .welcome { self.page = .dot }
+        }
+    }
+
+    static func statusLabel(_ stage: Stage, _ dot: DotStatus, stopped: Bool) -> String {
+        if stopped { return "stopped" }
+        if stage == .offline { return "offline" }
+        if stage == .ready && dot == .confirmed { return "connected" }
+        if stage == .ready && ![.starting, .waiting].contains(dot) { return "notConnected" }
+        return [.checking, .preparing, .ready].contains(stage) ? "checking" : "notConnected"
+    }
+
+    func dismiss(_ stage: Stage, _ dot: DotForm) {
+        guard !watch.busy, !dot.saving else { return }
+        if page == .dot && dot.step != .saved && !dot.session.status.active {
+            pending?.cancel()
+            dot.clear()
+        }
+        if !page.wizard || page == .dot || maintenance {
+            returnToMain(stage, dot)
+        }
+    }
+
+    func showSettings() {
+        guard !watch.busy, !editing, page != .settings, page != .uninstall else { return }
+        page = .settings
+    }
+
+    func leaveForUSB(_ dot: DotForm) {
+        guard !dot.saving, !watch.busy else { return }
+        if page == .dot && !dot.session.status.active {
+            pending?.cancel()
+            dot.clear()
+        }
+        showWatch(fromMenu: true)
+    }
+
+    func showUninstall() { if page == .settings { page = .uninstall } }
+    func cancelUninstall() { if page == .uninstall { page = .settings } }
+
+    func returnToMain(_ stage: Stage, _ dot: DotForm) {
+        guard !watch.busy, !dot.saving else { return }
+        maintenance = false
+        if editing {
+            pending?.cancel()
+            dot.clear()
+            editing = false
+        }
+        if stopped { page = .stopped }
+        else if stage == .ready && !enabled && dot.session.status.active {
+            page = .dot
+            if dot.step == .loading { openDot(dot, connect: false) }
+        }
+        else if enabled && stage == .ready {
+            if [.starting, .waiting, .confirmed].contains(dot.session.status) { page = .home }
+            else {
+                page = .dot
+                if dot.step == .loading { openDot(dot, connect: false) }
+            }
+        } else if enabled && [.offline, .checking].contains(stage) { page = .home }
+        else if stage == .ready { page = paired ? .interrupted : .watch }
+        else { page = .network }
+    }
+
+    func showWiFi() {
+        guard watch.verified || paired else { return }
+        defaults.set(true, forKey: Self.paired)
+        maintenance = false
+        page = .wifi
+    }
+
+    func continueSetup(_ dot: DotForm) {
+        if !canResumeDot { showWiFi(); return }
+        showDot()
+        openDot(dot, connect: true)
+    }
+
     func showDot() {
-        guard watch.verified || canResumeDot else { return }
+        guard (page == .wifi && paired) || watch.verified || canResumeDot else { return }
         defaults.set(true, forKey: Self.dotStarted)
         page = .dot
     }
 
     func showWatch(fromMenu: Bool = false) {
         // A deliberate menu visit offers a fresh Check. Back keeps the previous result.
+        if fromMenu { maintenance = page == .settings || enabled || stopped }
         let next = watch.onOpen(fromMenu: fromMenu)
         if next != watch {
             selection = ""
@@ -142,7 +327,7 @@ final class Setup: ObservableObject {
     }
 
     func showNetwork() {
-        if !watch.busy { page = .network }
+        if !watch.busy { maintenance = false; page = .network }
     }
 
     func start() {
@@ -191,6 +376,10 @@ final class Setup: ObservableObject {
             target = ports[0]
             selection = answer?.Selection ?? ""
             watch = answer?.State ?? .usbRetry
+            if watch.verified && !maintenance && page == .watch {
+                defaults.set(true, forKey: Self.paired)
+                showWiFi()
+            }
         }
     }
 

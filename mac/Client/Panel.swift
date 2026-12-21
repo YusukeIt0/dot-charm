@@ -31,6 +31,7 @@ struct ConnectionPanel: View {
     let usbAction: () -> Void
     let perform: () -> Void
     let register: () -> Void
+    var maintenance = false
     @State private var help = false
 
     private var messageKey: String {
@@ -54,8 +55,14 @@ struct ConnectionPanel: View {
                     .accessibilityHidden(true)
                 Text("Dot charm").font(.system(size: 23, weight: .semibold))
                 Spacer()
-                Text(verbatim: "\(page.rawValue) / 3")
-                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                Text(textFor(["macStep", "watchStep", "dotSettings"][page.step - 1]))
+                    .font(.callout).foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    ForEach(1...3, id: \.self) { n in
+                        Capsule().fill(n <= page.step ? Color.accentColor : Color.secondary.opacity(0.25))
+                            .frame(width: 14, height: 5)
+                    }
+                }.accessibilityLabel("\(page.step) / 3")
                 if page == .network || (page == .dot && dot.step.help != nil) {
                     Button { help.toggle() } label: {
                         Image(systemName: "questionmark.circle").font(.system(size: 17))
@@ -70,6 +77,18 @@ struct ConnectionPanel: View {
             }
             if page == .dot {
                 DotPanel(form: dot, session: dot.session, delivery: petDelivery, back: back)
+            } else if page == .wifi {
+                VStack(alignment: .leading, spacing: 13) {
+                    Label(textFor("watchWiFiTitle"), systemImage: "wifi")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text(textFor("watchWiFiGuide")).lineSpacing(5)
+                        .fixedSize(horizontal: false, vertical: true)
+                }.padding(18).frame(maxWidth: .infinity, alignment: .leading).cardSurface()
+                HStack {
+                    Button(textFor("back"), action: back).buttonStyle(.link)
+                    Spacer()
+                    Button(textFor("dotNext"), action: showDot).controlSize(.large).buttonStyle(.borderedProminent)
+                }
             } else if page == .watch {
                 HStack(spacing: 13) {
                     Image(systemName: "stopwatch").font(.system(size: 25, weight: .medium))
@@ -90,19 +109,19 @@ struct ConnectionPanel: View {
                         USBActivity()
                     }
                 }
-                .padding(18).frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
+                .padding(18).frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
                 .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
                 HStack {
-                    Button(textFor("back"), action: back).disabled(watch.busy)
+                    Button(textFor("back"), action: back).buttonStyle(.link).disabled(watch.busy)
                     Spacer()
                     if stage != .ready && (watch.verified || [.install, .blank, .update].contains(watch)) {
                         Button(textFor("network"), action: back).controlSize(.large)
                     } else if let label = watch.button {
-                        Button(textFor(label), action: usbAction).controlSize(.large)
+                        Button(textFor(label), action: usbAction).controlSize(.large).buttonStyle(.borderedProminent)
                     }
-                    if watch.verified && stage == .ready {
-                        Button(textFor("nextDot"), action: showDot)
+                    if watch.verified && stage == .ready && !maintenance {
+                        Button(textFor("watchWiFiTitle"), action: showDot)
                             .buttonStyle(.borderedProminent).controlSize(.large)
                     }
                 }
@@ -122,48 +141,117 @@ struct ConnectionPanel: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(18).frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)
+                .padding(18).frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
                 .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
 
                 HStack {
-                    Spacer()
-                    if stage.beforeSignIn {
-                        Button(textFor(stage == .idle ? "register" : "reopen"), action: register)
-                            .controlSize(.large)
-                    }
-                    if stage == .checking || stage == .preparing {
-                        Button(textFor(stage.action), action: perform).keyboardShortcut(.cancelAction)
+                    if !tailscale && stage == .idle {
+                        Button(textFor("loginExisting"), action: perform).buttonStyle(.link)
+                        Spacer()
+                        Button(textFor("registerNew"), action: register).controlSize(.large)
+                            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                     } else {
-                        Button(textFor(waitingForBrowser ? "refresh" : stage.action), action: perform)
-                            .controlSize(.large).buttonStyle(.borderedProminent)
-                            .keyboardShortcut(.defaultAction)
+                        if stage.beforeSignIn {
+                            Button(textFor(stage == .idle ? "register" : "reopen"), action: register)
+                                .controlSize(.large)
+                        }
+                        Spacer()
+                        if stage == .checking || stage == .preparing {
+                            Button(textFor(stage.action), action: perform).keyboardShortcut(.cancelAction)
+                        } else {
+                            Button(textFor(waitingForBrowser ? "refresh" : stage.beforeSignIn ? "loginService" : stage.action), action: perform)
+                                .controlSize(.large).buttonStyle(.borderedProminent)
+                                .keyboardShortcut(.defaultAction)
+                        }
                     }
                 }
             }
         }
         .padding(.horizontal, 28).padding(.bottom, 26).padding(.top, 15)
-        .frame(width: 454)
+        .frame(width: 466)
     }
 }
+
 struct Home: View {
     @ObservedObject var connection: Connection
     @ObservedObject var setup: Setup
     @ObservedObject var dot: DotForm
-    var body: some View {
-        ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
-                        watch: setup.watch, page: setup.page,
-                        waitingForBrowser: connection.waitingForBrowser, dot: dot, petDelivery: connection.petDelivery, percent: connection.percent,
-                        showDot: setup.showDot, back: {
-            if setup.page == .dot { setup.showWatch() } else { setup.showNetwork() }
-        }, usbAction: setup.perform, perform: {
-            if connection.stage == .ready { setup.showWatch() }
-            else { connection.perform() }
-        }) {
-            connection.register { NSWorkspace.shared.open($0) }
+    @ObservedObject var session: DotSession
+    let removal = AppRemoval()
+    @State private var removalFailed = false
+
+    private func main() { setup.returnToMain(connection.stage, dot) }
+    private func toggle() {
+        if setup.stopped { setup.startOverNetwork(connection) }
+        else { setup.stop(connection, dot) }
+    }
+
+    private func back() {
+        if setup.editing || setup.maintenance { main(); return }
+        switch setup.page {
+        case .dot:
+            if setup.enabled { main() }
+            else { setup.showWiFi() }
+        case .wifi: setup.showWatch()
+        default: setup.showNetwork()
         }
-        .task(id: setup.page) {
-            if setup.page == .dot { await dot.open() } else { dot.clear() }
+    }
+
+    var body: some View {
+        switch setup.page {
+        case .network, .watch, .dot, .wifi:
+            ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
+                watch: setup.watch, page: setup.page, waitingForBrowser: connection.waitingForBrowser,
+                dot: dot, petDelivery: connection.petDelivery, percent: connection.percent,
+                showDot: {
+                    if setup.page == .wifi {
+                        setup.showDot()
+                        setup.openDot(dot, connect: true)
+                    } else { setup.showWiFi() }
+                }, back: back, usbAction: setup.perform, perform: {
+                    if connection.stage == .ready {
+                        if setup.paired { setup.continueSetup(dot) } else { setup.showWatch() }
+                    } else if connection.stage == .checking || connection.stage == .preparing {
+                        setup.stop(connection, dot)
+                    } else { connection.perform() }
+                }, register: { connection.register { NSWorkspace.shared.open($0) } },
+                maintenance: setup.maintenance)
+        case .home:
+            if connection.stage == .offline {
+                Notice(icon: "wifi.slash", title: "offline", message: "autoRetry", action: "settings",
+                       perform: setup.showSettings)
+            } else {
+                Dashboard(version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
+                          status: Setup.statusLabel(connection.stage, session.status, stopped: setup.stopped),
+                          watch: connection.watchContact, settings: setup.showSettings)
+            }
+        case .settings:
+            SettingsPanel(canEdit: connection.stage == .ready && setup.canResumeDot,
+                          stopped: setup.stopped, back: main,
+                          usb: { setup.showWatch(fromMenu: true) },
+                          edit: { setup.openDot(dot, connect: false, edit: true) },
+                          toggle: toggle, remove: setup.showUninstall)
+        case .welcome:
+            Notice(icon: "checkmark.circle.fill", title: "welcome", message: "howToTalk",
+                   action: "begin", perform: main)
+        case .interrupted:
+            Notice(icon: "arrow.uturn.forward", title: "incomplete",
+                   message: setup.canResumeDot ? "dotNextStep" : "watchWiFiGuide", action: "continueSetup") {
+                setup.continueSetup(dot)
+            }
+        case .stopped:
+            Notice(icon: "pause.circle", title: "stopped", message: "manualOnly", action: "resume", perform: toggle)
+        case .uninstall:
+            Notice(icon: "trash", title: "removeTitle", message: "removeDetails", action: "uninstall",
+                   destructive: true, cancel: setup.cancelUninstall) {
+                guard !setup.watch.busy, !dot.saving else { return }
+                do {
+                    try removal.moveToTrash()
+                    setup.stop(connection, dot)
+                    NSApp.terminate(nil)
+                } catch { removalFailed = true }
+            }.alert(textFor("removeFailed"), isPresented: $removalFailed) {}
         }
     }
 }

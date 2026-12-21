@@ -8,29 +8,37 @@ Dot charm includes [Tailscale via tsnet](https://tailscale.com/docs/features/tsn
 
 The window checks for both Mac editions of Tailscale and common local daemon locations. This only changes the sign-in guidance. An installed app may have no account. Dot charm always checks the status of its own device and respects **Stop connection**.
 
-1. Open **Dot charm**. Under **Connect to Dot charm**, choose **Create account** if you are new to Tailscale. Register in your browser. When Tailscale asks you to add a device, return to Dot charm. If you already have an account, go straight to the next step.
-2. Choose **Sign in**. Use the same Tailscale account in your browser to connect this Mac.
+1. Open **Dot charm**. Under **Connect to Dot charm**, choose **Join Tailscale** if you are new to Tailscale. Register in your browser. When Tailscale asks you to add a device, return to Dot charm. If you already have an account, go straight to the next step.
+2. Choose **Sign in to Tailscale**. Use the same Tailscale account in your browser to connect this Mac.
 3. If prompted, choose **Open device list**. For [Tailnet Lock](https://tailscale.com/docs/features/tailnet-lock), verify the **dot-charm** entry for this Mac and sign it from a trusted signing device. For device approval, ask the network administrator to approve the entry. Dot charm continues automatically once the required checks pass.
 4. Choose **Review permissions** if prompted. Check the permissions, select **Enable Funnel** and return to Dot charm. **Check again** checks the connection without opening another page.
 5. Dot charm checks for [Whisper small](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small.bin) automatically. It verifies the exact model in common Whisper caches and local model folders under Application Support. It reads matching models in place. If needed, it downloads the multilingual model (488 MB). Wait for this to finish.
-6. When the Mac is ready, select **Set up StopWatch**. Use **Back** to return to the network screen.
+6. When the Mac is ready, the USB step opens automatically. Use **Back** to return to the network screen.
 
 If you share Tailscale with family or coworkers, open **?** on the permissions screen. The [default Funnel policy](https://tailscale.com/docs/features/tailscale-funnel#access-controls) also allows them to publish services from their own devices on the internet. If that scope is too broad, leave the setting unchanged and consult your network administrator.
 
 The app checks the device’s permission for HTTPS on port 443 and the availability of a certificate domain. Keep this Mac running. Dot charm uses a separate Funnel address so your watch can connect from another Wi-Fi network. Only a watch with the matching USB credentials can retrieve the image or send voice messages.
 
+## After setup
+
+The home window shows Dot status, the Mac app version and recent contact with the paired StopWatch. The watch usually checks in every five minutes. **Recently active** means an authenticated request reached this Mac within six minutes. A cached Pet alone cannot establish this. USB inspection is never part of opening this window.
+
+A successful voice-enabled reply allows automatic connection on the next launch. Dot charm verifies the new session before showing **Connected to Dot**. A previous visit to setup alone only allows **Continue setup**. If the subscription expires, send the request to your usual Dot again. **Stop connection** stays in effect until you choose **Resume connection**. Closing the window leaves the app running.
+
+Use the gear or the menu bar to open **Settings**. **Uninstall** asks for confirmation, stops the connection and moves the installed Mac app to the Trash. It preserves local settings, credentials, the model, recovery data and everything on the watch. It does not revoke remote accounts, keys, or the Tailscale device.
+
 ## Set up the StopWatch over USB
 
 Dot charm uses the Mac’s first preferred language at launch. The first USB installation uses the same language. If it is unsupported, both use English even when another preferred language is supported. You can change the watch language in **Settings → Language**. Updates keep the watch’s language, including the Japanese default on older installations.
 
-1. Connect one M5Stack StopWatch C152 with a USB data cable. Close other serial monitors. For a USB check or recovery, choose **Set up StopWatch** from the stopwatch menu in the Mac menu bar. You can inspect or restore the watch without signing in.
+1. Connect one M5Stack StopWatch C152 with a USB data cable. Close other serial monitors. For a USB check or recovery, choose **Settings → Set up or restore StopWatch** from the menu bar. During first setup use **Set up StopWatch**. You can inspect or restore the watch without signing in.
 2. Select **Check**. The device restarts during inspection. The timer shows elapsed time. A check can take more than a minute.
-3. Select **Install** or **Update** if offered. Keep the cable attached until the app confirms startup. The installer pairs this watch with the Mac automatically when the network is ready. A matching watch needs no write.
-4. When the app confirms startup or reports that no update was needed, select **Connect to Dot**.
+3. Select **Install firmware** or **Update** if offered. Keep the cable attached until the app confirms startup. The installer pairs this watch with the Mac automatically when the network is ready. A matching watch needs no write.
+4. On the watch, press yellow and blue together. Select **Wi-Fi**, join a 2.4 GHz network and check the connection. On the Mac, select **Next**.
 
-To check again with the same cable connected, choose **Set up StopWatch** from the menu bar and select **Check**. Only **Check** restarts the watch for inspection. It never writes firmware.
+To check again with the same cable connected, open the USB step again from the menu bar and select **Check**. Only **Check** restarts the watch for inspection. It never writes firmware.
 
-USB detection only identifies a candidate. The installer checks the ESP32-S3, flash capacity, PSRAM, protection status and flash contents. It recognizes the tested C152 factory image and the current dedicated Dot charm layout. It refuses unknown firmware, unsupported layouts, multiple candidates and ambiguous Pet data. A completely empty chip has no model information. Only select **Install** on a blank device if you have verified that it is an M5Stack C152.
+USB detection only identifies a candidate. The installer checks the ESP32-S3, flash capacity, PSRAM, protection status and flash contents. It recognizes the tested C152 factory image and the current dedicated Dot charm layout. It refuses unknown firmware, unsupported layouts, multiple candidates and ambiguous Pet data. A completely empty chip has no model information. Only select **Install firmware** on a blank device if you have verified that it is an M5Stack C152.
 
 Installation replaces the factory watch application. Updates transfer the existing Pet into a blank slot in the bundled application and preserve the settings and conversation partitions. Before writing, Dot charm checks the device identity again and verifies a full local recovery copy. It writes only the required sectors, verifies each payload and changes the partition table last when necessary. An existing bootloader stays in place.
 
@@ -40,25 +48,25 @@ If a write is interrupted, reconnect the same device to the same Mac, select **C
 
 Sign in with the personal OpenAI account you use for Dot. If sign-in lands on the OpenAI home page, return to Dot charm and select **Open OpenAI** again.
 
-1. In [Tunnels](https://platform.openai.com/settings/organization/tunnels), choose **Create tunnel**. Enter **Dot charm** for both **Name** and **Description**, then select **Create**. If you already have a private tunnel for Dot charm, reuse it. Click the copy icon (two overlapping squares) on the right of the **Dot charm** row. Return to Dot charm and choose **Paste** → **Next**.
-2. In [API keys](https://platform.openai.com/settings/organization/api-keys), choose **Create new secret key**. Keep **You** selected. The name is optional. Under **Project**, choose **Default project**. Choose the expiration that suits you.
+1. In [Tunnels](https://platform.openai.com/settings/organization/tunnels), choose **Create tunnel**. Enter **Dot charm** for both **Name** and **Description**, then select **Create**. If you already have a private tunnel for Dot charm, reuse it. Click the copy icon (two overlapping squares) on the right of the **Dot charm** row. Return to Dot charm and choose **Paste ID**.
+2. In [API keys](https://platform.openai.com/settings/organization/api-keys), choose **Create new secret key**. Keep **You** selected. The name is optional. Under **Project**, choose **Default project**. Choose the expiration that suits you. In Dot charm, select **Next** for the permissions.
 3. Scroll down to **Permissions** and choose **Restricted**. Under **Tunnels**, select **Use**. This also selects **Read**. Check that only these two permissions are selected, then choose **Create secret key**.
-4. Copy the key while it is visible. It appears only once. Return to Dot charm and choose **Paste** → **Save**.
+4. Copy the key while it is visible. It appears only once. Return to Dot charm and choose **Paste and save**.
 
 The **?** button gives help for the current field. If these options are missing, check [OpenAI tunnel permissions](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). Creating a tunnel requires **Manage** on your account. The runtime key does not need it.
 
-After starting this step, you can return from the menu bar using **Connect to Dot** without restarting the watch. To replace the key, choose **Edit ID and key**, keep the existing ID and paste the new key. Unsaved changes do not replace the saved pair.
+If setup was interrupted, use **Continue setup**. Once connected, use the gear → **Dot settings** to edit the ID and key. If the server rejects your key, **Replace key** keeps the existing tunnel ID. Unsaved changes do not replace the saved pair.
 
 ## Connect to Dot
 
 Use a private tunnel and a private plugin for your own account only. Keep Dot charm open on this Mac.
 
-1. After saving, choose **Connect to Dot**. The Mac starts the [OpenAI tunnel client](https://github.com/openai/tunnel-client) using the saved pair. No separate download or terminal is needed.
+1. After saving, the Mac starts the [OpenAI tunnel client](https://github.com/openai/tunnel-client) using the saved pair. No separate download or terminal is needed.
 2. Choose **Copy ID and open ChatGPT**. This copies only your tunnel ID. If you already connected the plugin, choose **Already added** and skip to step 5.
-3. In [Plugins](https://chatgpt.com/plugins), choose **Add** → **Add custom MCP server**. Name it **Dot charm**. Select **Tunnel** and paste the ID, even if the name is missing from the suggestions. Use **Copy ID again** on the Mac if needed. Never paste the API key into ChatGPT.
+3. In [Plugins](https://chatgpt.com/plugins), choose **Add** → **Add custom MCP server**. Name it **Dot charm**. Select **Tunnel** and paste the ID, even if the name is missing from the suggestions. Use **Copy ID again** on the Mac if needed. Never paste the API key into ChatGPT. Select **Next** in Dot charm to see the remaining steps.
 4. For this private tunnel, choose **No authentication** in the plugin form. The Mac authenticates the tunnel separately. Read the notice. If you agree, check the box and choose **Create as plugin** → **Connect to Dot charm**. Return to Dot charm and choose **Next**.
 5. Choose **Copy request**, paste it into your usual Dot conversation and send it. Review any permission request for the connection check. Once the conversation subscribes, the Mac sends one check automatically. An existing subscription skips setup. The request includes the current Dot’s Pet, when available.
-6. Connect the watch to Wi-Fi. Hold blue. When **Listening** appears, speak and release to send. Your words appear on the watch while Dot answers. Press yellow to cancel before releasing blue. Review any permission request for the answer tool in ChatGPT.
+6. Choose **Get started** when Dot replies. Keep the app running. On the watch, hold blue. When **Listening** appears, speak and release to send. Your words appear on the watch while Dot answers. Press yellow to cancel before releasing blue. Review any permission request for the answer tool in ChatGPT.
 
 Use the request from the app with just one trusted Dot. It covers the connection check and spoken questions in one subscription. If the app asks you to send the request again, copy it to that Dot and reconnect. If the plugin is missing the reply tool, [refresh its tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT before reconnecting. A custom Pet is optional.
 

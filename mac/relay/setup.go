@@ -20,6 +20,7 @@ type localNode interface {
 type event struct {
 	Percent int    `json:"percent,omitempty"`
 	State   string `json:"state"`
+	Watch   string `json:"watch,omitempty"`
 	Pet     string `json:"pet,omitempty"`
 	Link    string `json:"link,omitempty"`
 }

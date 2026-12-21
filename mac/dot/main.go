@@ -60,6 +60,8 @@ func main() {
 // The SDK and the MCP endpoint communicate over pipes in this process.
 // stdout carries fixed status words only. No local HTTP server is opened.
 func (b *bridge) run(ctx context.Context, cfg tunnel.Config, report func(string)) error {
+	denied := make(pollRejection, 1)
+	cfg.LogWriter = denied
 	commands, send := io.Pipe()
 	responses, reply := io.Pipe()
 	defer commands.Close()
@@ -84,6 +86,9 @@ func (b *bridge) run(ctx context.Context, cfg tunnel.Config, report func(string)
 	select {
 	case <-ctx.Done():
 		return nil
+	case <-denied:
+		report("keyRejected")
+		return rejected
 	case <-shutdown:
 		return rejected
 	case <-done:
@@ -104,6 +109,9 @@ func (b *bridge) run(ctx context.Context, cfg tunnel.Config, report func(string)
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-denied:
+			report("keyRejected")
+			return rejected
 		case <-shutdown:
 			return rejected
 		case <-done:
@@ -157,4 +165,31 @@ func (s *checkSession) advance(b *bridge, report func(string)) error {
 		s.last = next
 	}
 	return nil
+}
+
+// The embedded SDK exposes only Ready and Done. Its pinned slog text writer
+// also receives the HTTP status of a failed poll. Consume just two fields
+// in memory. Never store, print or forward the log line or the server text.
+// Unknown formats fall back to ordinary connection failure.
+type pollRejection chan struct{}
+
+var logFields = regexp.MustCompile(`(?:^| )([a-zA-Z0-9_.-]+)=("(?:[^"\\]|\\.)*"|[^ "]+)`)
+
+func (p pollRejection) Write(line []byte) (int, error) {
+	poll, denied := false, false
+	for _, field := range logFields.FindAllSubmatch(line, -1) {
+		switch string(field[1]) {
+		case "msg":
+			poll = string(field[2]) == `"poll failed; backing off"`
+		case "status_code":
+			denied = string(field[2]) == "401"
+		}
+	}
+	if poll && denied {
+		select {
+		case p <- struct{}{}:
+		default:
+		}
+	}
+	return len(line), nil
 }

@@ -4,7 +4,7 @@ import Darwin
 
 // Only fixed status messages may cross the helper's output pipe.
 enum DotSignal: String {
-    case setup, waiting, confirmed, enableVoice
+    case setup, waiting, confirmed, enableVoice, keyRejected
 
     // FileHandle.bytes can serialize reads behind the idle network helper.
     // Give this pipe its own reader. Only complete, known lines reach the UI.
@@ -42,9 +42,12 @@ enum DotStatus: String, CaseIterable {
     case enableVoice = "enableVoice"
     case request = "dotRequest", waiting = "dotWaiting", confirmed = "dotConfirmed", failed = "dotFailed"
 
-    var active: Bool { self != .idle && self != .failed }
+    case keyRejected = "keyRejected"
+
+    var active: Bool { self != .idle && self != .failed && self != .keyRejected }
 
     func receiving(_ signal: DotSignal) -> Self {
+        if active && signal == .keyRejected { return .keyRejected }
         switch (self, signal) {
         case (.starting, .setup), (.waiting, .setup), (.confirmed, .setup), (.enableVoice, .setup): return .plugin
         case (.starting, .waiting), (.plugin, .waiting), (.request, .waiting): return .waiting
@@ -57,7 +60,10 @@ enum DotStatus: String, CaseIterable {
 
 @MainActor
 final class DotSession: ObservableObject {
-    @Published private(set) var status: DotStatus
+    @Published private(set) var status: DotStatus {
+        didSet { if oldValue != status { onStatus?(status) } }
+    }
+    var onStatus: ((DotStatus) -> Void)?
     @Published private(set) var opened = false
     @Published private(set) var copied = false
     static let plugins = URL(string: "https://chatgpt.com/plugins")!
@@ -132,6 +138,11 @@ final class DotSession: ObservableObject {
     func receive(_ signal: DotSignal) {
         let next = status.receiving(signal)
         guard next != .failed else { fail(); return }
+        if next == .keyRejected {
+            stop()
+            status = next
+            return
+        }
         watchdog?.cancel()
         if next == .plugin { opened = false; copied = false }
         status = next
