@@ -1,0 +1,156 @@
+import AppKit
+import Combine
+import IOKit
+
+enum Tailscale {
+    static let apps = ["io.tailscale.ipn.macsys", "io.tailscale.ipn.macos"]
+    static let daemons = ["/opt/homebrew/bin/tailscaled", "/usr/local/bin/tailscaled",
+                          "/opt/homebrew/sbin/tailscaled", "/usr/local/sbin/tailscaled"]
+
+    // Presence is a hint for sign-in, never proof of enrollment or permission.
+    static func installed(application: (String) -> Bool, executable: (String) -> Bool) -> Bool {
+        apps.contains(where: application) || daemons.contains(where: executable)
+    }
+
+    @MainActor static func discover() -> Bool {
+        let files = FileManager.default
+        return installed(application: { id in
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return false }
+            return files.fileExists(atPath: url.path)
+        }, executable: files.isExecutableFile(atPath:))
+    }
+}
+
+struct USBPort: Equatable {
+    let path: String
+    let entry: UInt64
+
+    static func connected() -> [USBPort] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOSerialBSDClient"),
+                                           &iterator) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+        var ports: [USBPort] = []
+        while true {
+            let service = IOIteratorNext(iterator)
+            if service == 0 { break }
+            defer { IOObjectRelease(service) }
+            func property(_ name: String) -> Any? {
+                IORegistryEntrySearchCFProperty(service, kIOServicePlane, name as CFString,
+                    kCFAllocatorDefault, UInt32(kIORegistryIterateRecursively | kIORegistryIterateParents))
+            }
+            var id: UInt64 = 0
+            guard let device = property("IOCalloutDevice") as? String, device.hasPrefix("/dev/cu.usbmodem"),
+                  property("idVendor") as? Int == 0x303a, property("idProduct") as? Int == 0x1001,
+                  IORegistryEntryGetRegistryEntryID(service, &id) == KERN_SUCCESS else { continue }
+            ports.append(USBPort(path: device, entry: id))
+        }
+        return ports
+    }
+}
+
+enum WatchStage: String, Decodable, CaseIterable {
+    case unplugged, multiple, detected, inspecting, install, blank, update, current
+    case writing, installed, unsupported, usbRetry, recover, restoring, restored
+
+    static func detect(_ count: Int) -> WatchStage {
+        count == 0 ? .unplugged : count == 1 ? .detected : .multiple
+    }
+
+    var busy: Bool { self == .inspecting || self == .writing || self == .restoring }
+    var button: String? {
+        switch self {
+        case .detected, .restored: return "inspectUSB"
+        case .usbRetry: return "again"
+        case .install, .blank: return "installUSB"
+        case .update: return "updateUSB"
+        case .recover: return "restoreUSB"
+        default: return nil
+        }
+    }
+}
+
+private struct Reply: Decodable {
+    let State: WatchStage
+    let Selection: String
+}
+
+@MainActor
+final class Setup: ObservableObject {
+    @Published private(set) var tailscale = false
+    @Published private(set) var watch: WatchStage = .unplugged
+    private var target: USBPort?
+    private var selection = ""
+    private var timer: AnyCancellable?
+
+    func start() {
+        poll()
+        timer = Timer.publish(every: 2, on: .main, in: .common).autoconnect().sink { [weak self] _ in
+            self?.poll()
+        }
+    }
+
+    private func poll() {
+        let found = Tailscale.discover()
+        if tailscale != found { tailscale = found }
+        guard !watch.busy else { return }
+        let ports = USBPort.connected()
+        let next = ports.count == 1 ? ports[0] : nil
+        if next != target || next == nil && watch != .detect(ports.count) {
+            selection = ""
+            target = next
+            watch = .detect(ports.count)
+        }
+    }
+
+    func perform() {
+        guard watch.button != nil, let port = target else { return }
+        guard USBPort.connected() == [port] else { poll(); return }
+        let action: String
+        switch watch {
+        case .install, .blank, .update, .recover:
+            guard !selection.isEmpty else { watch = .usbRetry; return }
+            action = watch.rawValue
+            watch = watch == .recover ? .restoring : .writing
+        default:
+            action = "inspect"
+            watch = .inspecting
+        }
+        let token = selection
+        Task {
+            let answer = await Task.detached {
+                Self.run(port: port.path, action: action, selection: token)
+            }.value
+            let ports = USBPort.connected()
+            guard ports.count == 1, ports[0].path == port.path else {
+                watch = .unplugged
+                target = nil
+                poll()
+                return
+            }
+            target = ports[0]
+            selection = answer?.Selection ?? ""
+            watch = answer?.State ?? .usbRetry
+        }
+    }
+
+    nonisolated private static func run(port: String, action: String, selection: String) -> Reply? {
+        let process = Process()
+        process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/charm-watch")
+        process.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
+        let input = Pipe(), output = Pipe()
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do {
+            let payload = try JSONEncoder().encode(["Port": port, "Action": action, "Selection": selection])
+            try process.run()
+            try input.fileHandleForWriting.write(contentsOf: payload)
+            try input.fileHandleForWriting.close()
+            let response = output.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus == 0 else { return nil }
+            return try JSONDecoder().decode(Reply.self, from: response)
+        } catch { return nil }
+    }
+}

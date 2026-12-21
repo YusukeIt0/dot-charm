@@ -15,8 +15,10 @@
 #include <esp32s3/rom/miniz.h>
 
 using charm::Screen;
+extern "C" const uint32_t charm_atlas_bytes;
 
 namespace {
+bool petAvailable() { return charm_atlas_bytes == 13 * 192 * 208 * 2; }
 charm::Interface ui;
 M5Canvas frame(&M5.Display);
 Preferences prefs;
@@ -92,7 +94,7 @@ void label(int index, int x, int y, uint16_t fg = TFT_WHITE, uint16_t bg = TFT_B
 }
 
 void companion(int y, int width, int pose) {
-  if (!hasPet) {
+  if (!petAvailable()) {
     int radius = width / 4;
     frame.fillCircle(center, y, radius, mint);
     for (int side : {-1, 1}) frame.fillCircle(center + side * radius / 3, y, radius / 10, ink);
@@ -949,7 +951,7 @@ void loop() {
     if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
     if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
-      M5.Touch.isEnabled(), persistent, hasPet,
+      M5.Touch.isEnabled(), persistent, petAvailable(),
       static_cast<int>(ui.screen), clockSet ? "set" : "unset", int(device::link), int(device::sync));
     reported = now;
   }

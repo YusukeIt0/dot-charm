@@ -35,6 +35,21 @@ class BuildChecks(unittest.TestCase):
         self.app.write_bytes(b"\xe9" + identity)
         self.sprite.write_bytes(b"")
 
+    def test_installer_reserves_a_blank_slot_without_packaging_private_art(self):
+        target = self.root / "other-build/installer"
+        target.mkdir(parents=True)
+        (target / "partitions.bin").write_bytes(self.table.read_bytes())
+        self.sprite.write_bytes(b"private companion")
+        image = target / "firmware.bin"
+        body = self.app.read_bytes() + b"DotCharm/Atlas1:" + bytes(4 + 13 * 192 * 208 * 2)
+        image.write_bytes(body)
+        with redirect_stdout(StringIO()):
+            check_build(self.root, installer=True, build_root=target.parent)
+        for bad in (body[:-1] + b"x", body + self.sprite.read_bytes(), body + b"DotCharm/Atlas1:"):
+            image.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError, "blank installer"):
+                check_build(self.root, installer=True, build_root=target.parent)
+
     def test_settings_are_outside_all_write_ranges(self):
         with redirect_stdout(StringIO()):
             parts = check_build(self.root)

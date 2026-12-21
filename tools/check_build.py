@@ -17,8 +17,8 @@ LAYOUT = [
 ]
 
 
-def check_build(root=ROOT):
-    build = root / ".pio/build/stopwatch"
+def check_build(root=ROOT, *, installer=False, build_root=None):
+    build = (build_root or root / ".pio/build") / ("installer" if installer else "stopwatch")
     table = (build / "partitions.bin").read_bytes()
     font = (root / ".runtime/font.bin").read_bytes()
     app = (build / "firmware.bin").read_bytes()
@@ -34,7 +34,11 @@ def check_build(root=ROOT):
         raise ValueError("Invalid application or font size")
     if sha256(font[16:]).digest()[:16] != font[:16] or font[:16] not in app:
         raise ValueError("Font does not match firmware. Clean and rebuild.")
-    if sprite and sprite not in app:
+    if installer:
+        marker = b"DotCharm/Atlas1:"
+        if app.count(marker) != 1 or marker + bytes(4 + 13 * 192 * 208 * 2) not in app or (sprite and sprite in app):
+            raise ValueError("Expected a blank installer sprite slot")
+    elif sprite and sprite not in app:
         raise ValueError("Sprite does not match firmware. Clean and rebuild.")
     print(f"Dedicated layout OK: {len(app)} application + {len(font)} font bytes")
     return [(APP, app), (FONT, font), (TABLE, table)]
