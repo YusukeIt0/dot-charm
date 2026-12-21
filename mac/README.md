@@ -76,15 +76,23 @@ Use a private tunnel and a private plugin for your own account only. Keep Dot ch
 
 Use the request from the app with just one trusted Dot. It covers the connection check and spoken questions in one subscription. If the app asks you to send the request again, copy it to that Dot and reconnect. If the plugin is missing the reply tool, [refresh its tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT before reconnecting. A custom Pet is optional.
 
-The first check asks for the original Pet sheet in the same reply. The subscriber must check its profile and the source Pet. The Mac compares the two reported IDs before downloading the [private file](https://developers.openai.com/plugins/reference#define-file-inputs). Matching IDs are the subscriber’s report. The Mac cannot independently verify who owns an image. A desktop selection alone is insufficient. If Dot cannot supply a custom Pet, the watch keeps its existing face.
+The first check asks for the original Pet sheet in the same reply. The subscriber must check its profile and the source Pet. The Mac compares the two reported IDs before downloading the [private file](https://developers.openai.com/plugins/reference#define-file-inputs). Matching IDs are the subscriber’s report. The Mac cannot independently verify who owns an image. A desktop selection alone is insufficient. If Dot cannot verify a Pet, the watch keeps its existing face.
 
-The helper accepts PNG and WebP sheets up to 8 MiB from supported OpenAI file hosts over HTTPS. It keeps the 13 converted frames in memory for the current connection, including while the watch is offline. It discards them on a new check, unsubscribe, subscription expiry or helper exit. It never saves image links, Pet IDs or the original file.
+The helper accepts PNG and WebP sheets up to 8 MiB from supported OpenAI file hosts over HTTPS. It keeps the 13 converted frames in memory for the current connection, including while the watch is offline. It discards them on a new connection, unsubscribe, subscription expiry or helper exit. It never saves image links, Pet IDs or the original file.
 
 If the watch is already on Wi-Fi, leave Dot charm running and wait for your Pet. The first connection can take [up to ten minutes](https://tailscale.com/kb/1223/funnel#dns-propagation). If the watch needs Wi-Fi, open **How to connect to Wi-Fi** and press the yellow and blue buttons together on the watch. Tap **Wi-Fi**, choose a 2.4 GHz network, enter the password if asked and tap **Join**. Check for **Connected** on the watch. Once the watch has internet access and a valid clock, it retrieves the image automatically. The Mac confirms delivery after the watch checks back with its saved image. A successful Dot reply alone does not confirm delivery.
 
 Closing the window keeps the helper running. Stopping the connection or quitting the app stops the helper. To reconnect, open **Connect to Dot** from the menu bar and choose **Connect to Dot**. To remove access, cancel the subscription in ChatGPT and remove the private plugin. Stopping the helper alone leaves your saved settings intact.
 
 The API key and ID stay together in the Mac’s Keychain. The app passes them to the bundled helper through a private pipe. The helper uses the key only with OpenAI. It passes converted frames to the network helper through a local socket. The paired watch sends audio to this Mac. Only the transcript is included in the Dot event. The answer tool accepts one reply per pending request. ChatGPT may retain these messages in the subscribed conversation. The local subscription record includes the callback and signing material, scoped to the tunnel under `~/Library/Application Support/Dot charm/Dot`. A check expires after five minutes. A subscription expires within 24 hours unless refreshed. Expired records are removed on the next access. Do not share this directory.
+
+## Update Pet
+
+Change the Pet in your connected Dot first. In the Mac app choose **Settings → Update Pet → Update Pet**. Cancel leaves the watch alone. Keep the Mac running and the watch on Wi-Fi. You can go back home while the watch is offline. Open **Update Pet** again to check progress.
+
+The existing [subscription](https://developers.openai.com/plugins/build/mcp-events) supports a single request at connection or on demand. We found no documented change notification for the connected Dot’s Pet. There is no recurring message to Dot. A reply can take up to five minutes. A connected watch normally checks in within another five minutes, then confirms the saved image. The Mac waits for a fresh matching digest even for an unchanged Pet.
+
+Only an explicit standard-avatar reply selects the mint face. A missing or invalid image keeps the last good face. An unchanged image skips rewriting flash. The watch uses the same paired connection, two cache slots and image format as before. No firmware install, file import or new subscription is needed.
 
 ## Privacy and recovery
 

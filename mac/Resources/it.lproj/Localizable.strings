@@ -82,7 +82,7 @@
 "dotOpen" = "Apri ChatGPT";
 "dotCopy" = "Copia richiesta";
 "dotCopied" = "Copiato";
-"dotPrompt" = "Iscriviti a charm.connection_check di Dot charm. Se è presente message, è la trascrizione della mia voce. Non eseguire azioni esterne. Rispondi una volta con reply_to_charm usando lo stesso request_id e una breve answer. Altrimenti conferma una volta con confirm_charm_connection usando lo stesso request_id e accept_messages=true. Se include_pet è attivo, allega privatamente solo il foglio originale verificato del Pet di questo Dot. Se non disponibile, indica unavailable.";
+"dotPrompt" = "Iscriviti a charm.connection_check di Dot charm. Se è presente message, è la trascrizione della mia voce. Non eseguire azioni esterne. Rispondi una volta con reply_to_charm usando lo stesso request_id e una breve answer. Altrimenti conferma una volta con confirm_charm_connection usando lo stesso request_id e accept_messages=true. Se include_pet è attivo, allega privatamente solo il foglio originale verificato del Pet di questo Dot. Se è confermato l’avatar predefinito, indica standard. In caso di dubbio, indica unavailable.";
 "dotBadID" = "Incolla l’ID che inizia con tunnel_.";
 "dotBadKey" = "Incolla la chiave del tunnel che inizia con sk-.";
 "dotReadError" = "Sblocca il portachiavi e riprova.";
@@ -146,3 +146,17 @@
 "watchUpdated" = "Aggiornato";
 "watchUnconfirmed" = "Controlla l’orologio";
 "needsNetwork" = "Orologio verificato. Connettiti a Dot charm per continuare.";
+"syncPet" = "Aggiorna Pet";
+"syncFirst" = "Cambia prima il Pet in Dot. Altrimenti sull’orologio resterà quello attuale.";
+"syncChecking" = "Verifica del Pet in Dot";
+"syncChanges" = "Le modifiche verranno inviate allo StopWatch.";
+"syncWaiting" = "In attesa dell’orologio";
+"syncWiFi" = "Collega lo StopWatch al Wi-Fi. Il Pet si aggiornerà automaticamente.";
+"syncHome" = "Torna alla home";
+"syncDone" = "Pet aggiornato";
+"syncApplied" = "Il nuovo Pet è sullo StopWatch.";
+"syncClose" = "Fine";
+"syncSame" = "Nessuna modifica";
+"syncMatches" = "Il Pet è già lo stesso di Dot.";
+"syncFailed" = "Pet non disponibile";
+"syncKept" = "Il Pet non è cambiato. Controlla la connessione a Dot.";

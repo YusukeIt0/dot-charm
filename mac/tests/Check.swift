@@ -20,6 +20,11 @@ struct Check {
         let first = await reader.next()
         let second = await reader.next()
         precondition(first == .setup && second == .waiting)
+        try dot.fileHandleForWriting.write(contentsOf: Data("fetchPet\npetWaiting\npetDone\npetSame\npetFailed\n".utf8))
+        for expected in [DotSignal.fetchPet, .petWaiting, .petDone, .petSame, .petFailed] {
+            let value = await reader.next()
+            precondition(value == expected)
+        }
         try dot.fileHandleForWriting.write(contentsOf: Data("unknown\nconfirmed\n".utf8))
         let invalid = await reader.next()
         precondition(invalid == nil)
@@ -60,6 +65,7 @@ struct Check {
             keys.formUnion(["incomplete", "dotNextStep", "continueSetup", "welcome", "howToTalk"])
             keys.formUnion(["begin", "keyRejected", "replaceKey", "idTitle", "keyTitle"])
             keys.formUnion(["loginExisting", "registerNew", "loginService", "uninstall", "removeTitle"])
+            keys.formUnion(["syncPet", "syncFirst", "syncChecking", "syncChanges", "syncWaiting", "syncWiFi", "syncHome", "syncDone", "syncApplied", "syncClose", "syncSame", "syncMatches", "syncFailed", "syncKept"])
             keys.formUnion(["watchInstall", "watchConfirm", "watchUpdating", "watchUpdated", "watchUnconfirmed"])
             keys.formUnion(["macAvailable", "macUpdate", "macConfirm", "macKeep", "macRestart"])
             keys.formUnion(["macInstalling", "macCurrent", "macFailed", "macIncompatible"])
@@ -84,7 +90,7 @@ struct Check {
             precondition(plugin[5].contains("Dot charm"))
             precondition(labels["dotCopyOpen"]!.contains("ChatGPT") && labels["dotCopyOpen"]!.contains("ID"))
             precondition(labels["dotRecopy"]!.contains("ID"))
-            precondition(["charm.connection_check", "confirm_charm_connection", "request_id", "include_pet", "Pet", "unavailable", "accept_messages", "reply_to_charm"].allSatisfy {
+            precondition(["charm.connection_check", "confirm_charm_connection", "request_id", "include_pet", "Pet", "standard", "unavailable", "accept_messages", "reply_to_charm"].allSatisfy {
                 labels["dotPrompt"]!.contains($0)
             })
             precondition(!labels["dotPrompt"]!.contains("sk-"))

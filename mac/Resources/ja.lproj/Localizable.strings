@@ -82,7 +82,7 @@
 "dotOpen" = "ChatGPTを開く";
 "dotCopy" = "依頼文をコピー";
 "dotCopied" = "コピーしました";
-"dotPrompt" = "Dot charm の charm.connection_check を購読して。message があれば私の音声の文字起こしです。外部操作はせず、同じ request_id と短い回答 answer を reply_to_charm で一度だけ返して。message がない接続確認は同じ request_id と accept_messages=true を使い confirm_charm_connection で一度だけ返信して。include_pet が有効なら、このDotのPetと確認できた元画像だけ非公開で添付して。添付できなければ unavailable で返して。";
+"dotPrompt" = "Dot charm の charm.connection_check を購読して。message があれば私の音声の文字起こしです。外部操作はせず、同じ request_id と短い回答 answer を reply_to_charm で一度だけ返して。message がない接続確認は同じ request_id と accept_messages=true を使い confirm_charm_connection で一度だけ返信して。include_pet が有効なら、このDotのPetと確認できた元画像だけ非公開で添付して。標準に戻したと確認できたら standard、確認できなければ unavailable で返して。";
 "dotBadID" = "tunnel_ で始まるIDを貼り付けてください。";
 "dotBadKey" = "sk- で始まるトンネル用のキーを貼り付けてください。";
 "dotReadError" = "キーチェーンを開けません。ロックを解除して再試行してください。";
@@ -146,3 +146,17 @@
 "watchUpdated" = "更新しました";
 "watchUnconfirmed" = "本体を確認してください";
 "needsNetwork" = "本体を確認しました。Dot charmと接続してください。";
+"syncPet" = "Petを更新";
+"syncFirst" = "先にDotでPetを変更してください。変更していない場合は、今のPetのままです。";
+"syncChecking" = "DotのPetを確認中";
+"syncChanges" = "変更があれば、StopWatchに送ります。";
+"syncWaiting" = "本体への反映を待っています";
+"syncWiFi" = "StopWatchをWi-Fiにつなぐと、新しいPetを自動で反映します。";
+"syncHome" = "ホームに戻る";
+"syncDone" = "Petを更新しました";
+"syncApplied" = "新しいPetをStopWatchに反映しました。";
+"syncClose" = "完了";
+"syncSame" = "Petに変更はありません";
+"syncMatches" = "今のPetがDotと同じです。";
+"syncFailed" = "Petを取得できませんでした";
+"syncKept" = "今のPetはそのままです。Dotとの接続を確認してください。";

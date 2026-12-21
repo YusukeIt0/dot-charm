@@ -4,7 +4,7 @@ import Darwin
 
 // Only fixed status messages may cross the helper's output pipe.
 enum DotSignal: String {
-    case setup, waiting, confirmed, enableVoice, keyRejected
+    case setup, waiting, confirmed, enableVoice, keyRejected, fetchPet, petWaiting, petDone, petSame, petFailed
 
     // FileHandle.bytes can serialize reads behind the idle network helper.
     // Give this pipe its own reader. Only complete, known lines reach the UI.
@@ -58,11 +58,33 @@ enum DotStatus: String, CaseIterable {
     }
 }
 
+enum PetSync: CaseIterable {
+    case confirm, checking, waiting, done, same, failed
+}
+
 @MainActor
 final class DotSession: ObservableObject {
     @Published private(set) var status: DotStatus {
         didSet { if oldValue != status { onStatus?(status) } }
     }
+    @Published private(set) var petSync: PetSync = .confirm
+
+    // Ignore an older watch acknowledgement already queued in the pipe
+    // until the helper has consumed the new request.
+    private var awaitingPetStart = false
+    func syncPet() {
+        guard status == .confirmed, petSync != .checking else { return }
+        guard let input else { petSync = .failed; return }
+        petSync = .checking
+        awaitingPetStart = true
+        do { try input.fileHandleForWriting.write(contentsOf: Data("refresh-pet\n".utf8)) }
+        catch { awaitingPetStart = false; petSync = .failed }
+    }
+
+    func resetPetResult() {
+        if [.done, .same, .failed].contains(petSync) { petSync = .confirm }
+    }
+
     var onStatus: ((DotStatus) -> Void)?
     @Published private(set) var opened = false
     @Published private(set) var copied = false
@@ -83,6 +105,8 @@ final class DotSession: ObservableObject {
         input = nil
         if let process, process.isRunning { process.terminate() }
         process = nil
+        awaitingPetStart = false
+        petSync = .confirm
         status = .idle
         opened = false
         copied = false
@@ -136,7 +160,23 @@ final class DotSession: ObservableObject {
     }
 
     func receive(_ signal: DotSignal) {
+        switch signal {
+        case .fetchPet:
+            awaitingPetStart = false
+            return
+        case .petWaiting, .petDone, .petSame, .petFailed:
+            guard !awaitingPetStart, status == .confirmed, petSync == .checking || petSync == .waiting else { return }
+            switch signal {
+            case .petWaiting: petSync = .waiting
+            case .petDone: petSync = .done
+            case .petSame: petSync = .same
+            default: petSync = .failed
+            }
+            return
+        default: break
+        }
         let next = status.receiving(signal)
+        if next != .confirmed { petSync = .confirm }
         guard next != .failed else { fail(); return }
         if next == .keyRejected {
             stop()

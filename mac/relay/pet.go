@@ -30,7 +30,9 @@ type petService struct {
 	started      time.Time
 }
 
-func (s images) load(check bool) []byte {
+func (s images) load(check bool) []byte { return s.read(check, "") }
+
+func (s images) read(check bool, tag string) []byte {
 	c, err := net.DialTimeout("unix", string(s), time.Second)
 	if err != nil {
 		return nil
@@ -41,7 +43,14 @@ func (s images) load(check bool) []byte {
 	if check {
 		op, n = '?', 1
 	}
-	if _, e := c.Write([]byte{op}); e != nil {
+	query := []byte{op}
+	if !check && len(tag) == 66 && tag[0] == '"' && tag[65] == '"' {
+		digest, err := hex.DecodeString(tag[1:65])
+		if err == nil && hex.EncodeToString(digest) == tag[1:65] {
+			query = append([]byte{'M'}, digest...)
+		}
+	}
+	if _, e := c.Write(query); e != nil {
 		return nil
 	}
 	buf := make([]byte, n)
@@ -76,7 +85,7 @@ func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.seen.Store(time.Now().Unix())
 	s.updates.report(w, r, time.Now())
-	b := s.source.load(false)
+	b := s.source.read(false, r.Header.Get("If-None-Match"))
 	w.Header().Set("Cache-Control", "no-store")
 	if b == nil {
 		w.WriteHeader(http.StatusNoContent)

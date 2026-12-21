@@ -93,6 +93,13 @@ func TestPairedPetTransfer(t *testing.T) {
 			}
 			var op [1]byte
 			if _, e = io.ReadFull(c, op[:]); e == nil {
+				if op[0] == 'M' {
+					var saved [32]byte
+					if _, err := io.ReadFull(c, saved[:]); err != nil || saved != digest {
+						c.Close()
+						continue
+					}
+				}
 				if op[0] == '?' {
 					c.Write([]byte{1})
 				} else {
