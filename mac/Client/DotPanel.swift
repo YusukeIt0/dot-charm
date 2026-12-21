@@ -83,6 +83,18 @@ struct DotPanel: View {
                         .lineSpacing(session.status == .plugin ? 4 : 0)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // A Dot reply reaches this Mac even when the watch is offline.
+                if session.status == .confirmed {
+                    Divider()
+                    Label {
+                        Text(textFor("watchWiFiTitle")).fontWeight(.semibold)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "wifi").foregroundStyle(Color.accentColor)
+                    }
+                    Text(textFor("watchWiFiGuide"))
+                        .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                }
                 if session.status == .plugin, let issue = form.issue {
                     Text(textFor(issue)).foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)

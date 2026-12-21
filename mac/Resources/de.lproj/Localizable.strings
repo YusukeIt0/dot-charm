@@ -72,7 +72,9 @@
 "dotCopyError" = "ID konnte nicht kopiert werden. Versuche es erneut.";
 "dotRequest" = "Anfrage kopieren und an deinen Dot senden.\nBestätige die Anfrage, falls du gefragt wirst.";
 "dotWaiting" = "Warten auf Dot …";
-"dotConfirmed" = "Dot hat geantwortet.";
+"dotConfirmed" = "Dieser Mac hat die Antwort von Dot erhalten.";
+"watchWiFiTitle" = "Falls die Uhr keine Wi-Fi-Verbindung hat";
+"watchWiFiGuide" = "Drücke Gelb und Blau an der Uhr gleichzeitig.\nWähle unter Wi-Fi ein 2,4-GHz-Netz.\nGib ggf. das Passwort ein und tippe auf OK.\nWarte, bis die Uhr „Verbunden“ anzeigt.";
 "dotFailed" = "Verbindung zu Dot fehlgeschlagen.";
 "dotAdded" = "Schon hinzugefügt";
 "dotOpen" = "ChatGPT öffnen";

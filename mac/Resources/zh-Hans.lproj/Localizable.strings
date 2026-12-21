@@ -72,7 +72,9 @@
 "dotCopyError" = "无法复制 ID，请重试。";
 "dotRequest" = "复制请求并发给你常用的 Dot。\n如需确认，请选择允许。";
 "dotWaiting" = "正在等待 Dot 回复…";
-"dotConfirmed" = "已收到 Dot 的回复。";
+"dotConfirmed" = "这台 Mac 已收到 Dot 的回复。";
+"watchWiFiTitle" = "如果设备尚未连接 Wi-Fi";
+"watchWiFiGuide" = "同时按下设备上的黄色和蓝色按钮\n在「Wi-Fi」中选择 2.4 GHz 网络\n如有需要，输入密码，然后轻点「连接」\n确认设备显示「已连接」";
 "dotFailed" = "无法连接到 Dot。";
 "dotAdded" = "已添加";
 "dotOpen" = "打开 ChatGPT";
