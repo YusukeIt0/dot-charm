@@ -22,6 +22,8 @@ struct Interface {
   static constexpr uint32_t holdMs = 350;
   static constexpr uint32_t chordMs = 150;
   static constexpr uint32_t limitMs = 30000;
+  static constexpr int languagePagerY = 352;
+  static constexpr int settingsBackY = 405;
 
   void home() {
     buttonHeld = false;
@@ -83,11 +85,6 @@ struct Interface {
 
   void tap(int x, int y) {
     if (buttonHeld) return;
-    if (screen == Screen::Language && y >= 340 && y <= 416) {
-      if (x >= 120 && x <= 200 && page > 0) --page;
-      if (x >= 266 && x <= 346 && page < 2) ++page;
-      return;
-    }
     if (screen == Screen::WiFi && y >= 360) {
       screen = Screen::Settings;
       return;
@@ -99,17 +96,24 @@ struct Interface {
       screen = choices[(y - 142) / 64];
       return;
     }
+    if (screen != Screen::Language && screen != Screen::Size) return;
+    if (y >= settingsBackY - 25 && y <= settingsBackY + 25 && x >= 143 && x <= 323) {
+      screen = Screen::Settings;
+      return;
+    }
+    if (screen == Screen::Language && y >= languagePagerY - 22 && y <= languagePagerY + 22) {
+      if (x >= 120 && x <= 200 && page > 0) --page;
+      if (x >= 266 && x <= 346 && page < 2) ++page;
+      return;
+    }
     const int start = screen == Screen::Language ? 132 : 150;
     const int pitch = screen == Screen::Language ? 66 : 78;
-    if (x < 62 || x > 404 || y < start || y >= start + pitch * 3) return;
+    const int bottom = screen == Screen::Language ? 322 : 368;
+    if (x < 62 || x > 404 || y < start || y > bottom) return;
     const int index = (y - start) / pitch;
-    if (screen == Screen::Language) {
-      language = page * 3 + index;
-      screen = Screen::Settings;
-    } else if (screen == Screen::Size) {
-      size = index;
-      screen = Screen::Settings;
-    }
+    if (screen == Screen::Language) language = page * 3 + index;
+    else size = index;
+    screen = Screen::Settings;
   }
 };
 }  // namespace charm

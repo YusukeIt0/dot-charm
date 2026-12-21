@@ -692,14 +692,17 @@ void draw(uint32_t now) {
         int locale = ui.page * 3 + row;
         item(161 + row * 66, Native, locale == ui.language, locale);
       }
-      if (ui.page) textLine("<", 160, 378);
-      if (ui.page < 2) textLine(">", 306, 378);
-      textLine(ui.page == 0 ? "1/3" : ui.page == 1 ? "2/3" : "3/3", center, 378, 26, pale);
+      if (ui.page) textLine("<", 160, ui.languagePagerY);
+      if (ui.page < 2) textLine(">", 306, ui.languagePagerY);
+      textLine(ui.page == 0 ? "1/3" : ui.page == 1 ? "2/3" : "3/3",
+               center, ui.languagePagerY, 26, pale);
+      label(Back, center, ui.settingsBackY, mint);
       break;
     case Screen::Size:
       companion(63, 102, pose);
       label(TextSize, center, 126);
       for (int row = 0; row < 3; ++row) item(183 + row * 78, Small + row, row == ui.size);
+      label(Back, center, ui.settingsBackY, mint);
       break;
     case Screen::WiFi: drawWifi(); break;
     case Screen::Password: drawPassword(); break;
