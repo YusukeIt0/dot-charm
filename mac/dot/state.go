@@ -14,8 +14,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/YusukeIt0/dot-charm/mac/dot/internal/pet"
 )
 
 const eventName = "charm.connection_check"
@@ -29,9 +27,11 @@ type bridge struct {
 
 	// Access only under the same lock as the subscription. Keep only the
 	// converted pixels, in memory for this helper and this subscriber.
-	owner string
-	atlas []byte
-	chat  conversation
+	owner    string
+	atlas    []byte
+	chat     conversation
+	refresh  *petRefresh
+	commands <-chan struct{}
 }
 type subscription struct {
 	ID, URL                        string
@@ -102,6 +102,7 @@ func (b *bridge) update(change func(*state) error) error {
 		s.Atlas = b.atlas
 	} else {
 		b.chat.stop()
+		b.refresh = nil
 		b.owner, b.atlas = "", nil
 	}
 	if q := b.chat.pending; q != nil && !b.now().Before(q.until) {
@@ -120,6 +121,7 @@ func (b *bridge) update(change func(*state) error) error {
 	}
 	if s.Subscription == nil {
 		b.chat.stop()
+		b.refresh = nil
 		b.owner, b.atlas = "", nil
 		if e = os.Remove(name); e != nil && !errors.Is(e, os.ErrNotExist) {
 			return rejected
@@ -140,6 +142,7 @@ func (b *bridge) update(change func(*state) error) error {
 	}
 	if s.Probe != nil && s.Probe.Result == "" {
 		b.chat.stop()
+		b.refresh = nil
 	}
 	if pending && err == nil && s.Probe != nil && s.Probe.Messages && s.Probe.Result != "" {
 		b.chat.session = randomID()
@@ -281,30 +284,23 @@ type reply struct {
 }
 
 func (b *bridge) confirm(r reply) error {
+	if handled, err := b.refreshReply(r); handled {
+		return err
+	}
 	return b.update(func(s *state) error {
 		p := s.Probe
 		if p == nil || p.Challenge == "" || p.Challenge != r.RequestID || p.Result != "" {
 			return rejected
 		}
-		switch r.Result {
-		case "ok", "standard", "unavailable":
-			// Existing subscribers may still follow the old 'ok' instructions.
-			if (!p.WithPet && r.Result != "ok") || r.Sheet != nil || r.ProfilePetID != "" || r.SheetPetID != "" {
-				return rejected
-			}
-		case "pet":
-			// These are the subscriber's assertions, not identity attestation.
-			if !p.WithPet || r.Sheet == nil || strings.TrimSpace(r.Sheet.FileID) == "" ||
-				strings.TrimSpace(r.ProfilePetID) == "" || len(r.ProfilePetID) > 256 || r.ProfilePetID != r.SheetPetID {
-				return rejected
-			}
-			atlas, e := b.download(r.Sheet.URL)
-			if e != nil || len(atlas) != pet.Size || !b.now().Before(p.Until) || !b.now().Before(s.Subscription.Expires) {
-				return rejected
-			}
-			s.Atlas = atlas
-		default:
+		if !p.WithPet && r.Result != "ok" {
 			return rejected
+		}
+		atlas, err := b.readFace(r)
+		if err != nil || !b.now().Before(p.Until) || !b.now().Before(s.Subscription.Expires) {
+			return rejected
+		}
+		if atlas != nil {
+			s.Atlas = atlas
 		}
 		p.Result = r.Result
 		p.Messages = r.Messages

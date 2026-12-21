@@ -180,6 +180,8 @@ struct Home: View {
     @ObservedObject var session: DotSession
     @ObservedObject var updates: MacUpdates
     let removal = AppRemoval()
+    @State private var showingPet = false
+    @State private var replacePet = false
     @State private var removalFailed = false
 
     private func main() { setup.returnToMain(connection.stage, dot) }
@@ -205,6 +207,8 @@ struct Home: View {
                            install: updates.install, retry: { updates.close(); updates.check() })
         } else {
             content
+                .onChange(of: setup.page) { _, _ in showingPet = false }
+                .onChange(of: session.status) { _, _ in showingPet = false }
         }
     }
 
@@ -235,12 +239,23 @@ struct Home: View {
                           watchUpdate: connection.watchUpdate, installWatch: connection.installWatch)
             }
         case .settings:
-            SettingsPanel(canEdit: connection.stage == .ready && setup.canResumeDot,
-                          stopped: setup.stopped, back: main,
-                          usb: { setup.showWatch(fromMenu: true) },
-                          edit: { setup.openDot(dot, connect: false, edit: true) },
-                          toggle: toggle, remove: setup.showUninstall, update: updates.check,
-                          updateEnabled: updates.configured)
+            if showingPet && session.status == .confirmed {
+                PetSyncPanel(state: replacePet ? .confirm : session.petSync, refresh: {
+                    replacePet = false
+                    session.syncPet()
+                }, close: {
+                    if !replacePet { session.resetPetResult() }
+                    showingPet = false
+                }, home: { showingPet = false; main() }, change: { replacePet = true })
+            } else {
+                SettingsPanel(canEdit: connection.stage == .ready && setup.canResumeDot,
+                              stopped: setup.stopped, back: main,
+                              usb: { setup.showWatch(fromMenu: true) },
+                              edit: { setup.openDot(dot, connect: false, edit: true) },
+                              toggle: toggle, remove: setup.showUninstall, update: updates.check,
+                              updateEnabled: updates.configured,
+                              pet: session.status == .confirmed ? { replacePet = false; showingPet = true } : nil)
+            }
         case .welcome:
             Notice(icon: "checkmark.circle.fill", title: "welcome", message: "howToTalk",
                    action: "begin", perform: main)

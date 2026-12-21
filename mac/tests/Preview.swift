@@ -64,11 +64,14 @@ struct Preview {
             try render(Dashboard(version: "0.1.0", status: "connected", watch: contact, settings: {}),
                        "home-" + contact.rawValue, folder)
         }
-        try render(SettingsPanel(canEdit: true, stopped: false, back: {}, usb: {}, edit: {}, toggle: {}, remove: {}, update: {}), "settings", folder)
+        try render(SettingsPanel(canEdit: true, stopped: false, back: {}, usb: {}, edit: {}, toggle: {}, remove: {}, update: {}, pet: {}), "settings", folder)
         try render(Dashboard(version: "0.1.1", status: "connected", watch: .recent, settings: {},
                              updateAvailable: true), "home-update", folder)
         try render(Dashboard(version: "0.1.1", status: "connected", watch: .recent, settings: {},
                              watchOffer: 2), "watch-offer", folder)
+        for state in PetSync.allCases {
+            try render(PetSyncPanel(state: state, refresh: {}, close: {}, home: {}, change: {}), "pet-\(state)", folder)
+        }
         let updates: [MacUpdates.Panel] = [.checking, .offer("0.1.2"), .installing, .current, .incompatible, .failed]
         for (n, state) in updates.enumerated() {
             try render(MacUpdatePanel(panel: state, version: "0.1.1", close: {}, install: {}, retry: {}),

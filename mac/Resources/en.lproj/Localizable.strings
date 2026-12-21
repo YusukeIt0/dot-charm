@@ -82,7 +82,7 @@
 "dotOpen" = "Open ChatGPT";
 "dotCopy" = "Copy request";
 "dotCopied" = "Copied";
-"dotPrompt" = "Subscribe to charm.connection_check in Dot charm. If message is present, it is my transcribed speech. Take no external action. Reply once with reply_to_charm using the same request_id and a short answer. Otherwise confirm once with confirm_charm_connection, the same request_id and accept_messages=true. If include_pet is true, privately attach only the verified original sheet for this Dot’s Pet. If unavailable, return unavailable.";
+"dotPrompt" = "Subscribe to charm.connection_check in Dot charm. If message is present, it is my transcribed speech. Take no external action. Reply once with reply_to_charm using the same request_id and a short answer. Otherwise confirm once with confirm_charm_connection, the same request_id and accept_messages=true. If include_pet is true, privately attach only the verified original sheet for this Dot’s Pet. Return standard only for a verified standard avatar. Otherwise, if unsure, return unavailable.";
 "dotBadID" = "Paste the ID starting with tunnel_.";
 "dotBadKey" = "Paste a tunnel key starting with sk-.";
 "dotReadError" = "Unlock your keychain and try again.";
@@ -146,3 +146,17 @@
 "watchUpdated" = "Updated";
 "watchUnconfirmed" = "Check the watch";
 "needsNetwork" = "Watch checked. Connect to Dot charm to continue.";
+"syncPet" = "Update Pet";
+"syncFirst" = "Change your Pet in Dot first. If it is the same, nothing changes on your watch.";
+"syncChecking" = "Checking your Pet in Dot";
+"syncChanges" = "Changes will be sent to your StopWatch.";
+"syncWaiting" = "Waiting for your watch";
+"syncWiFi" = "Connect your StopWatch to Wi-Fi. Your Pet will update automatically.";
+"syncHome" = "Back to home";
+"syncDone" = "Pet updated";
+"syncApplied" = "Your StopWatch has the new Pet.";
+"syncClose" = "Done";
+"syncSame" = "No changes";
+"syncMatches" = "Your Pet already matches Dot.";
+"syncFailed" = "Couldn’t get your Pet";
+"syncKept" = "Your Pet is unchanged. Check your connection to Dot.";

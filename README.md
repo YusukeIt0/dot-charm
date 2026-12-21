@@ -6,7 +6,7 @@ Set up the C152 StopWatch with the [Mac app](mac/README.md). Connect the watch t
 
 ## Mac companion
 
-The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can request a reply and an optional Pet sheet from your Dot via a private OpenAI tunnel. The USB installer pairs the watch with the Mac. Join Wi-Fi on the watch to get your Pet automatically. The watch keeps the last complete image offline.
+The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can request a reply and an optional Pet sheet from your Dot via a private OpenAI tunnel. The USB installer pairs the watch with the Mac. Join Wi-Fi on the watch to get your Pet automatically. The watch keeps the last complete image offline. After changing your Pet in Dot, use [Settings → Update Pet](mac/README.md#update-pet) on the connected Mac.
 
 The Mac app and a new StopWatch installation use the Mac’s first preferred language, with English as the fallback. Updates keep the watch’s current language.
 

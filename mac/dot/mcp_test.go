@@ -329,7 +329,7 @@ func TestNoPetStillConnects(t *testing.T) {
 			}
 			f.answer(f.requestID, result, true, false)
 			f.answer(f.requestID, result, false, true)
-			if s.advance(&f.bridge, report) != nil || stage != "enableVoice" || f.events != 1 || f.downloads != 0 || f.atlas != nil {
+			if s.advance(&f.bridge, report) != nil || stage != "enableVoice" || f.events != 1 || f.downloads != 0 || (result == "standard") != (len(f.atlas) == pet.Size) {
 				t.Fatal("missing fallback")
 			}
 		})

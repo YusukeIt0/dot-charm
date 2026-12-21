@@ -44,10 +44,24 @@ func main() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() { _, _ = input.ReadByte(); cancel() }()
+	commands := make(chan struct{}, 1)
+	go func() {
+		defer cancel()
+		for {
+			line, err := input.ReadSlice('\n')
+			if err != nil || string(line) != "refresh-pet\n" {
+				return
+			}
+			select {
+			case commands <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 	// A different tunnel must never inherit a previous subscriber.
 	slot := fmt.Sprintf("%x", sha256.Sum256([]byte(pair.TunnelID)))
-	b := &bridge{dir: filepath.Join(home, "Library", "Application Support", "Dot charm", "Dot", slot), now: time.Now, http: client()}
+	b := &bridge{commands: commands, dir: filepath.Join(home, "Library", "Application Support", "Dot charm", "Dot", slot), now: time.Now, http: client()}
 	if e := b.share(ctx, filepath.Join(home, "Library", "Application Support", "Dot charm", "Network", "pet.sock")); e != nil {
 		os.Exit(1)
 	}
@@ -116,12 +130,20 @@ func (b *bridge) run(ctx context.Context, cfg tunnel.Config, report func(string)
 			return rejected
 		case <-done:
 			return rejected
+		case <-b.commands:
+			report("fetchPet")
+			session.refresh = ""
+			if session.last != "confirmed" || b.refreshPet() != nil {
+				report("petFailed")
+			} else {
+				session.refresh = "fetchPet"
+			}
 		case <-tick.C:
 		}
 	}
 }
 
-type checkSession struct{ last string }
+type checkSession struct{ last, refresh string }
 
 // Ask once per explicit connection, including when a previous check
 // succeeded. Never accept a previous run's pending or completed reply.
@@ -158,6 +180,19 @@ func (s *checkSession) advance(b *bridge, report func(string)) error {
 		case "confirmed", "enableVoice":
 			// Never resend a check or assume consent on a timer.
 			next = s.last
+		}
+	}
+	if next != "confirmed" {
+		s.refresh = ""
+	}
+	if s.refresh != "" {
+		status := b.refreshState()
+		if status != s.refresh {
+			report(status)
+		}
+		s.refresh = status
+		if status != "fetchPet" && status != "petWaiting" {
+			s.refresh = ""
 		}
 	}
 	if next != s.last {

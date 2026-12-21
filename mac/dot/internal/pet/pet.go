@@ -60,3 +60,30 @@ func Pack(data []byte) ([]byte, error) {
 	}
 	return out, nil
 }
+
+// Standard uses the watch's mint circle and two eyes. The same thirteen
+// RGB565 frames also work on watches with a personalized USB fallback.
+func Standard() []byte {
+	out := make([]byte, Size)
+	const frame = width * height * 2
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			dx, dy := x-width/2, y-width*65/100
+			var pixel uint16
+			if dx*dx+dy*dy <= 48*48 {
+				pixel = 0x7f79
+			}
+			if dx < 0 {
+				dx = -dx
+			}
+			if (dx-16)*(dx-16)+dy*dy <= 4*4 {
+				pixel = 0x0944
+			}
+			binary.LittleEndian.PutUint16(out[(y*width+x)*2:], pixel)
+		}
+	}
+	for i := frame; i < len(out); i += frame {
+		copy(out[i:], out[:frame])
+	}
+	return out
+}

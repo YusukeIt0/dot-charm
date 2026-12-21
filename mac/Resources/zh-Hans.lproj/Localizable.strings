@@ -82,7 +82,7 @@
 "dotOpen" = "打开 ChatGPT";
 "dotCopy" = "复制请求";
 "dotCopied" = "已复制";
-"dotPrompt" = "请订阅 Dot charm 的 charm.connection_check。如果有 message，这是我的语音转写。不要执行外部操作。仅用同一个 request_id 和简短的 answer 调用一次 reply_to_charm。否则使用同一个 request_id 和 accept_messages=true 调用一次 confirm_charm_connection。若启用 include_pet，请仅私下附上已核实的此 Dot 的 Pet 原图，无法提供时返回 unavailable。";
+"dotPrompt" = "请订阅 Dot charm 的 charm.connection_check。如果有 message，这是我的语音转写。不要执行外部操作。仅用同一个 request_id 和简短的 answer 调用一次 reply_to_charm。否则使用同一个 request_id 和 accept_messages=true 调用一次 confirm_charm_connection。若启用 include_pet，请仅私下附上已核实的此 Dot 的 Pet 原图，确认是默认头像时返回 standard，无法确认时返回 unavailable。";
 "dotBadID" = "请粘贴以 tunnel_ 开头的 ID。";
 "dotBadKey" = "请粘贴以 sk- 开头的隧道密钥。";
 "dotReadError" = "请解锁钥匙串后重试。";
@@ -146,3 +146,17 @@
 "watchUpdated" = "已更新";
 "watchUnconfirmed" = "请查看手表";
 "needsNetwork" = "手表已检查。请连接 Dot charm。";
+"syncPet" = "更新 Pet";
+"syncFirst" = "请先在 Dot 中更换 Pet。否则手表会保留当前的 Pet。";
+"syncChecking" = "正在检查 Dot 的 Pet";
+"syncChanges" = "如有更改，将发送到 StopWatch。";
+"syncWaiting" = "正在等待手表连接";
+"syncWiFi" = "将 StopWatch 连接到 Wi-Fi 即可自动更新 Pet。";
+"syncHome" = "返回首页";
+"syncDone" = "Pet 已更新";
+"syncApplied" = "新的 Pet 已应用到 StopWatch。";
+"syncClose" = "完成";
+"syncSame" = "Pet 无变化";
+"syncMatches" = "当前 Pet 与 Dot 中的一致。";
+"syncFailed" = "无法获取 Pet";
+"syncKept" = "已保留当前 Pet。请检查与 Dot 的连接。";

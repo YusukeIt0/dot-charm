@@ -100,6 +100,7 @@ struct SettingsPanel: View {
     let back, usb, edit, toggle, remove, update: () -> Void
 
     var updateEnabled = true
+    var pet: (() -> Void)?
 
     private func row(_ icon: String, _ key: String, detail: Bool = true, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -131,6 +132,10 @@ struct SettingsPanel: View {
                     row("arrow.down.circle", "macUpdate", update)
                     Divider().padding(.leading, 49)
                 }
+                if let pet {
+                    row("pawprint", "syncPet", pet)
+                    Divider().padding(.leading, 49)
+                }
                 row("stopwatch", "watchSettings", usb)
                 if canEdit {
                     Divider().padding(.leading, 49)
@@ -150,6 +155,7 @@ struct Notice: View {
     let icon, title, message, action: String
     var destructive = false
     var cancel: (() -> Void)?
+    var cancelLabel = "cancel"
     let perform: () -> Void
 
     var body: some View {
@@ -167,13 +173,39 @@ struct Notice: View {
             .padding(20).frame(maxWidth: .infinity, minHeight: 138, alignment: .leading).cardSurface()
             HStack {
                 if let cancel {
-                    Button(textFor("cancel"), action: cancel).buttonStyle(.link).keyboardShortcut(.cancelAction)
+                    Button(textFor(cancelLabel), action: cancel).buttonStyle(.link).keyboardShortcut(.cancelAction)
                 }
                 Spacer()
                 Button(textFor(action), action: perform).controlSize(.large)
                     .buttonStyle(.borderedProminent).tint(destructive ? .red : .accentColor)
             }
         }.padding(.horizontal, 26).padding(.top, 10).padding(.bottom, 22).frame(width: 466)
+    }
+}
+
+struct PetSyncPanel: View {
+    let state: PetSync
+    let refresh, close, home, change: () -> Void
+
+    @ViewBuilder var body: some View {
+        switch state {
+        case .confirm:
+            Notice(icon: "pawprint", title: "syncPet", message: "syncFirst", action: "syncPet",
+                   cancel: close, perform: refresh)
+        case .checking:
+            Notice(icon: "arrow.triangle.2.circlepath", title: "syncChecking", message: "syncChanges",
+                   action: "back", perform: close)
+        case .waiting:
+            Notice(icon: "stopwatch", title: "syncWaiting", message: "syncWiFi", action: "syncHome",
+                   cancel: change, cancelLabel: "syncPet", perform: home)
+        case .done:
+            Notice(icon: "checkmark.circle", title: "syncDone", message: "syncApplied", action: "syncClose", perform: close)
+        case .same:
+            Notice(icon: "checkmark.circle", title: "syncSame", message: "syncMatches", action: "back", perform: close)
+        case .failed:
+            Notice(icon: "exclamationmark.circle", title: "syncFailed", message: "syncKept", action: "again",
+                   cancel: close, cancelLabel: "back", perform: refresh)
+        }
     }
 }
 

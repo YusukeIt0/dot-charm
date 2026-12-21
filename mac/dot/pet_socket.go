@@ -61,13 +61,24 @@ func (b *bridge) servePet(c net.Conn) {
 		b.serveQuestion(c)
 		return
 	}
-	if op[0] != '?' && op[0] != 'G' {
+	var saved []byte
+	switch op[0] {
+	case 'M':
+		saved = make([]byte, 32)
+		if _, err := io.ReadFull(c, saved); err != nil {
+			return
+		}
+	case '?', 'G':
+	default:
 		return
 	}
 	var flags byte
 	var pixels []byte
 	if b.update(func(s *state) error {
 		pixels = s.Atlas
+		if op[0] != '?' && len(pixels) == pet.Size {
+			b.observeFace(saved)
+		}
 		if b.chat.session != "" {
 			flags |= 2
 		}
