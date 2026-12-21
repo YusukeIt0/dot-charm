@@ -3,6 +3,7 @@ import SwiftUI
 struct DotPanel: View {
     @ObservedObject var form: DotForm
     @ObservedObject var session: DotSession
+    let delivered: Bool
     let back: () -> Void
     @State private var recopied = false
 
@@ -79,12 +80,12 @@ struct DotPanel: View {
                     case .idle: Image(systemName: "lock.fill")
                     default: EmptyView()
                     }
-                    Text(textFor(session.status.rawValue))
+                    Text(textFor(delivered && session.status == .confirmed ? "petDone" : session.status.rawValue))
                         .lineSpacing(session.status == .plugin ? 4 : 0)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // A Dot reply reaches this Mac even when the watch is offline.
-                if session.status == .confirmed {
+                if session.status == .confirmed && !delivered {
                     Divider()
                     Label {
                         Text(textFor("watchWiFiTitle")).fontWeight(.semibold)

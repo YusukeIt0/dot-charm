@@ -18,8 +18,9 @@ type localNode interface {
 	QueryFeature(context.Context, string) (*tailcfg.QueryFeatureResponse, error)
 }
 type event struct {
-	State string `json:"state"`
-	Link  string `json:"link,omitempty"`
+	State     string `json:"state"`
+	Delivered bool   `json:"delivered,omitempty"`
+	Link      string `json:"link,omitempty"`
 }
 
 // Send only links returned by the embedded client's own control plane.
@@ -97,7 +98,7 @@ func (s *setup) inspect(ctx context.Context, node localNode, now time.Time) even
 	return s.permission
 }
 
-func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *json.Encoder) error {
+func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *json.Encoder, publish func(event) event) error {
 	var last event
 	var s setup
 	for {
@@ -118,6 +119,7 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 		} else {
 			s.waitingSince = time.Time{}
 		}
+		next = publish(next)
 		if last != next {
 			if err := out.Encode(next); err != nil {
 				return err
@@ -125,7 +127,10 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 			last = next
 		}
 		delay := 2 * time.Second
-		if next.State == "ready" || next.State == "offline" {
+		if next.State == "ready" {
+			delay = 4 * time.Second
+		}
+		if next.State == "offline" {
 			delay = 15 * time.Second
 		}
 		select {

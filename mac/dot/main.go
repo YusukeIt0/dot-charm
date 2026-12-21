@@ -48,6 +48,9 @@ func main() {
 	// A different tunnel must never inherit a previous subscriber.
 	slot := fmt.Sprintf("%x", sha256.Sum256([]byte(pair.TunnelID)))
 	b := &bridge{dir: filepath.Join(home, "Library", "Application Support", "Dot charm", "Dot", slot), now: time.Now, http: client()}
+	if e := b.share(ctx, filepath.Join(home, "Library", "Application Support", "Dot charm", "Network", "pet.sock")); e != nil {
+		os.Exit(1)
+	}
 	cfg := tunnel.Config{TunnelID: pair.TunnelID, APIKey: pair.APIKey, LogWriter: io.Discard, PollTimeout: 10 * time.Second}
 	if err := b.run(ctx, cfg, func(stage string) { fmt.Println(stage) }); err != nil {
 		os.Exit(1)

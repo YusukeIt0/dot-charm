@@ -7,6 +7,7 @@
 #include "settings_summary.h"
 #include "conversation.h"
 #include "watch_history.h"
+#include "watch_pet.h"
 #include <new>
 #include "standby.h"
 #include "charm_assets.h"
@@ -95,13 +96,13 @@ void label(int index, int x, int y, uint16_t fg = TFT_WHITE, uint16_t bg = TFT_B
 }
 
 void companion(int y, int width, int pose) {
-  if (!petAvailable()) {
+  if (!watchpet::pixels() && !petAvailable()) {
     int radius = width / 4;
     frame.fillCircle(center, y, radius, mint);
     for (int side : {-1, 1}) frame.fillCircle(center + side * radius / 3, y, radius / 10, ink);
     return;
   }
-  const auto *pixels = reinterpret_cast<const uint16_t *>(charm_atlas)
+  const auto *pixels = (watchpet::pixels() ? watchpet::pixels() : reinterpret_cast<const uint16_t *>(charm_atlas))
                        + pose * 192 * 208;
   // The atlas stores native RGB565. An untyped uint16_t row defaults to wire byte order.
   lgfx::rgb565_t line[340];
@@ -910,6 +911,7 @@ void setup() {
     ui.size = prefs.getUChar("size", 1) % 3;
   }
   device::begin(persistent ? &prefs : nullptr);
+  watchpet::begin();
   draw(millis());
   // Mount once at startup so a layout problem is visible during USB verification.
   device::history();
@@ -942,6 +944,7 @@ void loop() {
   if (persistent && ui.size != before.size) prefs.putUChar("size", ui.size);
   device::poll(millis(), ui.screen == Screen::Password || ui.screen == Screen::Connection ||
                          ui.screen == Screen::Forget);
+  watchpet::poll(now, connected() && device::sync != device::Sync::Busy);
   if (ui.screen == Screen::Level) readLevel();
   if (ui.screen != before.screen || ui.page != before.page || redraw || oldCount != device::found ||
       oldLink != device::link || oldSync != device::sync ||
@@ -952,11 +955,11 @@ void loop() {
   }
   if (now - reported >= 2500) {
     if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
-    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u\n",
+    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u paired=%d cache=%d fetch=%u\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, petAvailable(),
       static_cast<int>(ui.screen), clockSet ? "set" : "unset", int(device::link), int(device::sync),
-      static_cast<unsigned>(ui.language));
+      static_cast<unsigned>(ui.language), watchpet::paired(), watchpet::pixels() != nullptr, watchpet::status());
     reported = now;
   }
   delay(6);

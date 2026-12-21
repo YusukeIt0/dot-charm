@@ -1,5 +1,5 @@
 // Command charm-network belongs to the native app. Its private pipes carry
-// status and short-lived browser links. It never opens a public listener.
+// status and short-lived browser links. Only a paired watch can request its Pet.
 package main
 
 import (
@@ -84,5 +84,7 @@ func run(ctx context.Context, refresh <-chan struct{}, enc *json.Encoder) error 
 		return err
 	}
 	defer node.Close()
-	return observe(ctx, client, refresh, enc)
+	pub := publication{dir: dir, node: node, source: images(filepath.Join(dir, "pet.sock"))}
+	defer pub.close()
+	return observe(ctx, client, refresh, enc, pub.update)
 }

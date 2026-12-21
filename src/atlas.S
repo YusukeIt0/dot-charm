@@ -24,3 +24,10 @@ charm_atlas:
 // Reserve a blank slot. The Mac copies only the connected watch's own artwork.
 .space 1038336
 #endif
+
+// Filled only in the private USB installer's copy.
+.balign 4
+.ascii "DotCharm/Pair1:"
+.global charm_pair
+charm_pair:
+.space 2816

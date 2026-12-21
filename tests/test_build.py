@@ -42,7 +42,7 @@ class BuildChecks(unittest.TestCase):
         self.sprite.write_bytes(b"private companion")
         image = target / "firmware.bin"
         locale = b"DotCharm/Locale:\x01\x00\x00\x00"
-        body = self.app.read_bytes() + locale + b"DotCharm/Atlas1:" + bytes(4 + 13 * 192 * 208 * 2)
+        body = self.app.read_bytes() + b"DotCharm/Pair1:" + bytes(2816) + locale + b"DotCharm/Atlas1:" + bytes(4 + 13 * 192 * 208 * 2)
         image.write_bytes(body)
         with redirect_stdout(StringIO()):
             check_build(self.root, installer=True, build_root=target.parent)
@@ -84,6 +84,7 @@ class BuildChecks(unittest.TestCase):
             (1, 2, 0x9d0000, 0x6000, b"nvs"),
             (1, 3, 0x9e0000, 0x10000, b"coredump"),
             (0, 0, 0xa10000, 0x3e0000, b"charm"),
+            (1, 0x42, 0xdf0000, 0x200000, b"pet"),
         ])
         with redirect_stdout(StringIO()):
             for offset, data in check_build(self.root):

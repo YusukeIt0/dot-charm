@@ -37,6 +37,7 @@ enum Stage: String, Decodable, CaseIterable {
 struct Update: Decodable {
     let state: Stage
     var link: String?
+    var delivered: Bool?
 
     var browserURL: URL? {
         if state == .signature || state == .approval {
@@ -52,6 +53,7 @@ struct Update: Decodable {
 
 @MainActor
 final class Connection: ObservableObject {
+    @Published private(set) var petDelivered = false
     @Published private(set) var stage: Stage = .idle
     @Published private(set) var waitingForBrowser = false
     private var process: Process?
@@ -105,6 +107,7 @@ final class Connection: ObservableObject {
     }
 
     func shutdown() {
+        petDelivered = false
         run = UUID()
         timeout?.cancel()
         try? input?.fileHandleForWriting.close()
@@ -136,6 +139,7 @@ final class Connection: ObservableObject {
     }
 
     func accept(_ update: Update) {
+        petDelivered = update.state == .ready && update.delivered == true
         if stage != update.state { waitingForBrowser = false }
         if update.state != .checking { timeout?.cancel() }
         actionURL = update.browserURL

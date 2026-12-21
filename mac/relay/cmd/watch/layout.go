@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/YusukeIt0/dot-charm/mac/relay/internal/watchpair"
 )
 
 const (
@@ -21,7 +23,8 @@ const (
 	atlasSize    = 13 * 192 * 208 * 2
 	marker       = "DotCharm/Atlas1:"
 	localeMarker = "DotCharm/Locale:"
-	tableDigest  = "6111aac80f807e919a83688c2896e5a4b0bb647b16c968c7ea6381d3dcbc4d08"
+	tableDigest  = "6e5de1f7510cc93e3982f059b16a3549536868cdc2cc22072cbe21b90628a59d"
+	oldTable     = "6111aac80f807e919a83688c2896e5a4b0bb647b16c968c7ea6381d3dcbc4d08"
 	// Only the immutable factory app and table, never a device's data partitions.
 	factoryTable = "bd0f7954aca2ef7d925ee21aaa1f3dc8822d1d6ce5cbbd26a135e5886bfff6ce"
 	factoryImage = "5dd2857630a14efd75e805ac62e0ce89436f47b82c29327bd2857f805a0abc09"
@@ -30,7 +33,10 @@ const (
 func digest(p []byte) string { return fmt.Sprintf("%x", sha256.Sum256(p)) }
 func erased(p []byte) bool   { return len(p) > 0 && bytes.Count(p, []byte{255}) == len(p) }
 
-type firmware struct{ loader, table, font, app []byte }
+type firmware struct {
+	loader, table, font, app []byte
+	network                  string
+}
 type block struct {
 	offset int
 	data   []byte
@@ -78,6 +84,10 @@ func loadFirmware(dir string) (firmware, error) {
 			return f, e
 		}
 		*dest = b
+	}
+	slotBytes, slotErr := pairSlot(f.app)
+	if slotErr != nil || len(slotBytes) != watchpair.Size || !blankSlot(slotBytes) {
+		return f, errUnsafe
 	}
 	if digest(f.table) != tableDigest || len(f.loader) > tableAt || len(f.app) > appSize ||
 		len(f.font) < 17 || len(f.font) > historyAt-fontAt || !bytes.Contains(f.app, f.font[:16]) ||
@@ -195,8 +205,12 @@ func (f firmware) decide(b []byte, language string) (plan, error) {
 	if len(b) != flashSize {
 		return plan{}, errUnsafe
 	}
-	switch digest(b[tableAt : tableAt+3072]) {
-	case tableDigest:
+	table := digest(b[tableAt : tableAt+3072])
+	switch table {
+	case tableDigest, oldTable:
+		if table == oldTable && !erased(b[appAt+appSize:appAt+appSize+0x200000]) {
+			return plan{}, errUnsafe
+		}
 		next, pet, e := f.upgrade(b[appAt : appAt+appSize])
 		if e != nil {
 			return plan{}, e
@@ -208,6 +222,9 @@ func (f firmware) decide(b []byte, language string) (plan, error) {
 		if !bytes.HasPrefix(b[fontAt:], f.font) {
 			p.writes = append(p.writes, block{fontAt, f.font})
 		}
+		if table == oldTable {
+			p.writes = append(p.writes, block{tableAt, f.table})
+		}
 		if len(p.writes) == 0 {
 			p.action = "current"
 		}
@@ -215,7 +232,7 @@ func (f firmware) decide(b []byte, language string) (plan, error) {
 	case factoryTable:
 		app, ok := image(b[fontAt:0x650000], false)
 		if !ok || digest(app) != factoryImage || !erased(b[0x650000:0x9e0000]) ||
-			!erased(b[appAt:appAt+rounded(len(f.app))]) {
+			!erased(b[appAt:appAt+rounded(len(f.app))]) || !erased(b[appAt+appSize:appAt+appSize+0x200000]) {
 			return plan{}, errUnsafe
 		}
 		return f.firstInstall(false, language)
@@ -257,5 +274,43 @@ func (f firmware) upgrade(partition []byte) ([]byte, bool, error) {
 		return nil, false, err
 	}
 	next, err := f.personalize(pet, language)
-	return next, len(pet) > 0, err
+	if err != nil {
+		return nil, false, err
+	}
+	prev, e := pairSlot(app)
+	if e != nil {
+		return nil, false, e
+	}
+	if !blankSlot(prev) {
+		next, e = pairedImage(next, prev)
+	}
+	return next, len(pet) > 0, e
+}
+
+const pairMarker = "DotCharm/Pair1:"
+
+func pairSlot(app []byte) ([]byte, error) {
+	i := bytes.Index(app, []byte(pairMarker))
+	if i < 0 {
+		return nil, nil
+	}
+	at := i + len(pairMarker)
+	if bytes.Count(app, []byte(pairMarker)) != 1 || at+watchpair.Size > len(app)-32 {
+		return nil, errUnsafe
+	}
+	return app[at : at+watchpair.Size], nil
+}
+func blankSlot(b []byte) bool { return bytes.Count(b, []byte{0}) == len(b) }
+func pairedImage(app, slot []byte) ([]byte, error) {
+	out := bytes.Clone(app)
+	dest, e := pairSlot(out)
+	if e != nil || len(dest) != watchpair.Size || len(slot) != watchpair.Size || (!blankSlot(dest) && !bytes.Equal(dest, slot)) {
+		return nil, errUnsafe
+	}
+	copy(dest, slot)
+	next, ok := image(out, true)
+	if !ok || len(next) != len(app) {
+		return nil, errUnsafe
+	}
+	return next, nil
 }
