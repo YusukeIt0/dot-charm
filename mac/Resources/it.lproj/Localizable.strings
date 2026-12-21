@@ -4,7 +4,8 @@
 "checking" = "Verifica in corso…";
 "signin" = "Accedi nel browser";
 "approval" = "In attesa di approvazione del dispositivo";
-"permission" = "Per l’accesso remoto, esamina «Enable Funnel» in Tailscale. Potrebbe consentire a tutti i membri di usare Funnel.";
+"permission" = "Controlla la schermata successiva. Se accetti, seleziona «Enable Funnel» e torna qui.";
+"permissionHelp" = "Questo permesso prepara l’accesso remoto. Da solo non rende pubblici il Mac o le conversazioni.\n\nSe condividi Tailscale con familiari o colleghi, anche loro potrebbero poter pubblicare su Internet i servizi dei propri dispositivi.";
 "admin" = "Chiedi all’amministratore di abilitare Funnel";
 "offline" = "Verifica la connessione a Internet";
 "retry" = "Impossibile verificare l’accesso a Funnel";

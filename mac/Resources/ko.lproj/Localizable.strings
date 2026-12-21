@@ -4,7 +4,8 @@
 "checking" = "확인 중…";
 "signin" = "브라우저에서 로그인하세요";
 "approval" = "관리자의 기기 승인을 기다리는 중";
-"permission" = "외부에서 연결하려면 Tailscale의 ‘Enable Funnel’을 확인하세요. 모든 멤버가 Funnel을 사용할 수 있게 될 수 있습니다.";
+"permission" = "다음 화면에서 내용을 확인하세요. 동의하면 ‘Enable Funnel’을 누르고 여기로 돌아오세요.";
+"permissionHelp" = "외부에서 이 Mac에 연결하기 위한 권한입니다. 이 권한만으로 Mac이나 대화가 공개되지는 않습니다.\n\n가족이나 직장 동료와 Tailscale을 함께 사용하면 다른 사람도 각자 기기에서 실행하는 서비스를 인터넷에 공개할 수 있게 될 수 있습니다.";
 "admin" = "관리자에게 Funnel 허용을 요청하세요";
 "offline" = "인터넷 연결을 확인하세요";
 "retry" = "Funnel 권한을 확인할 수 없습니다";

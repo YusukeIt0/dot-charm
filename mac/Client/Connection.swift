@@ -15,6 +15,7 @@ enum Stage: String, Decodable, CaseIterable {
         case .idle, .registering, .signin: return "startHelp"
         case .signature: return "signatureHelp"
         case .approval: return "approvalHelp"
+        case .permission: return "permissionHelp"
         default: return "about"
         }
     }

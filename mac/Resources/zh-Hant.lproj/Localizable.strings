@@ -4,7 +4,8 @@
 "checking" = "檢查中…";
 "signin" = "請在瀏覽器登入";
 "approval" = "正在等待管理員核准裝置";
-"permission" = "如需從外部連線，請在 Tailscale 中查看「Enable Funnel」。這可能會允許所有成員使用 Funnel。";
+"permission" = "請查看下一頁的內容。如果同意，請按一下「Enable Funnel」，然後回到這裡。";
+"permissionHelp" = "此權限用於準備遠端連線至這台 Mac。單是授予權限不會公開你的 Mac 或對話。\n\n如果你和家人或同事共用 Tailscale，他們也可能取得將各自裝置上的服務發佈到網際網路的權限。";
 "admin" = "請聯絡管理員允許使用 Funnel";
 "offline" = "請檢查網際網路連線";
 "retry" = "無法確認 Funnel 權限";

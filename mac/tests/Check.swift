@@ -23,8 +23,11 @@ struct Check {
             }
             precondition(Set(labels.keys) == keys && !labels.values.contains(""), dir.lastPathComponent)
             precondition(labels["idle"]!.contains("Tailscale"))
+            precondition(labels["permission"]!.contains("Enable Funnel"))
+            precondition(labels[Stage.permission.helpKey]!.contains("Tailscale"))
             if dir.lastPathComponent == "ja.lproj" {
                 precondition(labels["network"] == "Dot charmと接続")
+                precondition(!labels["permission"]!.contains("メンバー") && !labels["permission"]!.contains("ネットワーク"))
             }
         }
         for id in ["io.tailscale.ipn.macos", "io.tailscale.ipn.macsys"] {

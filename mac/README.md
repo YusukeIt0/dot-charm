@@ -11,8 +11,10 @@ The window checks for both Mac editions of Tailscale and common local daemon loc
 1. Open **Dot charm**. Under **Connect to Dot charm**, choose **Create account** if you are new to Tailscale. Register in your browser. When Tailscale asks you to add a device, return to Dot charm. If you already have an account, go straight to the next step.
 2. Choose **Sign in**. Use the same Tailscale account in your browser to connect this Mac.
 3. If prompted, choose **Open device list**. For [Tailnet Lock](https://tailscale.com/docs/features/tailnet-lock), verify the **dot-charm** entry for this Mac and sign it from a trusted signing device. For device approval, ask the network administrator to approve the entry. Dot charm continues automatically once the required checks pass.
-4. If the app offers **Review permissions**, check who will be able to use Funnel before selecting **Enable Funnel**. The default policy can grant access to all members. If that scope is too broad, leave it unchanged and consult your network administrator. Return to Dot charm. The app checks automatically. **Check again** repeats the check without opening another page.
+4. Choose **Review permissions** if prompted. Review the next screen. If you agree, select **Enable Funnel** and return to Dot charm. The app checks automatically. **Check again** repeats the check without opening another page.
 5. When the Mac is ready, select **Set up StopWatch**. The guide now shows just the USB step. Use **Back** to return to the network screen.
+
+If you share Tailscale with family or coworkers, open **?** on the permissions screen. The [default Funnel policy](https://tailscale.com/docs/features/tailscale-funnel#access-controls) also allows them to publish services from their own devices on the internet. If that scope is too broad, leave the setting unchanged and consult your network administrator.
 
 The app checks the device’s permission for HTTPS on port 443 and the availability of a certificate domain. This build does not start a public listener. Watch pairing, speech and chat are not available yet. A ready state means the network prerequisites passed.
 

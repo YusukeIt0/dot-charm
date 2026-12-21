@@ -4,7 +4,8 @@
 "checking" = "Vérification…";
 "signin" = "Connectez-vous dans le navigateur";
 "approval" = "En attente de validation de l’appareil";
-"permission" = "Pour l’accès à distance, vérifiez « Enable Funnel » dans Tailscale. Cette option peut autoriser tous les membres à utiliser Funnel.";
+"permission" = "Vérifiez la page suivante. Si vous acceptez, cliquez sur « Enable Funnel », puis revenez ici.";
+"permissionHelp" = "Cette autorisation prépare l’accès à distance. À elle seule, elle ne rend publics ni votre Mac ni vos conversations.\n\nSi vous partagez Tailscale en famille ou au travail, les autres pourront peut-être aussi publier des services de leurs propres appareils sur Internet.";
 "admin" = "Demandez à l’administrateur d’autoriser Funnel";
 "offline" = "Vérifiez votre connexion Internet";
 "retry" = "Impossible de confirmer l’accès à Funnel";

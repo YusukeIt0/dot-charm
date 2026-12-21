@@ -4,7 +4,8 @@
 "checking" = "Wird geprüft…";
 "signin" = "Im Browser anmelden";
 "approval" = "Gerät wartet auf Freigabe";
-"permission" = "Prüfe für den Fernzugriff „Enable Funnel“ in Tailscale. Dies kann Funnel für alle Mitglieder freigeben.";
+"permission" = "Prüfe die nächste Seite. Wenn du einverstanden bist, wähle „Enable Funnel“ und kehre hierher zurück.";
+"permissionHelp" = "Damit bereitest du den Fernzugriff vor. Diese Erlaubnis allein macht deinen Mac oder deine Chats nicht öffentlich.\n\nWenn du Tailscale mit deiner Familie oder im Team nutzt, können eventuell auch andere Dienste ihrer eigenen Geräte im Internet veröffentlichen.";
 "admin" = "Funnel vom Administrator freigeben lassen";
 "offline" = "Internetverbindung prüfen";
 "retry" = "Funnel-Berechtigung nicht bestätigt";
