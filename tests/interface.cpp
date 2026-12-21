@@ -82,6 +82,18 @@ int main() {
   }
   chord(true, 100);
   assert(ui.screen == Screen::Settings);
+  const Screen targets[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock};
+  for (int row = 0; row < 4; ++row) {
+    int y = 174 + row * 64;
+    assert(SettingsMenu::rowY(row) == y);
+    for (int x : {60, 61, 95, 120, 233, 358, 381, 404, 405}) {
+      Interface touch = ui;
+      touch.tap(x, y);
+      assert(touch.screen == (x < 61 || x > 404 ? Screen::Settings : targets[row]));
+    }
+    // The outermost corner of a round end must fit inside the display.
+    assert(145 * 145 + (y - 233) * (y - 233) <= (233 - 27) * (233 - 27));
+  }
   // Browsing languages and going back must leave both settings untouched.
   for (int page = 0; page < 3; ++page) {
     ui.tap(233, 238);

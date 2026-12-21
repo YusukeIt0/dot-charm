@@ -21,6 +21,8 @@ The home screen centers Wi-Fi and battery icons above the local date, weekday, t
 
 Press both buttons together to open settings. Either button can lead by up to 150 ms while the presses overlap. Release both before the next action. Swiping down no longer opens settings.
 
+Each settings row shows an icon and the current value. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis on this screen. The remaining rows show the current language, text size and automatic or manual clock mode. Tap anywhere on a row to open it.
+
 Only a hold on blue alone starts the microphone. Taps and long touches on the home or conversation screen leave it off. The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
 
 The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. In **Language** and **Text size**, tap an option to save it or **Back** to return to Settings without changing the selection. The keyboard, network names and clock share the same local font as the settings and conversation.

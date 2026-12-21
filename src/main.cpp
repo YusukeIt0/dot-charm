@@ -4,6 +4,7 @@
 #include "connectivity.h"
 #include "clock_editor.h"
 #include "interface.h"
+#include "settings_summary.h"
 #include "conversation.h"
 #include "watch_history.h"
 #include <new>
@@ -108,6 +109,11 @@ void companion(int y, int width, int pose) {
   }
 }
 
+// A failed credential save still leaves an active Wi-Fi connection.
+bool connected() {
+  return device::link == device::Link::Online || device::link == device::Link::SaveError;
+}
+
 void drawStatus(uint32_t now) {
   // Read the power controller independently of the companion's animation rate.
   static uint32_t lastRead = 0;
@@ -119,8 +125,7 @@ void drawStatus(uint32_t now) {
     lastRead = now;
   }
 
-  // A failed credential save still leaves an active Wi-Fi connection.
-  const bool online = device::link == device::Link::Online || device::link == device::Link::SaveError;
+  const bool online = connected();
   const uint16_t signal = online ? TFT_WHITE : 0xad97;
   frame.fillArc(212, 42, 17, 15, 227, 313, signal);
   frame.fillArc(212, 42, 11, 9, 227, 313, signal);
@@ -141,6 +146,65 @@ void drawStatus(uint32_t now) {
     frame.fillTriangle(243, 48, 256, 32, 247, 32, TFT_BLACK);
     frame.fillTriangle(250, 24, 241, 36, 247, 36, TFT_WHITE);
     frame.fillTriangle(244, 46, 254, 33, 248, 33, TFT_WHITE);
+  }
+}
+
+void settingsIcon(Screen target, int x, int y) {
+  auto stroke = [&](int x0, int y0, int x1, int y1) {
+    frame.drawWideLine(x + x0, y + y0, x + x1, y + y1, 1.0f, TFT_WHITE);
+  };
+  if (target == Screen::WiFi) {
+    for (int r : {18, 12, 6}) frame.fillArc(x, y + 9, r, r - 2, 225, 315, TFT_WHITE);
+    frame.fillSmoothCircle(x, y + 9, 2, TFT_WHITE);
+  } else if (target == Screen::Size) {
+    auto letter = [&](int left, int w, int h) {
+      stroke(left, 9, left + w / 2, 9 - h);
+      stroke(left + w / 2, 9 - h, left + w, 9);
+      stroke(left + 2, 9 - h / 3, left + w - 2, 9 - h / 3);
+    };
+    letter(-13, 10, 12);
+    letter(-1, 14, 19);
+  } else {
+    frame.fillSmoothCircle(x, y, 12, TFT_WHITE);
+    frame.fillSmoothCircle(x, y, 10, gray);
+    if (target == Screen::Language) {
+      frame.drawEllipse(x, y, 5, 11, TFT_WHITE);
+      frame.drawEllipse(x, y, 6, 11, TFT_WHITE);
+      stroke(-11, 0, 11, 0);
+    } else {
+      stroke(0, -6, 0, 0);
+      stroke(0, 0, 5, 3);
+    }
+  }
+}
+
+void drawSettings(int pose) {
+  using Menu = charm::SettingsMenu;
+  using Text = charm::SettingsText;
+  companion(63, 102, pose);
+  label(Settings, center, 126);
+  const auto& copy = labels[ui.language];
+  char ssid[36];
+  const char* network = copy[device::link == device::Link::Joining ? Joining : Offline].text;
+  if (connected()) {
+    charm::networkSummary(ssid, device::activeName.c_str(), typeface, ui.language);
+    network = *ssid ? ssid : copy[Connected].text;
+  }
+  const char* titles[] = {"Wi-Fi", copy[Language].text, copy[TextSize].text, copy[DateTime].text};
+  const char* values[] = {network, copy[Native].text, copy[Small + ui.size].text,
+                          charm::clockMode(ui.language, device::automatic)};
+  for (int row = 0; row < 4; ++row) {
+    const int y = Menu::rowY(row);
+    frame.fillSmoothRoundRect(Menu::left, y - 27, Menu::width, 55, 27, gray);
+    settingsIcon(Menu::target(row), 95, y);
+    Text fit(typeface, ui.language, titles[row], values[row]);
+    // Allow for rounding when textLine converts the measured width back to pixels.
+    textLine(titles[row], Text::left, y, fit.titleSize, TFT_WHITE, gray,
+             fit.titleWidth + 1, -1, Alignment::Left);
+    textLine(values[row], Text::right, y, fit.valueSize, pale, gray,
+             fit.valueWidth + 1, -1, Alignment::Right);
+    frame.drawWideLine(376, y - 5, 381, y, 0.8f, pale);
+    frame.drawWideLine(381, y, 376, y + 5, 0.8f, pale);
   }
 }
 
@@ -279,8 +343,7 @@ int linkText() {
 }
 
 bool online(const String& name) {
-  return name == device::activeName &&
-         (device::link == device::Link::Online || device::link == device::Link::SaveError);
+  return name == device::activeName && connected();
 }
 
 void drawWifi() {
@@ -675,16 +738,7 @@ void draw(uint32_t now) {
       break;
     }
     case Screen::Conversation: drawConversation(); break;
-    case Screen::Settings:
-      companion(63, 102, pose);
-      label(Settings, center, 126);
-      button(center, 174, 310, -1);
-      textLine("Wi-Fi", center, 174, 28, TFT_WHITE, gray);
-      if (device::link == device::Link::Online) frame.fillCircle(356, 174, 5, mint);
-      button(center, 238, 310, Language);
-      button(center, 302, 310, TextSize);
-      button(center, 366, 310, DateTime);
-      break;
+    case Screen::Settings: drawSettings(pose); break;
     case Screen::Language:
       companion(50, 83, pose);
       label(Language, center, 106);

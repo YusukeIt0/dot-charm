@@ -6,6 +6,15 @@ enum class Screen { Home, Conversation, Settings, Size, Language, WiFi, Level,
                     Password, Connection, Forget, Clock, Region, Cities, Calibrate,
                     CityMenu, EditDate, EditTime };
 
+struct SettingsMenu {
+  static constexpr int left = 61, width = 344, top = 142, pitch = 64;
+  static constexpr int rowY(int row) { return top + pitch / 2 + row * pitch; }
+  static Screen target(int row) {
+    constexpr Screen screens[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock};
+    return screens[row];
+  }
+};
+
 inline bool validClock(int year, int hours, int minutes) {
   return year >= 2025 && year < 2100 && hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60;
 }
@@ -90,10 +99,11 @@ struct Interface {
       return;
     }
     if (screen == Screen::Settings) {
-      if (x < 78 || x > 388 || y < 142 || y >= 398) return;
+      using Menu = SettingsMenu;
+      if (x < Menu::left || x >= Menu::left + Menu::width ||
+          y < Menu::top || y >= Menu::top + 4 * Menu::pitch) return;
       page = language / 3;
-      const Screen choices[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock};
-      screen = choices[(y - 142) / 64];
+      screen = Menu::target((y - Menu::top) / Menu::pitch);
       return;
     }
     if (screen != Screen::Language && screen != Screen::Size) return;

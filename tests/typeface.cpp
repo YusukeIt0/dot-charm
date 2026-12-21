@@ -5,6 +5,7 @@
 #include <vector>
 #include <zlib.h>
 #include "typeface.h"
+#include "settings_summary.h"
 #include "standby.h"
 #include "charm_assets.h"
 #include "zone.h"
@@ -59,6 +60,35 @@ int main() {
     return line;
   };
   for (int locale = 0; locale < 9; ++locale) {
+    const auto& copy = labels[locale];
+    auto row = [&](const char* title, const char* value) {
+      SettingsText fit(font, locale, title, value);
+      assert(fit.titleSize >= 16 && fit.valueSize >= 16);
+      assert(fit.titleWidth + fit.valueWidth <= SettingsText::available);
+      assert(fit.titleWidth && fit.valueWidth);
+      assert(check(title, locale, fit.titleSize, fit.titleWidth + 1).size == fit.titleSize);
+      assert(check(value, locale, fit.valueSize, fit.valueWidth + 1).size == fit.valueSize);
+      for (const char* p = value; *p;) assert(font.lookup(nextChar(p), locale));
+    };
+    row(copy[2].text, copy[0].text);
+    for (int size = 0; size < 3; ++size) row(copy[3].text, copy[4 + size].text);
+    for (bool automatic : {false, true}) row(copy[22].text, clockMode(locale, automatic));
+    row("Wi-Fi", copy[24].text);
+    row("Wi-Fi", copy[29].text);
+    char name[36];
+    networkSummary(name, "\r\n", font, locale);
+    assert(!*name);
+    networkSummary(name, "Home 100%\n", font, locale);
+    assert(!strcmp(name, "Home 100% "));
+    for (const char* ssid : {"ABCDEFGHIJKLMNOPQRSTUVWXYZ012345", "東京駅前公衆無線接続", "𠮷𠮷𠮷𠮷𠮷𠮷𠮷𠮷"}) {
+      networkSummary(name, ssid, font, locale);
+      const char* end = strstr(name, "…");
+      assert(end && end > name && !strcmp(end, "…") && !strncmp(name, ssid, end - name));
+      const char* p = name;
+      while (*p) assert(nextChar(p) != 0xfffd);
+      assert(SettingsText(font, locale, "Wi-Fi", name).valueSize == SettingsText::valuePx);
+      row("Wi-Fi", name);
+    }
     tm local = {};
     local.tm_mon = 11;
     local.tm_mday = 21;
