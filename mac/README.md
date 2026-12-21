@@ -57,7 +57,9 @@ Use a private tunnel and a private plugin for your own account only. Keep Dot ch
 3. In [Plugins](https://chatgpt.com/plugins), choose **Add** → **Add custom MCP server**. Name it **Dot charm**. Select **Tunnel** and paste the ID, even if the name is missing from the suggestions. Use **Copy ID again** on the Mac if needed. Never paste the API key into ChatGPT.
 4. For this private tunnel, choose **No authentication** in the plugin form. The Mac authenticates the tunnel separately. Read the notice. If you agree, check the box and choose **Create as plugin** → **Connect to Dot charm**. Return to Dot charm and choose **Next**.
 5. Choose **Copy request**, paste it into your usual Dot conversation and send it. Review any permission request for the connection check. Once the conversation subscribes, the Mac sends one check automatically. An existing subscription skips setup.
-6. **Dot replied** means the subscriber returned the fresh request ID. The reply does not identify the subscriber or its avatar. Only the intended conversation should subscribe. If the check times out, retry and check which conversation has access.
+6. **This Mac received Dot’s reply** means the subscriber returned the fresh request ID. The reply does not identify the subscriber or its avatar. Only the intended conversation should subscribe. If the check times out, retry and check which conversation has access.
+
+The Mac can receive a reply while the StopWatch is offline. If the watch needs Wi-Fi, press the yellow and blue buttons together on the watch. Tap **Wi-Fi**, choose a 2.4 GHz network, enter the password if asked and tap **Join**. Check for **Connected** on the watch. This connects the watch to Wi-Fi only. The Mac cannot detect the watch’s Wi-Fi status or pair with it yet.
 
 Closing the window keeps the helper running. Stopping the connection or quitting the app stops the helper. To reconnect, open **Connect to Dot** from the menu bar and choose **Connect to Dot**. To remove access, cancel the subscription in ChatGPT and remove the private plugin. Stopping the helper alone leaves your saved settings intact.
 
