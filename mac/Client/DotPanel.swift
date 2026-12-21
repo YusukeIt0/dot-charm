@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DotPanel: View {
     @ObservedObject var form: DotForm
+    @ObservedObject var session: DotSession
     let back: () -> Void
 
     private var tunnel: Bool { form.step == .tunnel }
@@ -55,8 +56,17 @@ struct DotPanel: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             case .saved:
-                Label(textFor("dotSaved"), systemImage: "lock.fill")
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: 7) {
+                    switch session.status {
+                    case .starting, .waiting: ProgressView().controlSize(.small)
+                    case .confirmed: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                    case .idle: Image(systemName: "lock.fill")
+                    default: EmptyView()
+                    }
+                    Text(textFor(session.status.rawValue))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             case .locked:
                 Text(textFor("dotReadError")).fixedSize(horizontal: false, vertical: true)
             }
@@ -65,7 +75,13 @@ struct DotPanel: View {
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
         .overlay(RoundedRectangle(cornerRadius: 13).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
         HStack {
-            Button(textFor("back")) { form.back(back) }.disabled(busy)
+            if form.step != .saved || ![.waiting, .starting].contains(session.status) {
+                Button(textFor("back")) {
+                    if form.step == .saved && session.status.active && session.status != .confirmed {
+                        session.back()
+                    } else { form.back(back) }
+                }.disabled(busy)
+            }
             Spacer()
             switch form.step {
             case .tunnel, .key:
@@ -78,7 +94,34 @@ struct DotPanel: View {
             case .locked:
                 Button(textFor("again")) { Task { await form.open() } }
             case .saved:
-                Button(textFor("dotEdit"), action: form.edit)
+                switch session.status {
+                case .idle, .failed:
+                    Button(textFor("dotEdit"), action: form.edit).buttonStyle(.link)
+                    Button(textFor(session.status == .failed ? "again" : "nextDot")) {
+                        Task { await form.connect() }
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
+                case .plugin:
+                    if !session.opened {
+                        Button(textFor("dotAdded"), action: session.request).buttonStyle(.link)
+                        Button(textFor("dotOpen")) { session.showPlugins { NSWorkspace.shared.open($0) } }
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                    } else {
+                        Button(textFor("dotOpen")) { session.showPlugins { NSWorkspace.shared.open($0) } }
+                            .buttonStyle(.link)
+                        Button(textFor("dotNext"), action: session.request)
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                    }
+                case .request:
+                    Button(textFor(session.copied ? "dotCopied" : "dotCopy")) {
+                        session.copyRequest {
+                            NSPasteboard.general.clearContents()
+                            return NSPasteboard.general.setString(textFor("dotPrompt"), forType: .string)
+                        }
+                    }.buttonStyle(.borderedProminent).controlSize(.large)
+                case .starting, .waiting, .confirmed:
+                    Button(textFor(session.status == .confirmed ? "stop" : "cancel"), action: session.stop)
+                }
             default:
                 EmptyView()
             }

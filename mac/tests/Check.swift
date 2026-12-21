@@ -26,6 +26,12 @@ struct Check {
                             "dotID", "dotIDHelp", "dotKeyGuide", "dotKey", "dotKeyHelp", "dotPaste",
                             "dotNext", "dotSave", "dotEdit", "dotSaved", "dotBadID", "dotBadKey",
                             "dotReadError", "dotSaveError", "dotPageError"])
+            keys.formUnion(DotStatus.allCases.map(\.rawValue))
+            keys.formUnion(["dotAdded", "dotOpen", "dotCopy", "dotCopied", "dotPrompt"])
+            precondition(["charm.connection_check", "confirm_charm_connection", "request_id"].allSatisfy {
+                labels["dotPrompt"]!.contains($0)
+            })
+            precondition(!labels["dotPrompt"]!.contains("sk-"))
             for stage in WatchStage.allCases {
                 keys.insert(stage.rawValue)
                 if let label = stage.button { keys.insert(label) }
@@ -58,6 +64,7 @@ struct Check {
             precondition(["You", "Use", "Read"].allSatisfy { keyHelp.contains($0) })
             if dir.lastPathComponent == "ja.lproj" {
                 precondition(labels["network"] == "Dot charmと接続")
+                precondition(labels["dotSaved"] == "設定を保存しました。")
                 precondition(labels["nextDot"] == "Dotと接続")
                 precondition(keySteps[2].contains("下にスクロール") && keySteps[4].contains("コピー"))
                 precondition(["名前", "省略", "自動", "一度しか"].allSatisfy { keyHelp.contains($0) })
@@ -237,6 +244,31 @@ extension Check {
         store.denyRead = false
         await restored.open()
         precondition(restored.step == .saved)
+        precondition(DotStatus.starting.receiving(.confirmed) == .failed)
+        precondition(DotStatus.starting.receiving(.waiting) == .waiting)
+        let session = DotSession(status: .starting)
+        session.receive(.setup)
+        precondition(session.status == .plugin && !session.opened)
+        session.showPlugins { $0.absoluteString == "https://chatgpt.com/plugins" }
+        precondition(session.opened)
+        session.request()
+        session.copyRequest { true }
+        precondition(session.status == .request && session.copied)
+        session.back()
+        precondition(session.status == .plugin && !session.copied)
+        session.request()
+        session.receive(.waiting)
+        session.receive(.confirmed)
+        precondition(session.status == .confirmed)
+        session.receive(.setup)
+        precondition(session.status == .plugin && !session.opened)
+        session.stop()
+        precondition(session.status == .idle)
+        store.denyRead = true
+        await restored.connect()
+        precondition(restored.session.status == .failed && restored.step == .saved)
+        restored.edit()
+        precondition(restored.step == .tunnel && restored.session.status == .idle)
         print("Dot setup navigation, validation, save, replacement and recovery passed")
     }
 }

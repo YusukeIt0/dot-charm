@@ -94,12 +94,16 @@ final class DotForm: ObservableObject {
         didSet { if input != oldValue { issue = nil } }
     }
     @Published private(set) var issue: String?
+    let session: DotSession
     private let store: any DotStore
     private var savedID: String?
     private var draftID = ""
     private var revision = UUID()
 
-    init(store: any DotStore = DotKeychain()) { self.store = store }
+    init(store: any DotStore = DotKeychain(), status: DotStatus = .idle) {
+        self.store = store
+        session = DotSession(status: status)
+    }
 
     func clear() {
         revision = UUID()
@@ -142,8 +146,14 @@ final class DotForm: ObservableObject {
         issue = nil
     }
 
+    func connect() async {
+        guard step == .saved else { return }
+        await session.start(store: store)
+    }
+
     func edit() {
-        guard step == .saved, let savedID else { return }
+        guard step == .saved, !session.status.active, let savedID else { return }
+        session.stop()
         input = savedID
         issue = nil
         step = .tunnel

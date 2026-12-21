@@ -5,6 +5,7 @@ import SwiftUI
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private let network = Connection()
     private let setup = Setup()
+    private let dot = DotForm()
     private var window: NSWindow!
     private var item: NSStatusItem!
 
@@ -23,7 +24,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         menu.delegate = self
         item.menu = menu
         setup.start()
-        let pane = NSHostingController(rootView: Home(connection: network, setup: setup))
+        let pane = NSHostingController(rootView: Home(connection: network, setup: setup, dot: dot))
         pane.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
         window = NSWindow(contentViewController: pane)
         window.delegate = self
@@ -43,7 +44,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         menu.addItem(withTitle: textFor("show"), action: #selector(show), keyEquivalent: "").target = self
         menu.addItem(withTitle: textFor("nextUSB"), action: #selector(watch), keyEquivalent: "").target = self
         if setup.canResumeDot {
-            menu.addItem(withTitle: textFor("nextDot"), action: #selector(dot), keyEquivalent: "").target = self
+            menu.addItem(withTitle: textFor("nextDot"), action: #selector(showDot), keyEquivalent: "").target = self
         }
         if !network.stage.beforeSignIn {
             menu.addItem(withTitle: textFor("stop"), action: #selector(stop), keyEquivalent: "").target = self
@@ -58,8 +59,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         window.deminiaturize(nil)
     }
     @objc private func watch() { setup.showWatch(fromMenu: true); show() }
-    @objc private func dot() { setup.showDot(); show() }
-    @objc private func stop() { network.stop(); setup.showNetwork(); show() }
+    @objc private func showDot() { setup.showDot(); show() }
+    @objc private func stop() { dot.session.stop(); network.stop(); setup.showNetwork(); show() }
     @objc private func quit() { NSApp.terminate(nil) }
     func windowWillClose(_ notification: Notification) {
         // Leaving the window must discard an unfinished credential entry.
@@ -69,7 +70,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         if setup.watch.busy { show(); return .terminateCancel }
         return .terminateNow
     }
-    func applicationWillTerminate(_ notification: Notification) { network.shutdown() }
+    func applicationWillTerminate(_ notification: Notification) { dot.session.stop(); network.shutdown() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         show()
         return true

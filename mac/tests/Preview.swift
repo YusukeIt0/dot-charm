@@ -16,23 +16,26 @@ struct Preview {
         let app = NSApplication.shared
         let folder = URL(fileURLWithPath: CommandLine.arguments[1])
         app.applicationIconImage = NSImage(contentsOf: folder.appendingPathComponent("AppIcon.icns"))
+        let connectionCases = DotStatus.allCases.map { ("dot-" + $0.rawValue, Stage.ready, true, WatchStage.current) }
         let cases = Stage.allCases.map { ($0.rawValue, $0, false, WatchStage.unplugged) }
             + WatchStage.allCases.map { ("usb-" + $0.rawValue, Stage.idle, true, $0) }
             + [("waiting", .permission, true, .detected), ("existing", .idle, true, .detected)]
             + ["dot-id", "dot-key", "dot-invalid", "dot-saved", "dot-locked"].map {
                 ($0, Stage.ready, true, WatchStage.current)
             }
-        for (name, stage, installed, watch) in cases {
-            let form = DotForm(store: PreviewStore(locked: name == "dot-locked"))
+        for (name, stage, installed, watch) in cases + connectionCases {
+            let status = DotStatus.allCases.first { name == "dot-" + $0.rawValue }
+            let saved = name == "dot-saved" || status != nil
+            let form = DotForm(store: PreviewStore(locked: name == "dot-locked"), status: status ?? .idle)
             let page: SetupPage = name.hasPrefix("dot-") ? .dot : name.hasPrefix("usb-") ? .watch : .network
             if page == .dot {
                 await form.open()
-                if name == "dot-key" || name == "dot-invalid" || name == "dot-saved" {
+                if name == "dot-key" || name == "dot-invalid" || saved {
                     form.paste("tunnel_" + String(repeating: "x", count: 24))
                     await form.advance()
                 }
                 if name == "dot-invalid" { form.paste("wrong") }
-                if name == "dot-saved" {
+                if saved {
                     form.paste("sk-" + String(repeating: "z", count: 48))
                     await form.advance()
                 }
