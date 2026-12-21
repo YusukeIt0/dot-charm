@@ -24,10 +24,11 @@ jobs:
     permissions:
       actions: read
       contents: read
+      issues: read
       pull-requests: read
     outputs:
       number: ${{ steps.select.outputs.number }}
-      head: ${{ steps.select.outputs.head }}
+      signature: ${{ steps.select.outputs.signature }}
       source: ${{ steps.select.outputs.source }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,7 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ needs.select.outputs.number }}
-          EXPECTED_HEAD: ${{ needs.select.outputs.head }}
+          EXPECTED_INPUT: ${{ needs.select.outputs.signature }}
         run: python3 tools/review.py prepare
       - name: Check review access
         if: steps.prepare.outputs.fingerprint != ''

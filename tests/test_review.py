@@ -87,7 +87,7 @@ class ReviewTests(unittest.TestCase):
         event = dict(issue=dict(number=7), sender=self.actor, action="opened")
         r.select("issues", event)
         self.assertEqual(self.values.pop("number"), "7")
-        self.activity = {i: ("success", "Public review", "success") for i in range(4)}
+        self.activity = {i: ("success", "Public review", "success") for i in range(3)}
         with self.assertRaises(r.Blocked):
             r.select("workflow_run", dict(sender=self.actor, workflow_run=self.signal))
         event.update(action="created", comment=dict(body=r.COMMAND, user=self.actor))
@@ -98,7 +98,7 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.values["number"], "7")
 
     def test_only_started_public_reviews_count(self):
-        self.activity = {i: ("success", "Public review", "success") for i in range(3)}
+        self.activity = {i: ("success", "Public review", "success") for i in range(2)}
         self.activity.update({5: ("skipped", "", ""), 6: ("success", "Maintainer review", "success"),
                               7: ("failure", "Public review", "skipped")})
         r.public_budget(1)
@@ -112,6 +112,27 @@ class ReviewTests(unittest.TestCase):
         r.publish(7)
         with self.assertRaises(r.Blocked):
             r.check(7)
+
+    def test_equivalent_verified_review_is_reused_before_budget(self):
+        os.environ["MODEL_RESULT"] = json.dumps(dict(complete=True, summary="Read", findings=["A defect"]))
+        self.render()
+        r.publish(7)
+        self.activity = {i: ("success", "Public review", "success") for i in range(3)}
+        event = dict(sender=self.actor, workflow_run=self.signal)
+        r.select("workflow_run", event)
+        self.assertNotIn("number", self.values)
+        self.permission = "admin"
+        r.select("issue_comment", dict(issue=dict(number=7), sender=self.actor, action="created",
+                                       comment=dict(body=r.COMMAND, user=self.actor)))
+        self.assertEqual(self.values.pop("number"), "7")
+        self.item["body"] = "Changed context"
+        r.select("workflow_run", event)
+        self.assertEqual(self.values["number"], "7")
+
+    def test_changed_inputs_stop_before_inference(self):
+        os.environ["EXPECTED_INPUT"] = "stale"
+        with self.assertRaisesRegex(r.Blocked, "Inputs changed"):
+            r.prepare(7)
 
     def test_stale_before_publication(self):
         self.render()

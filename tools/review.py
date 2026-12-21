@@ -1,5 +1,6 @@
 """Static review for public Dot charm items. Only publish can write to GitHub."""
 import argparse
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import os
@@ -73,10 +74,11 @@ def public_budget(actor_id):
     # Ordinary comments, maintainers, and skipped or rejected requests do
     # not spend a contributor's allowance. Count actual inference starts.
     current = int(os.environ["GITHUB_RUN_ID"])
-    today = api(f"actions/runs/{current}")["created_at"][:10]
+    start = datetime.now(timezone.utc) - timedelta(days=1)
+    since = quote(start.strftime(">=%Y-%m-%dT%H:%M:%SZ"))
     total = personal = 0
     for event in ("issues", "workflow_run"):
-        path = f"actions/workflows/review.yml/runs?created={today}&event={event}&per_page=100"
+        path = f"actions/workflows/review.yml/runs?created={since}&event={event}&per_page=100"
         page = api(path)
         require(page["total_count"] <= 100, "High activity. A maintainer can request review.")
         for run in page["workflow_runs"]:
@@ -88,8 +90,8 @@ def public_budget(actor_id):
                        step["conclusion"] != "skipped" for step in job["steps"]) for job in jobs):
                 total += 1
                 personal += run["actor"]["id"] == actor_id
-                require(personal < 4 and total < 30,
-                        "Daily public review limit reached. A maintainer can request review.")
+                require(personal < 3 and total < 10,
+                        "Public review limit reached for 24 hours. A maintainer can request review.")
 
 
 def select(event, data):
@@ -113,13 +115,22 @@ def select(event, data):
     login = quote(actor["login"], safe="")
     permission = api(f"collaborators/{login}/permission")["permission"]
     public = permission not in {"admin", "write", "maintain"}
-    if public:
-        if event == "issue_comment":
+    if public and event == "issue_comment":
+        return
+    context, prior = snapshot(number, os.environ["GITHUB_SHA"], head)
+    signature = digest(encode(context))
+    if event != "issue_comment" and prior:
+        previous = metadata(prior["body"])
+        if (previous["number"] == number and previous["fingerprint"] == signature and
+                previous["state"] in {"clear", "findings"} and
+                verified_run(previous, prior["body"], context["main"])):
+            print("Identical input already reviewed. Keeping the existing result.")
             return
+    if public:
         public_budget(actor["id"])
     output("source", "Public" if public else "Maintainer")
     output("number", str(int(number)))
-    output("head", head)
+    output("signature", signature)
 
 
 def snapshot(number, main, expected=""):
@@ -160,8 +171,9 @@ def snapshot(number, main, expected=""):
 
 
 def prepare(number):
-    context, _ = snapshot(number, os.environ["GITHUB_SHA"], os.environ.get("EXPECTED_HEAD"))
+    context, _ = snapshot(number, os.environ["GITHUB_SHA"])
     text = encode(context)
+    require(digest(text) == os.environ["EXPECTED_INPUT"], "Inputs changed before review.")
     # Pretty print by line for ranged reads. Diff is data, never a checkout.
     if "diff" in context:
         context["diff"] = context["diff"].splitlines(keepends=True)
@@ -202,6 +214,7 @@ def render(number):
     link = f"https://github.com/{REPO}/actions/runs/{run}/attempts/{attempt}"
     body = (f"{MARKER}{encode(meta)} -->\n### Dot charm review · {label}\n\n{content}\n\n"
             f"[Review run]({link}) · Maintainers can request another review with `{COMMAND}`.")
+    require(len(body.encode()) <= 55000, "Review is too large to publish.")
     output("report", encode(body))
     output("digest", digest(body))
 
@@ -235,6 +248,16 @@ def successful_job(run, name):
     return any(job["name"] == name and job["conclusion"] == "success" for job in api(path)["jobs"])
 
 
+def verified_run(meta, body, main):
+    # Other workflows can also comment as github-actions[bot]. Verify that
+    # the trusted main workflow actually published this exact comment.
+    run = api(f"actions/runs/{int(meta['run'])}")
+    return (run["path"] == WORKFLOW and run["head_sha"] == main and
+            run["event"] in {"issues", "issue_comment", "workflow_run"} and
+            run["run_attempt"] == meta["attempt"] and run["conclusion"] == "success" and
+            successful_job(run, "Report " + digest(body)))
+
+
 def check(number):
     main = api("commits/main")["sha"]
     current, comment = snapshot(number, main)
@@ -244,13 +267,7 @@ def check(number):
     require(meta["number"] == number and meta["fingerprint"] == digest(encode(current)),
             "Review is out of date. Comment /charm review.")
     require(meta["state"] == "clear", "Resolve review findings or incomplete review first.")
-    # Other workflows can also comment as github-actions[bot]. Verify that
-    # the trusted main workflow actually published this exact comment.
-    run = api(f"actions/runs/{int(meta['run'])}")
-    require(run["path"] == WORKFLOW and run["head_sha"] == main and
-            run["event"] in {"issue_comment", "workflow_run"} and
-            run["run_attempt"] == meta["attempt"] and run["conclusion"] == "success" and
-            successful_job(run, "Report " + digest(body)), "Review run is not verified.")
+    require(verified_run(meta, body, main), "Review run is not verified.")
     head = current["head"]
     runs = api(f"actions/workflows/checks.yml/runs?event=pull_request&head_sha={head}&per_page=1")
     require(runs["workflow_runs"], "Missing StopWatch checks.")

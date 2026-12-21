@@ -97,6 +97,8 @@ New public issues and ready pull requests to `main` get a static review. New PR 
 
 The reviewer uses Claude Opus 5.5 through a separate Claude subscription token. Only the repository owner needs to configure the `CLAUDE_CODE_OAUTH_TOKEN` Actions secret using [subscription authentication](https://code.claude.com/docs/en/github-actions). Reviews consume subscription usage. There is no API key fallback. No credentials or review software are required on the watch or in the Mac app.
 
+Identical automatic requests reuse a verified completed result, including unresolved findings. A manual request always asks for a fresh review. For external contributors the workflow checks the previous 24 hours for 3 public review starts by the same person or 10 across the repository. Skipped model steps, ordinary comments and maintainer reviews do not spend this allowance. Requests starting at the same time can overlap. Maintainers can still request a review if a limit is reached.
+
 The reviewer receives the public title, description, human conversation comments, PR diff and relevant public source from `main`. Inline reviews and attachments are outside this input. No PR checkout, artifacts or caches enter the privileged workflow. The model job has read-only GitHub access. A separate job publishes the result. Large or binary patches, failed authentication and incomplete reviews require maintainer attention.
 
 Before merging, read the findings and use an up-to-date trusted copy of `main` with Python 3 and the authenticated GitHub CLI.
