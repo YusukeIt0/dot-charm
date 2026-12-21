@@ -44,7 +44,13 @@ def api(path, *, diff=False, method="GET", body=None):
         env["GH_TOKEN"] = token
     response = subprocess.run(command, input=json.dumps(body).encode() if body is not None else None,
                               capture_output=True, timeout=45, env=env)
-    require(response.returncode == 0, "GitHub request failed. Check access and input limits.")
+    if response.returncode:
+        # Never echo gh output or a server error body. Report only the phase
+        # and status code so a publication error is distinct from a read error.
+        status = re.search(rb"\(HTTP ([45][0-9]{2})\)", response.stderr or b"")
+        reason = " (HTTP " + status[1].decode("ascii") + ")" if status else ""
+        action = "read" if method == "GET" else "comment publication"
+        raise Blocked(f"GitHub {action} failed{reason}. Check access and input limits.")
     return response.stdout.decode() if diff else json.loads(response.stdout)
 
 
@@ -138,6 +144,7 @@ def select(event, data):
     if public:
         public_budget(actor["id"])
     output("source", "Public" if public else "Maintainer")
+    output("kind", context["kind"])
     output("number", str(int(number)))
     output("signature", signature)
 
