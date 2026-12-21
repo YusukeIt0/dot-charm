@@ -26,6 +26,7 @@ type petService struct {
 	source       images
 	delivered    atomic.Bool
 	seen         atomic.Int64
+	started      time.Time
 }
 
 func (s images) load(check bool) []byte {
@@ -182,7 +183,7 @@ func (s *petService) setCapabilities(flags byte) {
 	}
 }
 func (p *publication) start(ln net.Listener, flags byte) {
-	p.service = &petService{source: p.source, worker: p.worker}
+	p.service = &petService{source: p.source, worker: p.worker, started: time.Now()}
 	if p.worker != nil {
 		p.service.voice.recognize = p.worker.transcribe
 	}
@@ -213,11 +214,15 @@ func (s *petService) watchStatus(now time.Time) string {
 		return ""
 	}
 	last := s.seen.Load()
+	const window = 6 * time.Minute
 	if last == 0 {
+		if !s.started.IsZero() && now.Sub(s.started) > window {
+			return "silent"
+		}
 		return "unknown"
 	}
-	elapsed := now.Unix() - last
-	if elapsed < 0 || elapsed > 360 {
+	elapsed := now.Sub(time.Unix(last, 0))
+	if elapsed < 0 || elapsed > window {
 		return "silent"
 	}
 	return "recent"

@@ -88,6 +88,7 @@ final class Connection: ObservableObject {
     }
 
     var enabled: Bool { defaults.bool(forKey: resumeKey) }
+    var wasStopped: Bool { defaults.object(forKey: resumeKey) != nil && !enabled }
 
     func reconnect() { start(openBrowser: false) }
 

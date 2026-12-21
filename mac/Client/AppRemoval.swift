@@ -18,12 +18,14 @@ struct AppRemoval {
 
     @MainActor func moveToTrash() throws {
         let folders = FileManager.default.urls(for: .applicationDirectory, in: [.userDomainMask, .localDomainMask])
-        guard Self.installed(app, applications: folders),
-              app.resolvingSymlinksInPath().path == app.standardizedFileURL.path,
+        // A URL can cache file properties across an application replacement.
+        let currentApp = URL(fileURLWithPath: app.path)
+        guard Self.installed(currentApp, applications: folders),
+              currentApp.resolvingSymlinksInPath().path == currentApp.standardizedFileURL.path,
               Bundle.main.bundleIdentifier == "app.tripsurf.dotcharm.mac",
               let identifier,
-              let current = try app.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier,
+              let current = try currentApp.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier,
               identifier.isEqual(current) else { throw CocoaError(.fileWriteNoPermission) }
-        try FileManager.default.trashItem(at: app, resultingItemURL: nil)
+        try FileManager.default.trashItem(at: currentApp, resultingItemURL: nil)
     }
 }

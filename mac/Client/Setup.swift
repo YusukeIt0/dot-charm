@@ -136,6 +136,8 @@ final class Setup: ObservableObject {
     private(set) var editing = false
     private(set) var maintenance = false
     private var pending: Task<Void, Never>?
+    private weak var network: Connection?
+    private var ready: Bool { network?.stage == .ready && !stopped }
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
@@ -144,6 +146,7 @@ final class Setup: ObservableObject {
     // The network and Dot have independent lifetimes. Only a fresh, voice-enabled
     // reply allows automatic Dot startup. A prior wizard visit is a bookmark.
     func bind(_ network: Connection, _ dot: DotForm) {
+        self.network = network
         network.onStage = { [weak self, weak dot] stage in
             if let dot { self?.networkChanged(stage, dot) }
         }
@@ -157,10 +160,14 @@ final class Setup: ObservableObject {
             // A replacement does not inherit the previous tunnel's consent.
             self.defaults.set(false, forKey: Self.enabled)
             dot.session.stop()
-            guard network?.stage == .ready, !self.stopped else { return }
+            guard !self.stopped else { return }
+            guard network?.stage == .ready else {
+                self.page = .network
+                return
+            }
             self.openDot(dot, connect: true)
         }
-        if stopped || (paired && !network.enabled) {
+        if stopped || (paired && network.wasStopped) {
             defaults.set(true, forKey: Self.stopped)
             page = .stopped
         } else if enabled && network.enabled {
@@ -170,7 +177,8 @@ final class Setup: ObservableObject {
 
     func networkChanged(_ stage: Stage, _ dot: DotForm) {
         if stage != .ready {
-            pending?.cancel()
+            // A local settings edit can finish reading even if the network drops.
+            if !editing { pending?.cancel() }
             if dot.session.status.active { dot.session.stop() }
             if !editing && !dot.saving { dot.clear() }
             if !maintenance && !editing && !dot.saving && !stopped && page != .uninstall && page != .settings {
@@ -194,12 +202,13 @@ final class Setup: ObservableObject {
             let first = !enabled
             defaults.set(true, forKey: Self.enabled)
             if page == .dot && !editing { page = first ? .welcome : .home }
-        } else if status == .plugin && enabled && page == .home {
-            // Subscription expired. Reuse the installed plugin and offer the request.
+        } else if (page == .home || page == .welcome) &&
+                    [.request, .enableVoice, .plugin, .keyRejected, .failed].contains(status) {
             page = .dot
-            dot.session.request()
-        } else if status == .request || status == .enableVoice || status == .plugin || status == .keyRejected || status == .failed {
-            if page == .home || page == .welcome { page = .dot }
+            // Leaving the editor discards its draft. Restore the saved form
+            // before showing an expired subscription or a replacement key.
+            if dot.step == .loading { openDot(dot, connect: false) }
+            if status == .plugin && enabled { dot.session.request() }
         }
     }
 
@@ -222,7 +231,7 @@ final class Setup: ObservableObject {
     }
 
     func openDot(_ dot: DotForm, connect: Bool, edit: Bool = false) {
-        guard !stopped, canResumeDot, !dot.saving else { return }
+        guard ready, canResumeDot, !dot.saving else { return }
         pending?.cancel()
         editing = edit
         if !connect || edit { page = .dot }
@@ -230,8 +239,9 @@ final class Setup: ObservableObject {
             guard !Task.isCancelled else { return }
             await dot.open()
             guard let self, !Task.isCancelled, !self.stopped else { return }
-            if edit { dot.edit() }
-            else if connect && dot.step == .saved { await dot.connect() }
+            if edit { dot.edit(); return }
+            guard self.ready else { return }
+            if connect && dot.step == .saved { await dot.connect() }
             else if self.page == .home || self.page == .welcome { self.page = .dot }
         }
     }
@@ -297,7 +307,7 @@ final class Setup: ObservableObject {
     }
 
     func showWiFi() {
-        guard watch.verified || paired else { return }
+        guard ready, watch.verified || paired else { return }
         defaults.set(true, forKey: Self.paired)
         maintenance = false
         page = .wifi
@@ -310,7 +320,7 @@ final class Setup: ObservableObject {
     }
 
     func showDot() {
-        guard (page == .wifi && paired) || watch.verified || canResumeDot else { return }
+        guard ready, (page == .wifi && paired) || watch.verified || canResumeDot else { return }
         defaults.set(true, forKey: Self.dotStarted)
         page = .dot
     }
@@ -361,6 +371,7 @@ final class Setup: ObservableObject {
             guard !selection.isEmpty else { watch = .usbRetry; return }
             watch = watch == .recover ? .restoring : .writing
         }
+        let beganReady = ready
         let token = selection
         Task {
             let answer = await Task.detached {
@@ -375,12 +386,21 @@ final class Setup: ObservableObject {
             }
             target = ports[0]
             selection = answer?.Selection ?? ""
-            watch = answer?.State ?? .usbRetry
-            if watch.verified && !maintenance && page == .watch {
-                defaults.set(true, forKey: Self.paired)
-                showWiFi()
-            }
+            finishWatch(answer?.State ?? .usbRetry, beganReady: beganReady)
         }
+    }
+
+    func finishWatch(_ result: WatchStage, beganReady: Bool) {
+        watch = result
+        guard watch.verified, !maintenance else { return }
+        // An offline inspection cannot confirm enrollment with this Mac.
+        guard beganReady && ready else {
+            selection = ""
+            watch = .detected
+            if page == .watch && !ready { showNetwork() }
+            return
+        }
+        if page == .watch { showWiFi() }
     }
 
     nonisolated private static func run(port: String, action: String, selection: String) -> Reply? {

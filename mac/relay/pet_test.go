@@ -156,9 +156,12 @@ func TestPairedPetTransfer(t *testing.T) {
 }
 
 func TestWatchContactExpires(t *testing.T) {
-	s := &petService{}
 	now := time.Now()
+	s := &petService{started: now}
 	s.delivered.Store(true)
+	if s.watchStatus(now.Add(6*time.Minute)) != "unknown" || s.watchStatus(now.Add(7*time.Minute)) != "silent" {
+		t.Fatal("first contact timeout")
+	}
 	if s.watchStatus(now) != "unknown" {
 		t.Fatal("cached delivery is not contact")
 	}
