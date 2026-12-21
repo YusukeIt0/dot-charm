@@ -4,6 +4,10 @@ An independent voice-first interface for the M5Stack StopWatch. The device UI pa
 
 This preview for the C152 StopWatch can join Wi-Fi, set its clock and display a scrollable local conversation. The included exchanges are examples. There is no chat account, relay, wake word or online voice service.
 
+## Mac companion
+
+The [Mac setup preview](mac/README.md) prepares an independent Tailscale connection. It does not publish a service or pair a watch yet. The watch firmware works on its own.
+
 ## Controls
 
 | Input | Result |
