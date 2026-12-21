@@ -37,7 +37,17 @@ struct Check {
         precondition(WatchStage.detect(2) == .multiple && WatchStage.multiple.button == nil)
         precondition(WatchStage.detected.button == "inspectUSB")
         precondition(WatchStage.allCases.allSatisfy { !$0.busy || $0.button == nil })
-        precondition(WatchStage.unsupported.button == nil && WatchStage.current.button == nil)
+        precondition(WatchStage.unsupported.button == nil)
+        for stage in [WatchStage.current, .installed] {
+            precondition(stage.button == "recheckUSB")
+            precondition(stage.operation?.command == "inspect")
+        }
+        for stage in WatchStage.allCases {
+            if let action = stage.operation?.command, action != "inspect" {
+                precondition([.install, .blank, .update, .recover].contains(stage))
+                precondition(action == stage.rawValue)
+            }
+        }
         let link = "https://login.tailscale.com/a/example"
         let event = try JSONDecoder().decode(Update.self, from: Data(
             #"{"state":"signin","link":"https://login.tailscale.com/a/example"}"#.utf8))

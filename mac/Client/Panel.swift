@@ -4,6 +4,19 @@ func textFor(_ key: String) -> String {
     Bundle.main.localizedString(forKey: key, value: nil, table: nil)
 }
 
+private struct USBActivity: View {
+    @State private var started = Date()
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ProgressView().controlSize(.small)
+            Text(started, style: .timer)
+                .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                .frame(minWidth: 44, alignment: .trailing).fixedSize()
+        }
+    }
+}
+
 struct ConnectionPanel: View {
     let stage: Stage
     let tailscale: Bool
@@ -77,17 +90,21 @@ struct ConnectionPanel: View {
                 Image(systemName: "stopwatch").font(.system(size: 25, weight: .medium))
                     .foregroundStyle(Color.accentColor).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("StopWatch").font(.system(size: 15, weight: .semibold))
+                    HStack(spacing: 5) {
+                        Text("StopWatch").font(.system(size: 15, weight: .semibold))
+                        if watch == .current || watch == .installed {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     Text(textFor(watch.rawValue)).font(.system(size: 13)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if watch.busy {
-                    ProgressView().controlSize(.small)
+                    USBActivity()
                 } else if let label = watch.button {
                     Button(textFor(label), action: usbAction).fixedSize()
-                } else if watch == .current || watch == .installed {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                 }
             }
             .padding(18).frame(maxWidth: .infinity, minHeight: 86, alignment: .leading)

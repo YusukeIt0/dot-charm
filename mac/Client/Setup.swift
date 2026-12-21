@@ -58,13 +58,15 @@ enum WatchStage: String, Decodable, CaseIterable {
     }
 
     var busy: Bool { self == .inspecting || self == .writing || self == .restoring }
-    var button: String? {
+    var button: String? { operation?.label }
+    var operation: (label: String, command: String)? {
         switch self {
-        case .detected, .restored: return "inspectUSB"
-        case .usbRetry: return "again"
-        case .install, .blank: return "installUSB"
-        case .update: return "updateUSB"
-        case .recover: return "restoreUSB"
+        case .detected, .restored: return ("inspectUSB", "inspect")
+        case .current, .installed: return ("recheckUSB", "inspect")
+        case .usbRetry: return ("again", "inspect")
+        case .install, .blank: return ("installUSB", rawValue)
+        case .update: return ("updateUSB", rawValue)
+        case .recover: return ("restoreUSB", rawValue)
         default: return nil
         }
     }
@@ -104,17 +106,15 @@ final class Setup: ObservableObject {
     }
 
     func perform() {
-        guard watch.button != nil, let port = target else { return }
+        guard let action = watch.operation?.command, let port = target else { return }
         guard USBPort.connected() == [port] else { poll(); return }
-        let action: String
-        switch watch {
-        case .install, .blank, .update, .recover:
-            guard !selection.isEmpty else { watch = .usbRetry; return }
-            action = watch.rawValue
-            watch = watch == .recover ? .restoring : .writing
-        default:
-            action = "inspect"
+        if action == "inspect" {
+            // A previous check must never supply authority for a new write.
+            selection = ""
             watch = .inspecting
+        } else {
+            guard !selection.isEmpty else { watch = .usbRetry; return }
+            watch = watch == .recover ? .restoring : .writing
         }
         let token = selection
         Task {

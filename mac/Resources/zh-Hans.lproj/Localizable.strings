@@ -38,14 +38,15 @@
 "install" = "在此 StopWatch 上安装 Dot charm。";
 "blank" = "空白 16 MB 芯片。请仅在设备为 M5Stack C152 时继续。";
 "update" = "更新将保留设置和 Pet。";
-"current" = "与随附版本一致";
+"current" = "上次检查时无需更新。\n重新检查会重启设备。";
 "writing" = "正在安装… 请勿断开 USB 连接。";
-"installed" = "已确认安装并启动成功";
+"installed" = "已确认安装并启动成功。\n重新检查会重启设备。";
 "unsupported" = "不支持此设备或分区布局";
 "usbRetry" = "请检查 USB 连接";
 "recover" = "可在写入中断后恢复原有数据。";
 "restoring" = "正在恢复… 请勿断开 USB 连接。";
 "restored" = "已恢复原有数据";
+"recheckUSB" = "重新检查";
 "inspectUSB" = "检查";
 "installUSB" = "安装";
 "updateUSB" = "更新";
