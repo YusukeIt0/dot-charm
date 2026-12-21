@@ -20,6 +20,8 @@ The app checks the device’s permission for HTTPS on port 443 and the availabil
 
 ## Set up the StopWatch over USB
 
+Dot charm uses the Mac’s first preferred language at launch. The first USB installation uses the same language. If it is unsupported, both use English even when another preferred language is supported. You can change the watch language in **Settings → Language**. Updates keep the watch’s language, including the Japanese default on older installations.
+
 1. Connect one M5Stack StopWatch C152 with a USB data cable. Close other serial monitors. For independent USB setup or recovery, choose **Set up StopWatch** from the stopwatch menu in the Mac menu bar. This works without Tailscale.
 2. Select **Check**. The device restarts during inspection. The timer shows elapsed time. A check can take more than a minute.
 3. Select **Install** or **Update** if offered. Keep the cable attached until the app confirms startup. A matching watch needs no write.

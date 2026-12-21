@@ -16,6 +16,7 @@
 
 using charm::Screen;
 extern "C" const uint32_t charm_atlas_bytes;
+extern "C" const uint32_t charm_default_language;
 
 namespace {
 bool petAvailable() { return charm_atlas_bytes == 13 * 192 * 208 * 2; }
@@ -897,13 +898,15 @@ void setup() {
   if (!startTypeface()) {
     while (true) { Serial.println("charm: font initialization failed"); delay(1500); }
   }
+  // The installer supplies only the fallback. A choice made on the watch always wins.
+  ui.language = charm_default_language < 9 ? charm_default_language : 1;
   persistent = prefs.begin(device::settingsName, false);
   if (persistent) {
     charm::Alignment stored;
     if (prefs.getBytesLength("alignment") == sizeof(stored) &&
         prefs.getBytes("alignment", &stored, sizeof(stored)) == sizeof(stored) && stored.valid())
       alignment = stored;
-    ui.language = prefs.getUChar("language", 0) % 9;
+    ui.language = prefs.getUChar("language", ui.language) % 9;
     ui.size = prefs.getUChar("size", 1) % 3;
   }
   device::begin(persistent ? &prefs : nullptr);
@@ -949,10 +952,11 @@ void loop() {
   }
   if (now - reported >= 2500) {
     if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
-    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d\n",
+    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, petAvailable(),
-      static_cast<int>(ui.screen), clockSet ? "set" : "unset", int(device::link), int(device::sync));
+      static_cast<int>(ui.screen), clockSet ? "set" : "unset", int(device::link), int(device::sync),
+      static_cast<unsigned>(ui.language));
     reported = now;
   }
   delay(6);

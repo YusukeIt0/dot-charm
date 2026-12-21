@@ -1,5 +1,15 @@
 .section .rodata.charm,"a",@progbits
 .balign 4
+.ascii "DotCharm/Locale:"
+.global charm_default_language
+charm_default_language:
+#ifdef CHARM_INSTALLER
+// English unless the USB installer supplies a supported language.
+.long 1
+#else
+// Preserve the historical default for standalone builds.
+.long 0
+#endif
 .ascii "DotCharm/Atlas1:"
 .global charm_atlas_bytes
 charm_atlas_bytes:

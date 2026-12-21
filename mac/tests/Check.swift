@@ -3,6 +3,17 @@ import Foundation
 @main
 struct Check {
     @MainActor static func main() async throws {
+        let languageCases = [
+            "en-GB": "en", "ja-JP": "ja", "ko-KR": "ko", "fr-CA": "fr",
+            "de-CH": "de", "es-MX": "es", "it-IT": "it", "zh-TW": "zh-Hant",
+            "zh-HK": "zh-Hant", "zh-MO": "zh-Hant", "zh-CN": "zh-Hans",
+            "zh-SG": "zh-Hans", "zh-Hant-CN": "zh-Hant", "zh-Hans-TW": "zh-Hans",
+            "pt-BR": "en", "th-TH": "en"
+        ]
+        for (identifier, expected) in languageCases {
+            precondition(MacLanguage.select([identifier, "ja-JP"]) == expected, identifier)
+        }
+        precondition(MacLanguage.select([]) == "en")
         let base = URL(fileURLWithPath: CommandLine.arguments[1])
         let dirs = try FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "lproj" }

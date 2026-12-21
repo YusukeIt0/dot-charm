@@ -38,6 +38,9 @@ def check_build(root=ROOT, *, installer=False, build_root=None):
         marker = b"DotCharm/Atlas1:"
         if app.count(marker) != 1 or marker + bytes(4 + 13 * 192 * 208 * 2) not in app or (sprite and sprite in app):
             raise ValueError("Expected a blank installer sprite slot")
+        locale = b"DotCharm/Locale:"
+        if app.count(locale) != 1 or locale + b"\x01\x00\x00\x00" + marker not in app:
+            raise ValueError("Expected one installer language slot with an English fallback")
     elif sprite and sprite not in app:
         raise ValueError("Sprite does not match firmware. Clean and rebuild.")
     print(f"Dedicated layout OK: {len(app)} application + {len(font)} font bytes")

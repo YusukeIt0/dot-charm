@@ -2,6 +2,34 @@ import AppKit
 import Combine
 import IOKit
 
+enum MacLanguage {
+    // Deliberately use the first preference only, even if a later one is supported.
+    static func select(_ preferences: [String]) -> String {
+        guard let first = preferences.first else { return "en" }
+        let language = Locale.Language(identifier: first)
+        switch language.languageCode?.identifier {
+        case "zh":
+            switch language.script?.identifier {
+            case "Hant": return "zh-Hant"
+            case "Hans": return "zh-Hans"
+            default: return "en"
+            }
+        case let code? where ["ja", "en", "ko", "fr", "de", "it", "es"].contains(code):
+            return code
+        default: return "en"
+        }
+    }
+
+    static let current = select(Locale.preferredLanguages)
+    static let bundle: Bundle = {
+        for name in [current, "en"] {
+            if let path = Bundle.main.url(forResource: name, withExtension: "lproj"),
+               let bundle = Bundle(url: path) { return bundle }
+        }
+        return .main
+    }()
+}
+
 enum Tailscale {
     static let apps = ["io.tailscale.ipn.macsys", "io.tailscale.ipn.macos"]
     static let daemons = ["/opt/homebrew/bin/tailscaled", "/usr/local/bin/tailscaled",
@@ -165,7 +193,8 @@ final class Setup: ObservableObject {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         do {
-            let payload = try JSONEncoder().encode(["Port": port, "Action": action, "Selection": selection])
+            let payload = try JSONEncoder().encode(["Port": port, "Action": action, "Selection": selection,
+                                                    "Language": MacLanguage.current])
             try process.run()
             try input.fileHandleForWriting.write(contentsOf: payload)
             try input.fileHandleForWriting.close()
