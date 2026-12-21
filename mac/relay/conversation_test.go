@@ -190,11 +190,13 @@ func TestVoiceUploadAndReplyOnOneConnection(t *testing.T) {
 		}
 		defer res.Body.Close()
 		b, err := io.ReadAll(res.Body)
-		if err != nil || res.StatusCode != want || string(b) != body || reused.Load() != reuse || res.ContentLength != int64(len(body)) {
+		if err != nil || res.StatusCode != want || string(b) != body || reused.Load() != reuse || (method != "HEAD" && res.ContentLength != int64(len(body))) {
 			t.Fatalf("%s %s status %d size %d reuse %v", method, wait, res.StatusCode, len(b), reused.Load())
 		}
 	}
-	request("PUT", "transcript", bytes.Repeat([]byte{'q'}, 6400), 202, "q", false)
+	request("HEAD", "", nil, 204, "", false)
+	request("GET", "", nil, 404, "", true)
+	request("PUT", "transcript", bytes.Repeat([]byte{'q'}, 6400), 202, "q", true)
 	time.AfterFunc(100*time.Millisecond, func() { reply <- struct{}{} })
 	request("GET", "reply", nil, 200, "q\x00answer", true)
 	// A lost response is recoverable using only the same turn ID.

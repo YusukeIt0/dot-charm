@@ -4,6 +4,8 @@ namespace voice {
 State state();
 void start(bool online);
 int amplitude();
+uint32_t connectionMs();
+uint32_t uploadMs();
 void finish(bool send, bool timedOut);
 bool poll();
 const char* question();

@@ -29,7 +29,7 @@ Press both buttons together to open settings. Either button can lead by up to 15
 
 Each settings row shows an icon and the current value. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis on this screen. The remaining rows show the current language, text size and automatic or manual clock mode. Tap anywhere on a row to open it.
 
-Hold blue alone. The watch shows **Preparing…** for about a second while the microphone warms up. Releasing during preparation sends nothing. Speak when **Listening** appears. The 30-second timer starts then. Press yellow to cancel. Recordings that reach the 30-second limit are discarded. Tapping the screen never starts recording. The red button retains the device's power controls.
+Hold blue alone. The watch shows **Preparing…** for about a second while the microphone warms up. The watch starts connecting to the Mac during preparation. It sends audio only on release after listening starts. Speak when **Listening** appears. The 30-second timer starts then. Press yellow to cancel. Recordings that reach the 30-second limit are discarded. Tapping the screen never starts recording. The red button retains the device's power controls.
 
 The Mac runs multilingual Whisper small locally. It sends the transcript to the Dot that accepted your connection. The audio stays between the watch and this Mac. Dot charm does not save audio files. Check the transcript on the watch because speech recognition can make mistakes. Use one question at a time.
 
@@ -134,7 +134,7 @@ For subsequent updates on a watch **already migrated to this exact layout**, ver
 python tools/check_build.py && python -m esptool --chip esp32s3 --port "$PORT" --baud 921600 write-flash 0x10000 .runtime/font.bin 0xa10000 .pio/build/stopwatch/firmware.bin
 ```
 
-For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. Verify `charm: history=ready` after migration and another restart. In the conversation view, `voice_display_ms` measures the time from button release through the first draw with the recognized question. The report omits SSIDs, credentials, audio and conversation content.
+For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. Verify `charm: history=ready` after migration and another restart. In the conversation view, `voice_display_ms` measures the time from button release through the first draw with the recognized question. The latest timing remains in RAM until restart. The report also includes the elapsed milliseconds to start and finish writing audio and a count of displayed turns. It omits SSIDs, credentials, audio and conversation content.
 
 ## License
 

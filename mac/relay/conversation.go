@@ -70,6 +70,11 @@ func (s *speech) serve(w http.ResponseWriter, r *http.Request, source images) {
 		w.WriteHeader(404)
 		return
 	}
+	// Warm up mutual TLS during recording without submitting or reserving a turn.
+	if r.Method == "HEAD" && r.ContentLength == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if r.Method == "GET" && r.ContentLength == 0 {
 		s.respond(w, r, id, generation)
 		return
