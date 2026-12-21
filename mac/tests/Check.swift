@@ -2,7 +2,35 @@ import Foundation
 
 @main
 struct Check {
+    // A live, quiet network helper must not stall Dot or require either writer to exit.
+    @MainActor static func checkDotPipe() async throws {
+        let network = Pipe(), dot = Pipe()
+        let idle = Task {
+            for try await _ in network.fileHandleForReading.bytes.lines {}
+        }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let signals = DotSignal.stream(from: dot.fileHandleForReading)
+        let timeout = Task {
+            try await Task.sleep(nanoseconds: 3_000_000_000)
+            preconditionFailure("Dot blocked behind an idle pipe")
+        }
+        var reader = signals.makeAsyncIterator()
+        try dot.fileHandleForWriting.write(contentsOf: Data("set".utf8))
+        try dot.fileHandleForWriting.write(contentsOf: Data("up\nwaiting\n".utf8))
+        let first = await reader.next()
+        let second = await reader.next()
+        precondition(first == .setup && second == .waiting)
+        try dot.fileHandleForWriting.write(contentsOf: Data("unknown\nconfirmed\n".utf8))
+        let invalid = await reader.next()
+        precondition(invalid == nil)
+        timeout.cancel()
+        try dot.fileHandleForWriting.close()
+        try network.fileHandleForWriting.close()
+        try await idle.value
+    }
+
     @MainActor static func main() async throws {
+        try await checkDotPipe()
         let languageCases = [
             "en-GB": "en", "ja-JP": "ja", "ko-KR": "ko", "fr-CA": "fr",
             "de-CH": "de", "es-MX": "es", "it-IT": "it", "zh-TW": "zh-Hant",
@@ -65,6 +93,9 @@ struct Check {
             if dir.lastPathComponent == "ja.lproj" {
                 precondition(labels["network"] == "Dot charmと接続")
                 precondition(labels["dotSaved"] == "設定を保存しました。")
+                precondition(labels["dotEdit"] == "IDとキーを編集")
+                precondition(labels["dotFailed"] == "接続できませんでした。")
+                precondition(labels["again"] == "再試行")
                 precondition(labels["nextDot"] == "Dotと接続")
                 precondition(keySteps[2].contains("下にスクロール") && keySteps[4].contains("コピー"))
                 precondition(["名前", "省略", "自動", "一度しか"].allSatisfy { keyHelp.contains($0) })

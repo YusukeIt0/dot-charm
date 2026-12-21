@@ -63,14 +63,14 @@
 "dotPaste" = "붙여넣기";
 "dotNext" = "다음";
 "dotSave" = "저장";
-"dotEdit" = "수정";
+"dotEdit" = "ID와 키 수정";
 "dotSaved" = "설정을 저장했습니다.";
 "dotStarting" = "연결 중…";
 "dotPlugin" = "ChatGPT에서 + → 사용자 지정 MCP 서버 추가\n터널에서 Dot charm을 선택해 추가하세요.";
 "dotRequest" = "요청을 복사해서 평소 사용하는 Dot에 보내세요.\n승인 요청이 표시되면 허용하세요.";
 "dotWaiting" = "Dot의 응답을 기다리는 중…";
 "dotConfirmed" = "Dot의 응답을 확인했습니다.";
-"dotFailed" = "연결할 수 없습니다. 네트워크와 설정을 확인하세요.";
+"dotFailed" = "Dot에 연결하지 못했습니다.";
 "dotAdded" = "이미 추가함";
 "dotOpen" = "ChatGPT 열기";
 "dotCopy" = "요청 복사";

@@ -1,8 +1,42 @@
 import Foundation
 import Combine
+import Darwin
 
 // Only these three messages may cross the helper's output pipe.
-enum DotSignal: String { case setup, waiting, confirmed }
+enum DotSignal: String {
+    case setup, waiting, confirmed
+
+    // FileHandle.bytes can serialize reads behind the idle network helper.
+    // Give this pipe its own reader. Only complete, known lines reach the UI.
+    static func stream(from handle: FileHandle) -> AsyncStream<DotSignal> {
+        AsyncStream { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                defer {
+                    try? handle.close()
+                    continuation.finish()
+                }
+                var line = Data()
+                var buffer = [UInt8](repeating: 0, count: 256)
+                while true {
+                    let count = Darwin.read(handle.fileDescriptor, &buffer, buffer.count)
+                    if count < 0 && errno == EINTR { continue }
+                    guard count > 0 else { return }
+                    for byte in buffer.prefix(count) {
+                        if byte == 10 {
+                            guard let signal = DotSignal(rawValue: String(decoding: line, as: UTF8.self))
+                            else { return }
+                            if case .terminated = continuation.yield(signal) { return }
+                            line.removeAll(keepingCapacity: true)
+                        } else {
+                            guard line.count < 16 else { return }
+                            line.append(byte)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 enum DotStatus: String, CaseIterable {
     case idle = "dotSaved", starting = "dotStarting", plugin = "dotPlugin"
     case request = "dotRequest", waiting = "dotWaiting", confirmed = "dotConfirmed", failed = "dotFailed"
@@ -80,16 +114,12 @@ final class DotSession: ObservableObject {
                 try? await Task.sleep(nanoseconds: 65_000_000_000)
                 if !Task.isCancelled, self?.generation == current, self?.status == .starting { self?.fail() }
             }
+            let signals = DotSignal.stream(from: output.fileHandleForReading)
             Task { [weak self] in
-                let handle = output.fileHandleForReading
-                defer { try? handle.close() }
-                do {
-                    for try await line in handle.bytes.lines {
-                        guard let self, self.generation == current else { return }
-                        guard let signal = DotSignal(rawValue: line) else { break }
-                        self.receive(signal)
-                    }
-                } catch {}
+                for await signal in signals {
+                    guard let self, self.generation == current else { return }
+                    self.receive(signal)
+                }
                 if self?.generation == current { self?.fail() }
             }
         } catch {
