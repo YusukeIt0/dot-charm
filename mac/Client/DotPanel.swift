@@ -7,6 +7,16 @@ struct DotPanel: View {
     private var tunnel: Bool { form.step == .tunnel }
     private var busy: Bool { form.step == .loading || form.step == .saving }
 
+    private var guide: Text {
+        guard tunnel else { return Text(textFor("dotKeyGuide")) }
+        let instructions = textFor("dotIDGuide")
+        // Keep the icon in the right place for each language, independent of font support.
+        guard let icon = instructions.firstIndex(of: "⧉") else { return Text(instructions) }
+        let before = String(instructions[..<icon])
+        let after = String(instructions[instructions.index(after: icon)...])
+        return Text("\(before)\(Image(systemName: "square.on.square"))\(after)")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
@@ -29,7 +39,7 @@ struct DotPanel: View {
             case .loading, .saving:
                 ProgressView().controlSize(.small)
             case .tunnel, .key:
-                Text(textFor(tunnel ? "dotIDGuide" : "dotKeyGuide"))
+                guide
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     // Both fields are masked so a key pasted in the ID field is never exposed.
