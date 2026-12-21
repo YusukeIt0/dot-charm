@@ -180,7 +180,7 @@ void transfer(void* prepare) {
   if (code == 200 && split(body, n, reply)) post(Idle, body, reply);
   else {
     dispose(body);
-    post(code == 422 ? NoSpeech : Unavailable);
+    post(sendError(code));
   }
   vTaskDelete(nullptr);
 }
@@ -205,8 +205,8 @@ void start(bool online) {
   if (active(stage)) return;
   forget();
   stored = false;
-  if (!online || time(nullptr) < 1704067200) { stage = Offline; return; }
-  if (!watchpet::paired()) { stage = Unavailable; return; }
+  stage = startError(online && time(nullptr) >= 1704067200, watchpet::paired());
+  if (stage != Idle) return;
   stage = Microphone;
   if (!events) events = xQueueCreate(2, sizeof(Event));
   if (!events) return;

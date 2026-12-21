@@ -19,7 +19,12 @@ struct Capture {
 };
 static_assert(rate % chunk == 0, "whole microphone blocks");
 constexpr size_t maxQuestion = 4096, maxAnswer = 16384;
-enum State { Idle, Sending, Waiting, Offline, NoSpeech, Unavailable, SaveFailed, Microphone, Limit, Preparing };
+enum State { Idle, Sending, Waiting, Offline, NoSpeech, Unavailable, SaveFailed, Microphone, Limit, Preparing, Unpaired };
+inline State startError(bool online, bool paired) {
+  if (!online) return Offline;
+  return paired ? Idle : Unpaired;
+}
+inline State sendError(int code) { return code == 422 ? NoSpeech : Unavailable; }
 inline State microphoneState(uint32_t elapsed, bool primed, bool dropped) {
   if (dropped || (!primed && elapsed >= 3000)) return Microphone;
   return primed && elapsed >= 1000 ? Idle : Preparing;

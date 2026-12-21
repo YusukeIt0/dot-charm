@@ -37,7 +37,9 @@ The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplif
 
 ## Conversation history
 
-Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. A new watch starts empty. The transcript appears while Dot answers. Only complete exchanges enter history. Demo entries are hidden without deleting the underlying records.
+Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. A new watch starts empty.
+
+The watch shows your transcript and three moving dots while it waits for Dot. The answer replaces the dots. Only complete exchanges enter history. If the watch shows **Could not send**, delivery is uncertain. The watch does not resend the recording. Demo entries are hidden without deleting the underlying records.
 
 A dedicated 192 KiB partition stores complete question and reply pairs, local sequence numbers and timestamps. Space is reserved for the storage engine and the next write. When the budget is exceeded, the oldest complete pairs are removed after the new record commits. Short messages fit in greater numbers. A single record including metadata must fit within 24 KiB. An oversized record is rejected before eviction.
 
