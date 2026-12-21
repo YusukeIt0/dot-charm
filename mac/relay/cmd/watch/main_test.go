@@ -17,7 +17,7 @@ type memoryWatch struct {
 }
 
 func (m *memoryWatch) inspect(f firmware) (string, error) {
-	p, e := f.decide(m.flash)
+	p, e := f.decide(m.flash, "")
 	return p.action, e
 }
 func (m *memoryWatch) read(offset, size int) ([]byte, error) {
@@ -51,6 +51,8 @@ func fixture(t *testing.T) firmware {
 	app[0], app[1], app[12], app[23] = 0xe9, 1, 9, 1
 	binary.LittleEndian.PutUint32(app[28:], uint32(len(app)-128))
 	copy(app[90:], "charm: ready board=30 charm: history=ready")
+	copy(app[508-len(localeMarker):], localeMarker)
+	binary.LittleEndian.PutUint32(app[508:], 1)
 	copy(app[512:], marker)
 	app, ok := image(app, true)
 	if !ok {
@@ -76,11 +78,68 @@ func TestProbeRequirements(t *testing.T) {
 	}
 }
 
+func requireLanguage(t *testing.T, partition []byte, want uint32) {
+	t.Helper()
+	app, valid := image(partition, false)
+	at, got, err := languageSlot(app)
+	if !valid || err != nil || at < 0 || got != want {
+		t.Fatalf("invalid image or language, got %d, want %d", got, want)
+	}
+}
+
+func TestFirstLanguage(t *testing.T) {
+	f := fixture(t)
+	for tag, want := range map[string]uint32{
+		"ja": 0, "en": 1, "ko": 2, "zh-Hant": 3, "zh-Hans": 4, "fr": 5,
+		"de": 6, "it": 7, "es": 8, "": 1, "pt-BR": 1, "invalid": 1,
+	} {
+		t.Run(tag, func(t *testing.T) {
+			for _, blank := range []bool{false, true} {
+				p, err := f.firstInstall(blank, tag)
+				if err != nil || p.writes[0].offset != appAt || p.writes[len(p.writes)-1].offset != tableAt {
+					t.Fatal("unexpected install plan", err)
+				}
+				app := p.writes[0].data
+				requireLanguage(t, app, want)
+				next, pet, err := f.upgrade(app)
+				if err != nil || pet || !bytes.Equal(app, next) {
+					t.Fatal("reinstall changed the initial language")
+				}
+			}
+		})
+	}
+	requireLanguage(t, f.app, 1)
+}
+
+func TestLegacyLanguageAndInvalidSlots(t *testing.T) {
+	f := fixture(t)
+	old := bytes.Clone(f.app)
+	clear(old[508-len(localeMarker) : 512])
+	old, _ = image(old, true)
+	next, _, err := f.upgrade(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireLanguage(t, next, 0)
+	for _, offset := range []int{508, 512 - len(localeMarker), 220} {
+		bad := bytes.Clone(f.app)
+		if offset == 508 {
+			binary.LittleEndian.PutUint32(bad[offset:], 9)
+		} else {
+			copy(bad[offset:], localeMarker)
+		}
+		bad, _ = image(bad, true)
+		if _, _, err := f.upgrade(bad); err == nil {
+			t.Fatal("accepted invalid language slot")
+		}
+	}
+}
+
 func TestTransferSprite(t *testing.T) {
 	f := fixture(t)
 	reference := bytes.Clone(f.app)
 	custom := bytes.Repeat([]byte{82}, atlasSize)
-	app, e := f.personalize(custom)
+	app, e := f.personalize(custom, 3)
 	if e != nil || !bytes.Equal(reference, f.app) {
 		t.Fatal("template changed")
 	}
@@ -117,7 +176,7 @@ func TestRefuseUnsafeWrites(t *testing.T) {
 		t.Fatal("unverified backup")
 	}
 	dev.flash[settingsAt] = 0
-	if _, e := f.decide(dev.flash); e == nil {
+	if _, e := f.decide(dev.flash, ""); e == nil {
 		t.Fatal("unknown flash treated as blank")
 	}
 	if len(dev.writes) != 0 || h.pending() {
@@ -155,7 +214,7 @@ func TestRejectDamagedRecovery(t *testing.T) {
 	h := history{base: filepath.Join(t.TempDir(), "watch")}
 	f := fixture(t)
 	flash := emptyFlash()
-	p, _ := f.decide(flash)
+	p, _ := f.decide(flash, "")
 	if err := h.save(flash, p); err != nil {
 		t.Fatal(err)
 	}
@@ -186,20 +245,21 @@ func TestBundledInstall(t *testing.T) {
 	dev := &memoryWatch{flash: emptyFlash()}
 	apply := func(action string) {
 		t.Helper()
-		got, e := transact(dev, f, request{Action: action, Selection: "watch"}, "watch", h)
+		got, e := transact(dev, f, request{Action: action, Selection: "watch", Language: "fr"}, "watch", h)
 		if e != nil || got.State != "installed" || h.pending() {
 			t.Fatal(action, got.State, e)
 		}
 	}
 	apply("blank")
+	requireLanguage(t, dev.flash[appAt:], 5)
 	if dev.writes[len(dev.writes)-1] != tableAt {
 		t.Fatal("table must switch last")
 	}
-	if p, e := f.decide(dev.flash); e != nil || p.action != "current" {
+	if p, e := f.decide(dev.flash, "de"); e != nil || p.action != "current" {
 		t.Fatal("unexpected reinstall")
 	}
 	custom := bytes.Repeat([]byte{75}, atlasSize)
-	prev, e := f.personalize(custom)
+	prev, e := f.personalize(custom, 1)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -211,10 +271,11 @@ func TestBundledInstall(t *testing.T) {
 	before := bytes.Clone(dev.flash)
 	dev.writes = nil
 	apply("update")
+	requireLanguage(t, dev.flash[appAt:], 1)
 	if len(dev.writes) != 1 || dev.writes[0] != appAt || !bytes.Equal(dev.flash[:appAt], before[:appAt]) {
 		t.Fatal("unrelated ranges changed")
 	}
-	p, e := f.decide(dev.flash)
+	p, e := f.decide(dev.flash, "es")
 	if e != nil || p.action != "current" || !p.pet {
 		t.Fatal("repeated update")
 	}

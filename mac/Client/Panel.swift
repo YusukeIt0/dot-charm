@@ -1,7 +1,7 @@
 import SwiftUI
 
 func textFor(_ key: String) -> String {
-    Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+    MacLanguage.bundle.localizedString(forKey: key, value: nil, table: nil)
 }
 
 private struct USBActivity: View {

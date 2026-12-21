@@ -41,13 +41,18 @@ class BuildChecks(unittest.TestCase):
         (target / "partitions.bin").write_bytes(self.table.read_bytes())
         self.sprite.write_bytes(b"private companion")
         image = target / "firmware.bin"
-        body = self.app.read_bytes() + b"DotCharm/Atlas1:" + bytes(4 + 13 * 192 * 208 * 2)
+        locale = b"DotCharm/Locale:\x01\x00\x00\x00"
+        body = self.app.read_bytes() + locale + b"DotCharm/Atlas1:" + bytes(4 + 13 * 192 * 208 * 2)
         image.write_bytes(body)
         with redirect_stdout(StringIO()):
             check_build(self.root, installer=True, build_root=target.parent)
         for bad in (body[:-1] + b"x", body + self.sprite.read_bytes(), body + b"DotCharm/Atlas1:"):
             image.write_bytes(bad)
             with self.assertRaisesRegex(ValueError, "blank installer"):
+                check_build(self.root, installer=True, build_root=target.parent)
+        for bad in (body.replace(locale, b""), body + locale, body.replace(locale, locale[:-1] + b"x")):
+            image.write_bytes(bad)
+            with self.assertRaisesRegex(ValueError, "language slot"):
                 check_build(self.root, installer=True, build_root=target.parent)
 
     def test_settings_are_outside_all_write_ranges(self):

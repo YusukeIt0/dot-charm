@@ -11,16 +11,17 @@ import (
 )
 
 const (
-	flashSize   = 16 << 20
-	tableAt     = 0x8000
-	fontAt      = 0x10000
-	historyAt   = 0x9a0000
-	settingsAt  = 0x9d0000
-	appAt       = 0xa10000
-	appSize     = 0x3e0000
-	atlasSize   = 13 * 192 * 208 * 2
-	marker      = "DotCharm/Atlas1:"
-	tableDigest = "6111aac80f807e919a83688c2896e5a4b0bb647b16c968c7ea6381d3dcbc4d08"
+	flashSize    = 16 << 20
+	tableAt      = 0x8000
+	fontAt       = 0x10000
+	historyAt    = 0x9a0000
+	settingsAt   = 0x9d0000
+	appAt        = 0xa10000
+	appSize      = 0x3e0000
+	atlasSize    = 13 * 192 * 208 * 2
+	marker       = "DotCharm/Atlas1:"
+	localeMarker = "DotCharm/Locale:"
+	tableDigest  = "6111aac80f807e919a83688c2896e5a4b0bb647b16c968c7ea6381d3dcbc4d08"
 	// Only the immutable factory app and table, never a device's data partitions.
 	factoryTable = "bd0f7954aca2ef7d925ee21aaa1f3dc8822d1d6ce5cbbd26a135e5886bfff6ce"
 	factoryImage = "5dd2857630a14efd75e805ac62e0ce89436f47b82c29327bd2857f805a0abc09"
@@ -38,6 +39,35 @@ type plan struct {
 	action string
 	writes []block
 	pet    bool
+}
+
+// Indices match the on-device label table in tools/prepare.py.
+var languages = [...]string{"ja", "en", "ko", "zh-Hant", "zh-Hans", "fr", "de", "it", "es"}
+
+func languageIndex(tag string) uint32 {
+	for i, name := range languages {
+		if tag == name {
+			return uint32(i)
+		}
+	}
+	return 1 // English
+}
+
+// Older images have no language slot. Their implicit language was Japanese.
+func languageSlot(app []byte) (int, uint32, error) {
+	i := bytes.Index(app, []byte(localeMarker))
+	if i < 0 {
+		return -1, 0, nil
+	}
+	at := i + len(localeMarker)
+	if bytes.Count(app, []byte(localeMarker)) != 1 || at+4 != bytes.Index(app, []byte(marker)) {
+		return -1, 0, errUnsafe
+	}
+	value := binary.LittleEndian.Uint32(app[at:])
+	if value >= uint32(len(languages)) {
+		return -1, 0, errUnsafe
+	}
+	return at, value, nil
 }
 
 func loadFirmware(dir string) (firmware, error) {
@@ -58,7 +88,9 @@ func loadFirmware(dir string) (firmware, error) {
 	_, loaderOK := image(f.loader, false)
 	app, appOK := image(f.app, false)
 	slot := bytes.Index(app, []byte(marker))
+	localeAt, language, localeErr := languageSlot(app)
 	if !bytes.Equal(f.font[:16], sum[:16]) || !loaderOK || !appOK || len(app) != len(f.app) ||
+		localeErr != nil || localeAt < 0 || language != languageIndex("en") ||
 		slot < 0 || bytes.Count(app, []byte(marker)) != 1 ||
 		!bytes.HasPrefix(app[slot+len(marker):], make([]byte, 4+atlasSize)) {
 		return f, errUnsafe
@@ -134,18 +166,24 @@ func artwork(app []byte) ([]byte, bool) {
 	}
 	return nil, false
 }
-func (f firmware) personalize(pet []byte) ([]byte, error) {
-	if len(pet) == 0 {
+func (f firmware) personalize(pet []byte, language uint32) ([]byte, error) {
+	at, current, err := languageSlot(f.app)
+	if err != nil || at < 0 || language >= uint32(len(languages)) {
+		return nil, errUnsafe
+	}
+	if len(pet) == 0 && current == language {
 		return f.app, nil
 	}
 	app := bytes.Clone(f.app)
-	i := bytes.Index(app, []byte(marker))
-	if i < 0 || len(pet) != atlasSize || i+len(marker)+4+atlasSize > len(app)-32 {
-		return nil, errUnsafe
+	binary.LittleEndian.PutUint32(app[at:], language)
+	if len(pet) > 0 {
+		i := at + 4 + len(marker)
+		if len(pet) != atlasSize || i+4+atlasSize > len(app)-32 {
+			return nil, errUnsafe
+		}
+		binary.LittleEndian.PutUint32(app[i:], atlasSize)
+		copy(app[i+4:], pet)
 	}
-	i += len(marker)
-	binary.LittleEndian.PutUint32(app[i:], atlasSize)
-	copy(app[i+4:], pet)
 	out, ok := image(app, true)
 	if !ok || len(out) != len(app) {
 		return nil, errUnsafe
@@ -153,7 +191,7 @@ func (f firmware) personalize(pet []byte) ([]byte, error) {
 	return out, nil
 }
 
-func (f firmware) decide(b []byte) (plan, error) {
+func (f firmware) decide(b []byte, language string) (plan, error) {
 	if len(b) != flashSize {
 		return plan{}, errUnsafe
 	}
@@ -180,14 +218,28 @@ func (f firmware) decide(b []byte) (plan, error) {
 			!erased(b[appAt:appAt+rounded(len(f.app))]) {
 			return plan{}, errUnsafe
 		}
-		return plan{action: "install", writes: []block{{appAt, f.app}, {fontAt, f.font}, {tableAt, f.table}}}, nil
+		return f.firstInstall(false, language)
 	default:
 		if !erased(b) {
 			return plan{}, errUnsafe
 		}
 		// A fully blank chip has no board signature. Require a separate C152 confirmation.
-		return plan{action: "blank", writes: []block{{appAt, f.app}, {fontAt, f.font}, {0, f.loader}, {tableAt, f.table}}}, nil
+		return f.firstInstall(true, language)
 	}
+}
+
+func (f firmware) firstInstall(blank bool, language string) (plan, error) {
+	app, err := f.personalize(nil, languageIndex(language))
+	if err != nil {
+		return plan{}, err
+	}
+	p := plan{action: "install", writes: []block{{appAt, app}, {fontAt, f.font}}}
+	if blank {
+		p.action = "blank"
+		p.writes = append(p.writes, block{0, f.loader})
+	}
+	p.writes = append(p.writes, block{tableAt, f.table})
+	return p, nil
 }
 func rounded(n int) int { return (n + 4095) &^ 4095 }
 
@@ -200,6 +252,10 @@ func (f firmware) upgrade(partition []byte) ([]byte, bool, error) {
 	if !ok {
 		return nil, false, errUnsafe
 	}
-	next, err := f.personalize(pet)
+	_, language, err := languageSlot(app)
+	if err != nil {
+		return nil, false, err
+	}
+	next, err := f.personalize(pet, language)
 	return next, len(pet) > 0, err
 }
