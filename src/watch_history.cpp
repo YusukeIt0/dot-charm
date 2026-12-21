@@ -1,5 +1,4 @@
 #include "watch_history.h"
-#include "history_copy.h"
 #include <Arduino.h>
 #include <esp_partition.h>
 #include <nvs.h>
@@ -20,17 +19,12 @@ class Journal {
   }
 
  public:
-  bool open(bool& fresh) {
+  bool open() {
     // Keep Arduino's default NVS lookup confined to the user settings partition.
     const auto* part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
         static_cast<esp_partition_subtype_t>(0x41), partitionName);
     if (!part || part->address != 0x9a0000 || part->size != charm::historyBytes ||
         nvs_flash_init_partition_ptr(part) != ESP_OK) return false;
-    // Seed only a new namespace. An existing empty history stays empty.
-    auto result = nvs_open_from_partition(partitionName, turns, NVS_READONLY, &handle);
-    fresh = result == ESP_ERR_NVS_NOT_FOUND;
-    if (result == ESP_OK) nvs_close(handle);
-    else if (!fresh) return false;
     return nvs_open_from_partition(partitionName, turns, NVS_READWRITE, &handle) == ESP_OK;
   }
 
@@ -74,15 +68,12 @@ const charm::History* history() {
   void* memory = ps_malloc(sizeof(charm::History));
   if (!memory) return nullptr;
   cache = new (memory) charm::History;
-  bool fresh = false;
-  if (!journal.open(fresh) || !cache->restore(journal)) return nullptr;
-  if (fresh) {
-    uint32_t index = 0;
-    for (auto& pair : charm::historyCopy[0].examples) {
-      if (!cache->append(journal, pair.question, pair.answer, 0, ++index)) return nullptr;
-    }
-  }
+  if (!journal.open() || !cache->restore(journal)) return nullptr;
   mounted = true;
   return cache;
+}
+
+bool saveTurn(const char* question, const char* answer, uint32_t utc) {
+  return history() && cache->append(journal, question, answer, utc);
 }
 }  // namespace device

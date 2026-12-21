@@ -2,9 +2,9 @@ import Foundation
 import Combine
 import Darwin
 
-// Only these three messages may cross the helper's output pipe.
+// Only fixed status messages may cross the helper's output pipe.
 enum DotSignal: String {
-    case setup, waiting, confirmed
+    case setup, waiting, confirmed, enableVoice
 
     // FileHandle.bytes can serialize reads behind the idle network helper.
     // Give this pipe its own reader. Only complete, known lines reach the UI.
@@ -39,14 +39,16 @@ enum DotSignal: String {
 }
 enum DotStatus: String, CaseIterable {
     case idle = "dotSaved", starting = "dotStarting", plugin = "dotPlugin"
+    case enableVoice = "enableVoice"
     case request = "dotRequest", waiting = "dotWaiting", confirmed = "dotConfirmed", failed = "dotFailed"
 
     var active: Bool { self != .idle && self != .failed }
 
     func receiving(_ signal: DotSignal) -> Self {
         switch (self, signal) {
-        case (.starting, .setup), (.waiting, .setup), (.confirmed, .setup): return .plugin
+        case (.starting, .setup), (.waiting, .setup), (.confirmed, .setup), (.enableVoice, .setup): return .plugin
         case (.starting, .waiting), (.plugin, .waiting), (.request, .waiting): return .waiting
+        case (.waiting, .enableVoice): return .enableVoice
         case (.waiting, .confirmed): return .confirmed
         default: return .failed
         }
@@ -145,7 +147,7 @@ final class DotSession: ObservableObject {
     }
 
     func copyRequest(_ copy: () -> Bool) {
-        if status == .request { copied = copy() }
+        if status == .request || status == .enableVoice { copied = copy() }
     }
 
     func back() {

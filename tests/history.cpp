@@ -1,3 +1,4 @@
+#include "dialogues.h"
 #include "conversation.h"
 #include <cassert>
 #include <cstdio>
@@ -131,12 +132,15 @@ void layout() {
   std::vector<uint8_t> cache(Typeface::cacheBytes);
   Typeface font;
   assert(font.begin(bytes.data(), bytes.size(), cache.data(), inflateBlock));
-  MemoryStore store;
-  assert(history.restore(store));
-  int sample = 0;
-  for (const auto& pair : historyCopy[0].examples)
-    assert(history.append(store, pair.question, pair.answer, 0, ++sample));
   for (int language = 0; language < 9; ++language) {
+    MemoryStore store;
+    assert(history.restore(store));
+    assert(history.append(store, "demo", "demo", 0, 1));
+    assert(chat.build(history, font, language, 1) && chat.count == 0);
+    assert(chat.build(history, font, language, 1, "Pending", "...") && chat.count == 2);
+    for (const auto& pair : sampleCopy[language].examples)
+      assert(history.append(store, pair.question, pair.answer, 100));
+    assert(history.restore(store));
     auto& copy = historyCopy[language];
     for (auto label : {copy.empty, copy.error, copy.title}) {
       const char* p = label;
@@ -144,11 +148,11 @@ void layout() {
     }
     for (int size = 0; size < 3; ++size) {
       assert(chat.build(history, font, language, size));
-      assert(chat.count == 20 && chat.height > chatHeight && chat.example);
+      assert(chat.count == 20 && chat.height > chatHeight);
       for (int i = 0; i < chat.count; ++i) {
         const auto& b = chat.bubbles[i];
         assert(b.width <= 286 && b.height >= 52);
-        assert(!strcmp(b.text, i % 2 ? copy.examples[i/2].answer : copy.examples[i/2].question));
+        assert(!strcmp(b.text, i % 2 ? sampleCopy[language].examples[i/2].answer : sampleCopy[language].examples[i/2].question));
         for (int j = 0; j < b.lines; ++j) {
           char line[Conversation::lineBytes + 1];
           chat.line(b, j, line);
@@ -163,7 +167,7 @@ void layout() {
   MemoryStore longText;
   assert(history.restore(longText));
   assert(history.append(longText, "line 1\nline 2", std::string(23000, 'W').c_str(), 0));
-  assert(chat.build(history, font, 1, 2) && !chat.example);
+  assert(chat.build(history, font, 1, 2));
   assert(chat.bubbles[0].lines == 2 && chat.bubbles[1].lines > 100);
   std::string result;
   const auto& b = chat.bubbles[1];

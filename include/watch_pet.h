@@ -3,7 +3,8 @@
 
 namespace watchpet {
 void begin();
-void poll(uint32_t now, bool online);
+bool fetching();
+void poll(uint32_t now, bool online, bool pause);
 const uint16_t* pixels();
 bool paired();
 unsigned status();

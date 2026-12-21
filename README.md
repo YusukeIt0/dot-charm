@@ -2,7 +2,7 @@
 
 An independent voice-first interface for the M5Stack StopWatch. The device UI pairs a local companion sprite with a round conversation display. No glasses or phone companion app is required for device setup.
 
-This preview for the C152 StopWatch can join Wi-Fi, set its clock and display a scrollable local conversation. The included exchanges are examples. Voice messages and live chat are not available yet.
+Set up the C152 StopWatch with the [Mac app](mac/README.md). Connect the watch to Wi-Fi. Hold blue to talk, then release to send. Read your question and Dot’s reply on the watch. Keep the Mac online with Dot charm connected.
 
 ## Mac companion
 
@@ -16,8 +16,8 @@ The Mac app and a new StopWatch installation use the Mac’s first preferred lan
 | --- | --- |
 | Yellow button | Return home |
 | Blue button, short press | Switch between the clock and the conversation |
-| Blue button, hold for 350 ms | Show local microphone activity |
-| Release | Stop the meter and return to the previous screen |
+| Blue button, hold for 350 ms | Start recording while held |
+| Release | Send the recording to the paired Mac |
 | Yellow and blue together | Open settings |
 | Drag up or down in the conversation | Read newer or older messages |
 | Settings → Wi-Fi | Pick a 2.4 GHz network or manage up to ten connections |
@@ -29,13 +29,15 @@ Press both buttons together to open settings. Either button can lead by up to 15
 
 Each settings row shows an icon and the current value. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis on this screen. The remaining rows show the current language, text size and automatic or manual clock mode. Tap anywhere on a row to open it.
 
-Only a hold on blue alone starts the microphone. Taps and long touches on the home or conversation screen leave it off. The meter clears its sample buffer on exit. It also stops after 30 seconds. There is no audio file or speech upload. The red button retains the device's power controls.
+Hold blue alone and speak when the meter appears. Press yellow to cancel. Recordings that reach the 30-second limit are discarded. Tapping the screen never starts recording. The red button retains the device's power controls.
+
+The Mac runs multilingual Whisper small locally. It sends the transcript to the Dot that accepted your connection. The audio stays between the watch and this Mac. Dot charm does not save audio files. Check the transcript on the watch because speech recognition can make mistakes. Use one question at a time.
 
 The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. In **Language** and **Text size**, tap an option to save it or **Back** to return to Settings without changing the selection. The keyboard, network names and clock share the same local font as the settings and conversation.
 
 ## Conversation history
 
-Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. The preview includes ten localized sample exchanges. Voice tests do not add messages.
+Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. A new watch starts empty. The transcript appears while Dot answers. Only complete exchanges enter history. Demo entries are hidden without deleting the underlying records.
 
 A dedicated 192 KiB partition stores complete question and reply pairs, local sequence numbers and timestamps. Space is reserved for the storage engine and the next write. When the budget is exceeded, the oldest complete pairs are removed after the new record commits. Short messages fit in greater numbers. A single record including metadata must fit within 24 KiB. An oversized record is rejected before eviction.
 

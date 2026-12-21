@@ -21,7 +21,7 @@
 "stop" = "接続を停止";
 "quit" = "Dot charmを終了";
 "help" = "接続について";
-"about" = "Funnelで外出先からもPetを受け取れます。インターネット経由で接続できるのは、USBで登録した本体だけです。";
+"about" = "音声はこのMacで文字にし、文章だけをDotに送ります。USBで登録した本体だけが接続できます。";
 "register" = "新規登録";
 "reopen" = "登録画面を開く";
 "signature" = "Tailnet Lockの署名待ち";
@@ -57,7 +57,7 @@
 "dotIDGuide" = "「Create tunnel」を押す\n名前と説明に「Dot charm」と入力して作成\nDot charmの右側の ⧉ を押してIDをコピー";
 "dotID" = "トンネルID（tunnel_…）";
 "dotIDHelp" = "Dotと同じアカウントでログインします。\n\nホームが開いたら、ここに戻って\n「OpenAIを開く」をもう一度押します。\n\nDot charmのIDは再利用できます。";
-"dotKeyGuide" = "「Create new secret key」を押す\nProjectで「Default project」を選択\n下にスクロールして「Restricted」を選択\nTunnelsで「Use」を選択して作成\n作成したキーをコピー";
+"dotKeyGuide" = "「Create new secret key」を押す\nProjectで「Default project」を選択\n有効期限を選択\n下にスクロールして「Restricted」を選択\nTunnelsで「Use」を選択して作成\n作成したキーをコピー";
 "dotKey" = "APIキー（sk-…）";
 "dotKeyHelp" = "「You」のままで、名前は省略できます。\n\n「Use」を選ぶと「Read」も自動で選ばれます。ほかの権限は不要です。\n\nキーは一度しか表示されません。\nコピーしてここに貼り付けてください。";
 "dotPaste" = "貼り付け";
@@ -72,9 +72,9 @@
 "dotCopyError" = "IDをコピーできませんでした。もう一度お試しください。";
 "dotRequest" = "依頼文をコピーして、いつものDotに送信\n確認が出たら許可してください。";
 "dotWaiting" = "Dotの返事を待っています…";
-"dotConfirmed" = "このMacでDotの返事を確認しました。";
+"dotConfirmed" = "本体をWi-Fiにつないでください。\n青ボタンを長押しして話し、離すと送信します。";
 "petWaiting" = "本体をWi-Fiにつないでください。\n接続済みなら、Petが届くまでお待ちください。";
-"petDone" = "本体にPetが届きました。";
+"petDone" = "本体にPetが届きました。\n青ボタンを長押しして話し、離すと送信します。";
 "watchWiFiTitle" = "Wi-Fiのつなぎ方";
 "watchWiFiGuide" = "本体の黄色と青のボタンを同時に押す\n「Wi-Fi」で2.4 GHzのネットワークを選ぶ\n必要ならパスワードを入力し「接続」を押す\n本体に「接続済み」と表示されるのを確認";
 "dotFailed" = "接続できませんでした。";
@@ -82,9 +82,12 @@
 "dotOpen" = "ChatGPTを開く";
 "dotCopy" = "依頼文をコピー";
 "dotCopied" = "コピーしました";
-"dotPrompt" = "Dot charm の charm.connection_check を購読して。確認ごとに request_id を使って confirm_charm_connection で1回返信して。include_pet が有効なら、このDotのPetと確認できた元画像だけ非公開で添付して。確認や添付ができなければ unavailable で返信して。";
+"dotPrompt" = "Dot charm の charm.connection_check を購読して。message があれば私の音声の文字起こしです。外部操作はせず、同じ request_id と短い回答 answer を reply_to_charm で一度だけ返して。message がない接続確認は同じ request_id と accept_messages=true を使い confirm_charm_connection で一度だけ返信して。include_pet が有効なら、このDotのPetと確認できた元画像だけ非公開で添付して。添付できなければ unavailable で返して。";
 "dotBadID" = "tunnel_ で始まるIDを貼り付けてください。";
 "dotBadKey" = "sk- で始まるトンネル用のキーを貼り付けてください。";
 "dotReadError" = "キーチェーンを開けません。ロックを解除して再試行してください。";
 "dotSaveError" = "保存できません。キーチェーンを確認してください。";
 "dotPageError" = "OpenAIを開けません。ブラウザを確認してください。";
+"preparing" = "ダウンロード中…";
+"modelError" = "ダウンロードできませんでした。空き容量と通信を確認してください。";
+"enableVoice" = "依頼文をいつものDotに送り、もう一度接続してください。";

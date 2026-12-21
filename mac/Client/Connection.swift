@@ -2,7 +2,7 @@ import AppKit
 import Combine
 
 enum Stage: String, Decodable, CaseIterable {
-    case idle, registering, checking, signin, approval, signature, permission, admin, offline, retry, unknown, unavailable, ready
+    case idle, registering, checking, signin, approval, signature, permission, admin, offline, retry, unknown, unavailable, preparing, modelError, ready
 
     var beforeSignIn: Bool { self == .idle || self == .registering }
 
@@ -26,7 +26,7 @@ enum Stage: String, Decodable, CaseIterable {
         case .signin: return "browser"
         case .permission: return "allow"
         case .ready: return "nextUSB"
-        case .checking: return "cancel"
+        case .checking, .preparing: return "cancel"
         case .signature, .approval: return "machines"
         case .admin, .unknown: return "refresh"
         default: return "again"
@@ -44,6 +44,7 @@ struct Update: Decodable {
     let state: Stage
     var link: String?
     var pet: PetDelivery?
+    var percent: Int?
 
     var browserURL: URL? {
         if state == .signature || state == .approval {
@@ -60,6 +61,7 @@ struct Update: Decodable {
 @MainActor
 final class Connection: ObservableObject {
     @Published private(set) var petDelivery: PetDelivery?
+    @Published private(set) var percent = 0
     @Published private(set) var stage: Stage = .idle
     @Published private(set) var waitingForBrowser = false
     private var process: Process?
@@ -91,7 +93,7 @@ final class Connection: ObservableObject {
         case .idle, .registering: start(openBrowser: true)
         case .signin, .permission, .signature, .approval:
             if waitingForBrowser { refresh() } else { open() }
-        case .checking: stop()
+        case .checking, .preparing: stop()
         case .ready: return
         case .unavailable: start(openBrowser: false)
         default: refresh()
@@ -145,6 +147,7 @@ final class Connection: ObservableObject {
     }
 
     func accept(_ update: Update) {
+        percent = max(0, min(100, update.percent ?? 0))
         petDelivery = update.state == .ready ? update.pet : nil
         if stage != update.state { waitingForBrowser = false }
         if update.state != .checking { timeout?.cancel() }

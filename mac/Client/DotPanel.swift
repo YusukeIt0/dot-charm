@@ -146,13 +146,20 @@ struct DotPanel: View {
                             form.openPlugins(copy: copyID) { NSWorkspace.shared.open($0) }
                         }.buttonStyle(.borderedProminent).controlSize(.large)
                     }
-                case .request:
-                    Button(textFor(session.copied ? "dotCopied" : "dotCopy")) {
-                        session.copyRequest {
-                            NSPasteboard.general.clearContents()
-                            return NSPasteboard.general.setString(textFor("dotPrompt"), forType: .string)
-                        }
-                    }.buttonStyle(.borderedProminent).controlSize(.large)
+                case .request, .enableVoice:
+                    if session.status == .enableVoice && session.copied {
+                        Button(textFor("nextDot")) {
+                            session.stop()
+                            Task { await form.connect() }
+                        }.buttonStyle(.borderedProminent).controlSize(.large)
+                    } else {
+                        Button(textFor(session.copied ? "dotCopied" : "dotCopy")) {
+                            session.copyRequest {
+                                NSPasteboard.general.clearContents()
+                                return NSPasteboard.general.setString(textFor("dotPrompt"), forType: .string)
+                            }
+                        }.buttonStyle(.borderedProminent).controlSize(.large)
+                    }
                 case .starting, .waiting, .confirmed:
                     Button(textFor(session.status == .confirmed ? "stop" : "cancel"), action: session.stop)
                 }

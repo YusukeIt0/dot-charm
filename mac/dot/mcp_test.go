@@ -82,7 +82,7 @@ func (f *receiver) receive(r *http.Request) (*http.Response, error) {
 		return reply(200, echo)
 	}
 	f.events++
-	if v.Name != eventName || v.EventID != id || len(v.Data) != 2 || v.Data["include_pet"] == nil {
+	if v.Name != eventName || v.EventID != id || (len(v.Data) != 2 && (len(v.Data) != 3 || v.Data["message"] != "Test question")) || v.Data["include_pet"] == nil {
 		f.t.Fatal("wrong event")
 	}
 	f.withPet, _ = v.Data["include_pet"].(bool)
@@ -236,7 +236,7 @@ func TestReceivePet(t *testing.T) {
 	f.expect("status", "replied_pet")
 	advance()
 	f.answer(f.requestID, "pet", true, false)
-	if strings.Join(stages, ",") != "setup,waiting,confirmed" || f.events != 1 || f.downloads != 2 {
+	if strings.Join(stages, ",") != "setup,waiting,enableVoice" || f.events != 1 || f.downloads != 2 {
 		t.Fatal("unexpected confirmation or repeated transfer")
 	}
 	file := filepath.Join(f.dir, "subscription.json")
@@ -329,7 +329,7 @@ func TestNoPetStillConnects(t *testing.T) {
 			}
 			f.answer(f.requestID, result, true, false)
 			f.answer(f.requestID, result, false, true)
-			if s.advance(&f.bridge, report) != nil || stage != "confirmed" || f.events != 1 || f.downloads != 0 || f.atlas != nil {
+			if s.advance(&f.bridge, report) != nil || stage != "enableVoice" || f.events != 1 || f.downloads != 0 || f.atlas != nil {
 				t.Fatal("missing fallback")
 			}
 		})

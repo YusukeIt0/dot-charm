@@ -8,6 +8,8 @@
 #include "conversation.h"
 #include "watch_history.h"
 #include "watch_pet.h"
+#include "watch_voice.h"
+#include "voice_copy.h"
 #include <new>
 #include "standby.h"
 #include "charm_assets.h"
@@ -210,6 +212,9 @@ void drawSettings(int pose) {
     frame.drawWideLine(376, y - 5, 381, y, 0.8f, pale);
     frame.drawWideLine(381, y, 376, y + 5, 0.8f, pale);
   }
+  const auto& speech = voice::copy[ui.language];
+  textLine(speech.input, center, 408, 17, pale, TFT_BLACK, 205);
+  textLine("Whisper small", center, 430, 18, TFT_WHITE, TFT_BLACK, 182);
 }
 
 void item(int y, int index, bool selected = false, int locale = -1) {
@@ -231,21 +236,26 @@ void openConversation() {
     void* memory = ps_malloc(sizeof(charm::Conversation));
     if (memory) chat = new (memory) charm::Conversation;
   }
-  chatReady = history && chat && chat->build(*history, typeface, ui.language, ui.size);
+  const char* tail = voice::answer();
+  if (!tail && voice::question()) tail = voice::copy[ui.language].state[voice::state()];
+  chatReady = history && chat && chat->build(*history, typeface, ui.language, ui.size,
+                                             voice::question(), tail);
   scroll.layout(chatReady ? chat->height : 0, true);
 }
 
 void drawConversation() {
   using namespace charm;
   const auto& copy = historyCopy[ui.language];
-  if (!chatReady || !chat->count) {
+  auto state = voice::state();
+  const auto* message = voice::copy[ui.language].state[state];
+  if (!chatReady || !chat->count || (state != voice::Idle && !voice::question() && voice::active(state))) {
     companion(158, 132, 12);
-    textLine(chatReady ? copy.empty : copy.error, center, 288, 26);
+    textLine(state == voice::Idle ? (chatReady ? copy.empty : copy.error) : message, center, 288, 26);
     return;
   }
   // The Pet and title stay clear of the scrolling, clipped message area.
   companion(27, 38, 12);
-  const char* title = chat->example ? labels[ui.language][Example].text : copy.title;
+  const char* title = copy.title;
   textLine(title, center, 58, 19, mint, TFT_BLACK, 210);
   frame.setClipRect(0, chatTop, frame.width(), chatHeight);
   int origin = chatTop + std::max(0, chatHeight - chat->height) - scroll.position;
@@ -269,6 +279,8 @@ void drawConversation() {
     }
   }
   frame.clearClipRect();
+  if (state != voice::Idle && state != voice::Waiting)
+    textLine(message, center, 411, 18, mint, TFT_BLACK, 249);
   if ((scroll.dragging || scroll.velocity) && scroll.end()) {
     const int bar = std::max(18, 260 * chatHeight / chat->height);
     int top = 103 + (260 - bar) * scroll.position / scroll.end();
@@ -279,25 +291,7 @@ void drawConversation() {
   }
 }
 
-bool metering = false;
-int16_t samples[160];
 int level = 0;
-void stopMeter() {
-  if (metering) M5.Mic.end();
-  metering = false;
-  memset(samples, 0, sizeof(samples));
-  level = 0;
-}
-void readLevel() {
-  if (!metering || M5.Mic.isRecording()) return;
-  int peak = 0;
-  for (auto &sample : samples) {
-    peak = max(peak, abs(static_cast<int>(sample)));
-    sample = 0;
-  }
-  level = max(level * 3 / 4, min(42, peak / 90));
-  if (!M5.Mic.record(samples, 160, 16000)) stopMeter();
-}
 
 charm::Keyboard keyboard;
 charm::Alignment alignment;
@@ -785,12 +779,15 @@ void draw(uint32_t now) {
       frame.drawCircle(center, center, 224, mint);
       frame.drawCircle(center, center, 225, mint);
       companion(203, 256, 6 + pose);
-      label(metering ? MicTest : MicError, center, 62);
+      textLine(voice::state() == voice::Idle ? voice::copy[ui.language].record : "",
+               center, 62, 25, mint, TFT_BLACK, 235);
       for (int column = -6; column <= 6; ++column) {
         int height = 4 + level * (9 - abs(column)) / 10;
         frame.fillRoundRect(230 + column * 12, 342 - height / 2, 7, height, 3, mint);
       }
-      label(LocalOnly, center, 395, pale);
+      textLine(voice::state() == voice::Idle ? voice::copy[ui.language].release
+                                           : voice::copy[ui.language].state[voice::state()],
+               center, 388, 22, pale, TFT_BLACK, 285);
       break;
   }
   // Transfer the driver's full aligned surface, including the panel margin.
@@ -926,8 +923,15 @@ void loop() {
   const auto oldLink = device::link;
   const auto oldSync = device::sync;
   handleInput(now);
+  if (before.screen == Screen::Level && ui.screen != Screen::Level) {
+    const auto duration = now - before.since;
+    const bool expired = duration >= ui.limitMs;
+    const bool send = voice::submit(before.buttonHeld, M5.BtnB.isPressed(),
+                                    M5.BtnA.isPressed(), duration, ui.limitMs);
+    voice::finish(send, expired);
+    if (send || expired) ui.screen = Screen::Conversation;
+  }
   if (ui.screen != before.screen) {
-    if (before.screen == Screen::Level) stopMeter();
     if (ui.screen == Screen::Conversation) openConversation();
     if (before.screen == Screen::WiFi) device::leaveScan();
     if (before.screen == Screen::Password) {
@@ -938,14 +942,22 @@ void loop() {
       listPage = 0;
       device::scan();
     }
-    if (ui.screen == Screen::Level) metering = M5.Mic.begin();
+    if (ui.screen == Screen::Level) {
+      level = 0;
+      voice::start(connected());
+    }
   }
   if (persistent && ui.language != before.language) prefs.putUChar("language", ui.language);
   if (persistent && ui.size != before.size) prefs.putUChar("size", ui.size);
   device::poll(millis(), ui.screen == Screen::Password || ui.screen == Screen::Connection ||
                          ui.screen == Screen::Forget);
-  watchpet::poll(now, connected() && device::sync != device::Sync::Busy);
-  if (ui.screen == Screen::Level) readLevel();
+  watchpet::poll(now, connected() && device::sync != device::Sync::Busy,
+                 voice::active(voice::state()) || ui.screen == Screen::Level);
+  if (voice::poll() && ui.screen == Screen::Conversation) {
+    openConversation();
+    redraw = true;
+  }
+  if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());
   if (ui.screen != before.screen || ui.page != before.page || redraw || oldCount != device::found ||
       oldLink != device::link || oldSync != device::sync ||
       now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u)) {
@@ -955,11 +967,12 @@ void loop() {
   }
   if (now - reported >= 2500) {
     if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
-    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u paired=%d cache=%d fetch=%u\n",
+    if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u paired=%d cache=%d fetch=%u voice=%u saved=%u\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, petAvailable(),
       static_cast<int>(ui.screen), clockSet ? "set" : "unset", int(device::link), int(device::sync),
-      static_cast<unsigned>(ui.language), watchpet::paired(), watchpet::pixels() != nullptr, watchpet::status());
+      static_cast<unsigned>(ui.language), watchpet::paired(), watchpet::pixels() != nullptr, watchpet::status(),
+      unsigned(voice::state()), unsigned(voice::saved()));
     reported = now;
   }
   delay(6);

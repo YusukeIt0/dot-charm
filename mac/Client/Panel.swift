@@ -25,6 +25,7 @@ struct ConnectionPanel: View {
     let waitingForBrowser: Bool
     @ObservedObject var dot: DotForm
     var petDelivery: PetDelivery?
+    var percent = 0
     let showDot: () -> Void
     let back: () -> Void
     let usbAction: () -> Void
@@ -39,7 +40,7 @@ struct ConnectionPanel: View {
     private var status: (String, Color) {
         switch stage {
         case .ready: return ("checkmark.circle.fill", .green)
-        case .admin, .offline, .unavailable, .unknown, .retry: return ("exclamationmark.circle.fill", .orange)
+        case .modelError, .admin, .offline, .unavailable, .unknown, .retry: return ("exclamationmark.circle.fill", .orange)
         case .signature, .approval: return ("lock.fill", .orange)
         case .idle, .registering: return ("info.circle", .secondary)
         default: return ("clock", .accentColor)
@@ -76,7 +77,7 @@ struct ConnectionPanel: View {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 5) {
                             Text("StopWatch").font(.system(size: 15, weight: .semibold))
-                            if watch.verified {
+                            if watch.verified && stage == .ready {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                                     .accessibilityHidden(true)
                             }
@@ -95,24 +96,26 @@ struct ConnectionPanel: View {
                 HStack {
                     Button(textFor("back"), action: back).disabled(watch.busy)
                     Spacer()
-                    if let label = watch.button {
+                    if stage != .ready && (watch.verified || [.install, .blank, .update].contains(watch)) {
+                        Button(textFor("network"), action: back).controlSize(.large)
+                    } else if let label = watch.button {
                         Button(textFor(label), action: usbAction).controlSize(.large)
                     }
-                    if watch.verified {
+                    if watch.verified && stage == .ready {
                         Button(textFor("nextDot"), action: showDot)
                             .buttonStyle(.borderedProminent).controlSize(.large)
                     }
                 }
             } else {
                 HStack(spacing: 13) {
-                    Image(systemName: "network").font(.system(size: 25, weight: .medium))
+                    Image(systemName: stage == .preparing || stage == .modelError ? "waveform" : "network").font(.system(size: 25, weight: .medium))
                         .foregroundStyle(Color.accentColor).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(textFor("network")).font(.system(size: 15, weight: .semibold))
+                        Text(stage == .preparing || stage == .modelError ? "Whisper small" : textFor("network")).font(.system(size: 15, weight: .semibold))
                         HStack(spacing: 5) {
-                            if stage == .checking { ProgressView().controlSize(.small) }
+                            if stage == .checking || stage == .preparing { ProgressView().controlSize(.small) }
                             else { Image(systemName: status.0).foregroundStyle(status.1).accessibilityHidden(true) }
-                            Text(textFor(messageKey))
+                            Text(textFor(messageKey) + (stage == .preparing ? "  \(percent)%" : ""))
                                 .font(.system(size: 13)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -129,7 +132,7 @@ struct ConnectionPanel: View {
                         Button(textFor(stage == .idle ? "register" : "reopen"), action: register)
                             .controlSize(.large)
                     }
-                    if stage == .checking {
+                    if stage == .checking || stage == .preparing {
                         Button(textFor(stage.action), action: perform).keyboardShortcut(.cancelAction)
                     } else {
                         Button(textFor(waitingForBrowser ? "refresh" : stage.action), action: perform)
@@ -150,7 +153,7 @@ struct Home: View {
     var body: some View {
         ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
                         watch: setup.watch, page: setup.page,
-                        waitingForBrowser: connection.waitingForBrowser, dot: dot, petDelivery: connection.petDelivery,
+                        waitingForBrowser: connection.waitingForBrowser, dot: dot, petDelivery: connection.petDelivery, percent: connection.percent,
                         showDot: setup.showDot, back: {
             if setup.page == .dot { setup.showWatch() } else { setup.showNetwork() }
         }, usbAction: setup.perform, perform: {

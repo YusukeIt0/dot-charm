@@ -12,17 +12,18 @@ The window checks for both Mac editions of Tailscale and common local daemon loc
 2. Choose **Sign in**. Use the same Tailscale account in your browser to connect this Mac.
 3. If prompted, choose **Open device list**. For [Tailnet Lock](https://tailscale.com/docs/features/tailnet-lock), verify the **dot-charm** entry for this Mac and sign it from a trusted signing device. For device approval, ask the network administrator to approve the entry. Dot charm continues automatically once the required checks pass.
 4. Choose **Review permissions** if prompted. Check the permissions, select **Enable Funnel** and return to Dot charm. **Check again** checks the connection without opening another page.
-5. When the Mac is ready, select **Set up StopWatch**. Use **Back** to return to the network screen.
+5. Dot charm checks for [Whisper small](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small.bin) automatically. It verifies the exact model in common Whisper caches and local model folders under Application Support. It reads matching models in place. If needed, it downloads the multilingual model (488 MB). Wait for this to finish.
+6. When the Mac is ready, select **Set up StopWatch**. Use **Back** to return to the network screen.
 
 If you share Tailscale with family or coworkers, open **?** on the permissions screen. The [default Funnel policy](https://tailscale.com/docs/features/tailscale-funnel#access-controls) also allows them to publish services from their own devices on the internet. If that scope is too broad, leave the setting unchanged and consult your network administrator.
 
-The app checks the device’s permission for HTTPS on port 443 and the availability of a certificate domain. Keep this Mac running. Dot charm uses a separate Funnel address so your watch can connect from another Wi-Fi network. Only a watch with the matching USB credentials can retrieve the image.
+The app checks the device’s permission for HTTPS on port 443 and the availability of a certificate domain. Keep this Mac running. Dot charm uses a separate Funnel address so your watch can connect from another Wi-Fi network. Only a watch with the matching USB credentials can retrieve the image or send voice messages.
 
 ## Set up the StopWatch over USB
 
 Dot charm uses the Mac’s first preferred language at launch. The first USB installation uses the same language. If it is unsupported, both use English even when another preferred language is supported. You can change the watch language in **Settings → Language**. Updates keep the watch’s language, including the Japanese default on older installations.
 
-1. Connect one M5Stack StopWatch C152 with a USB data cable. Close other serial monitors. For independent USB setup or recovery, choose **Set up StopWatch** from the stopwatch menu in the Mac menu bar. This works without Tailscale.
+1. Connect one M5Stack StopWatch C152 with a USB data cable. Close other serial monitors. For a USB check or recovery, choose **Set up StopWatch** from the stopwatch menu in the Mac menu bar. You can inspect or restore the watch without signing in.
 2. Select **Check**. The device restarts during inspection. The timer shows elapsed time. A check can take more than a minute.
 3. Select **Install** or **Update** if offered. Keep the cable attached until the app confirms startup. The installer pairs this watch with the Mac automatically when the network is ready. A matching watch needs no write.
 4. When the app confirms startup or reports that no update was needed, select **Connect to Dot**.
@@ -40,7 +41,7 @@ If a write is interrupted, reconnect the same device to the same Mac, select **C
 Sign in with the personal OpenAI account you use for Dot. If sign-in lands on the OpenAI home page, return to Dot charm and select **Open OpenAI** again.
 
 1. In [Tunnels](https://platform.openai.com/settings/organization/tunnels), choose **Create tunnel**. Enter **Dot charm** for both **Name** and **Description**, then select **Create**. If you already have a private tunnel for Dot charm, reuse it. Click the copy icon (two overlapping squares) on the right of the **Dot charm** row. Return to Dot charm and choose **Paste** → **Next**.
-2. In [API keys](https://platform.openai.com/settings/organization/api-keys), choose **Create new secret key**. Keep **You** selected. The name is optional. Under **Project**, choose **Default project**.
+2. In [API keys](https://platform.openai.com/settings/organization/api-keys), choose **Create new secret key**. Keep **You** selected. The name is optional. Under **Project**, choose **Default project**. Choose the expiration that suits you.
 3. Scroll down to **Permissions** and choose **Restricted**. Under **Tunnels**, select **Use**. This also selects **Read**. Check that only these two permissions are selected, then choose **Create secret key**.
 4. Copy the key while it is visible. It appears only once. Return to Dot charm and choose **Paste** → **Save**.
 
@@ -57,7 +58,9 @@ Use a private tunnel and a private plugin for your own account only. Keep Dot ch
 3. In [Plugins](https://chatgpt.com/plugins), choose **Add** → **Add custom MCP server**. Name it **Dot charm**. Select **Tunnel** and paste the ID, even if the name is missing from the suggestions. Use **Copy ID again** on the Mac if needed. Never paste the API key into ChatGPT.
 4. For this private tunnel, choose **No authentication** in the plugin form. The Mac authenticates the tunnel separately. Read the notice. If you agree, check the box and choose **Create as plugin** → **Connect to Dot charm**. Return to Dot charm and choose **Next**.
 5. Choose **Copy request**, paste it into your usual Dot conversation and send it. Review any permission request for the connection check. Once the conversation subscribes, the Mac sends one check automatically. An existing subscription skips setup. The request includes the current Dot’s Pet, when available.
-6. **This Mac received Dot’s reply** means the subscriber returned the fresh request ID. This confirms the connection even if no Pet was attached. Only the intended conversation should subscribe. If the check times out, retry and check which conversation has access.
+6. Connect the watch to Wi-Fi. Hold blue to speak, then release. Your words appear on the watch while Dot answers. Press yellow to cancel before releasing blue. Review any permission request for the answer tool in ChatGPT.
+
+Use the request from the app with just one trusted Dot. It covers the connection check and spoken questions in one subscription. If the app asks you to send the request again, copy it to that Dot and reconnect. If the plugin is missing the reply tool, [refresh its tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT before reconnecting. A custom Pet is optional.
 
 The first check asks for the original Pet sheet in the same reply. The subscriber must check its profile and the source Pet. The Mac compares the two reported IDs before downloading the [private file](https://developers.openai.com/plugins/reference#define-file-inputs). Matching IDs are the subscriber’s report. The Mac cannot independently verify who owns an image. A desktop selection alone is insufficient. If Dot cannot supply a custom Pet, the watch keeps its existing face.
 
@@ -67,13 +70,13 @@ If the watch is already on Wi-Fi, leave Dot charm running and wait for your Pet.
 
 Closing the window keeps the helper running. Stopping the connection or quitting the app stops the helper. To reconnect, open **Connect to Dot** from the menu bar and choose **Connect to Dot**. To remove access, cancel the subscription in ChatGPT and remove the private plugin. Stopping the helper alone leaves your saved settings intact.
 
-The API key and ID stay together in the Mac’s Keychain. The app passes them to the bundled helper through a private pipe. The helper uses the key only with OpenAI. It passes converted frames to the network helper through a local socket. Audio and chat history stay off this connection. The local subscription record includes the callback and signing material, scoped to the tunnel under `~/Library/Application Support/Dot charm/Dot`. A check expires after five minutes. A subscription expires within 24 hours unless refreshed. Expired records are removed on the next access. Do not share this directory.
+The API key and ID stay together in the Mac’s Keychain. The app passes them to the bundled helper through a private pipe. The helper uses the key only with OpenAI. It passes converted frames to the network helper through a local socket. The paired watch sends audio to this Mac. Only the transcript is included in the Dot event. The answer tool accepts one reply per pending request. ChatGPT may retain these messages in the subscribed conversation. The local subscription record includes the callback and signing material, scoped to the tunnel under `~/Library/Application Support/Dot charm/Dot`. A check expires after five minutes. A subscription expires within 24 hours unless refreshed. Expired records are removed on the next access. Do not share this directory.
 
 ## Privacy and recovery
 
 USB installation generates credentials locally for one watch. Keep the Mac’s private Network folder and flash backups private. The watch stores a client key in flash. Anyone with physical access to an unencrypted flash dump may be able to reuse that key. The key is separate from your OpenAI and Tailscale credentials.
 
-A paired Mac with a Pet opens an internet-facing Funnel listener. It requires mutual TLS and only serves the Pet. Disconnect Dot or quit the app to stop sharing. The watch keeps the last verified image across restarts and Wi-Fi changes.
+A paired Mac opens an internet-facing Funnel listener when the connected Dot supplies a Pet or accepts messages. It requires mutual TLS. It supports the Pet, one voice upload at a time and the matching answer. Recordings are processed in memory. The Mac holds the latest exchange for up to six minutes for retrieval. The watch keeps completed exchanges locally. Only speak where you intend others nearby to hear. Anyone holding an unlocked watch can send speech to your Dot and read the replies. Disconnect Dot or quit the app to stop sharing. The watch keeps the last verified image across restarts and Wi-Fi changes.
 
 The USB recovery copy can contain Wi-Fi credentials, conversation history and artwork. It is stored locally in a user-only directory under `~/Library/Application Support/Dot charm/Recovery/USB`. Never share the files. Each watch keeps one previous copy and, during an incomplete operation, a pending recovery file. The installer does not upload flash contents or include them in diagnostics.
 
@@ -83,7 +86,7 @@ Sign-in and permission links travel from the helper to the app through a pipe. T
 
 ## Development
 
-Use an Apple silicon Mac, macOS 14 or later, Xcode command line tools with Swift 6, and Go 1.27.5. Activate the [watch build environment](../README.md#pull-request-checks) and run the font preparation step in [Build for a watch](../README.md#build-for-a-watch). Then run the following commands from the repository root.
+Use an Apple silicon Mac, macOS 14 or later, Xcode command line tools with Swift 6, and Go 1.27.5 and CMake 3.21 or later. Activate the [watch build environment](../README.md#pull-request-checks) and run the font preparation step in [Build for a watch](../README.md#build-for-a-watch). Then run the following commands from the repository root.
 
 ```sh
 mac/check.sh
@@ -92,6 +95,8 @@ mac/build.sh
 
 The checks cover network states, browser destinations, USB safety, interrupted writes, recovery, Pet transfer and localized labels. The build compiles a separate installer image with an empty Pet slot and tests it against simulated flash. It downloads the official [esptool v5.7.0](https://github.com/espressif/esptool/releases/tag/v5.7.0) macOS arm64 executable and font license, verifies both checksums and packages them with the app. Developers can reuse these downloads as `tool.tar.gz` and `font-license.txt` in `CHARM_DOWNLOADS`. The end user needs no development tools.
 
-The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign `charm-network`, `charm-watch` and `charm-dot` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.
+The build compiles the pinned [whisper.cpp](https://github.com/ggml-org/whisper.cpp) source into a standalone Apple silicon helper. The app verifies the full SHA-256 digest of the multilingual model before use. It checks the app's Models folder, common whisper.cpp caches, the standard Hugging Face cache and the local whisper.cpp models folder. A matching file is used in place. Other model formats do not qualify. A verified download is stored in `~/Library/Application Support/Dot charm/Models`.
+
+The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign `charm-network`, `charm-watch`, `charm-dot` and `charm-speech` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.
 
 For a visual check, build `tests/Preview.swift` with all files in `Client` except `App.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses a mock store and creates no network identity or Keychain item.

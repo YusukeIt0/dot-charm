@@ -21,7 +21,7 @@
 "stop" = "Interrompi connessione";
 "quit" = "Esci da Dot charm";
 "help" = "Informazioni sull’accesso remoto";
-"about" = "Funnel permette di ricevere il Pet via Internet. Solo lo StopWatch abbinato tramite USB può accedere all’immagine.";
+"about" = "Questo Mac trascrive la voce e invia solo il testo a Dot. Può connettersi solo l’orologio abbinato tramite USB.";
 "register" = "Crea account";
 "reopen" = "Riapri registrazione";
 "signature" = "In attesa della firma di Tailnet Lock";
@@ -57,7 +57,7 @@
 "dotIDGuide" = "Scegli «Create tunnel».\nNome e descrizione «Dot charm» → Create\nCopia l’ID con ⧉ a destra di Dot charm.";
 "dotID" = "ID tunnel (tunnel_…)";
 "dotIDHelp" = "Accedi con l’account che usi per Dot.\n\nSe si apre la pagina iniziale, torna qui e premi di nuovo «Apri OpenAI».\n\nSe hai già un tunnel privato per Dot charm, riutilizza il suo ID.";
-"dotKeyGuide" = "Premi «Create new secret key».\nIn Project scegli «Default project».\nScorri verso il basso e scegli «Restricted».\nIn Tunnels scegli «Use» e crea la chiave.\nCopia la nuova chiave.";
+"dotKeyGuide" = "Premi «Create new secret key».\nIn Project scegli «Default project».\nScegli la scadenza.\nScorri verso il basso e scegli «Restricted».\nIn Tunnels scegli «Use» e crea la chiave.\nCopia la nuova chiave.";
 "dotKey" = "Chiave API (sk-…)";
 "dotKeyHelp" = "Lascia selezionato «You». Il nome è facoltativo.\n\nSe scegli «Use», si attiva anche «Read» in automatico. Lascia disattivate le altre autorizzazioni.\n\nLa chiave appare una volta sola. Copiala e incollala qui.";
 "dotPaste" = "Incolla";
@@ -72,9 +72,9 @@
 "dotCopyError" = "Impossibile copiare l’ID. Riprova.";
 "dotRequest" = "Copia la richiesta e inviala al tuo Dot.\nSe richiesto, conferma.";
 "dotWaiting" = "In attesa di Dot…";
-"dotConfirmed" = "Questo Mac ha ricevuto la risposta di Dot.";
+"dotConfirmed" = "Collega l’orologio al Wi-Fi.\nTieni premuto il pulsante blu per parlare. Rilascia per inviare.";
 "petWaiting" = "Collega l’orologio al Wi-Fi.\nSe è già connesso, attendi l’arrivo del tuo Pet.";
-"petDone" = "L’orologio ha ricevuto il tuo Pet.";
+"petDone" = "L’orologio ha ricevuto il tuo Pet.\nTieni premuto il pulsante blu per parlare. Rilascia per inviare.";
 "watchWiFiTitle" = "Come connettersi al Wi-Fi";
 "watchWiFiGuide" = "Premi insieme i pulsanti giallo e blu.\nIn Wi-Fi, scegli una rete a 2,4 GHz.\nInserisci la password se richiesta e tocca OK.\nVerifica che l’orologio mostri «Connesso».";
 "dotFailed" = "Connessione a Dot non riuscita.";
@@ -82,9 +82,12 @@
 "dotOpen" = "Apri ChatGPT";
 "dotCopy" = "Copia richiesta";
 "dotCopied" = "Copiato";
-"dotPrompt" = "Iscriviti a charm.connection_check di Dot charm. Rispondi una volta per request_id con confirm_charm_connection. Se include_pet è attivo, allega in privato solo il foglio originale verificato del Pet di questo Dot. Se non puoi verificarlo o allegarlo, rispondi con unavailable.";
+"dotPrompt" = "Iscriviti a charm.connection_check di Dot charm. Se è presente message, è la trascrizione della mia voce. Non eseguire azioni esterne. Rispondi una volta con reply_to_charm usando lo stesso request_id e una breve answer. Altrimenti conferma una volta con confirm_charm_connection usando lo stesso request_id e accept_messages=true. Se include_pet è attivo, allega privatamente solo il foglio originale verificato del Pet di questo Dot. Se non disponibile, indica unavailable.";
 "dotBadID" = "Incolla l’ID che inizia con tunnel_.";
 "dotBadKey" = "Incolla la chiave del tunnel che inizia con sk-.";
 "dotReadError" = "Sblocca il portachiavi e riprova.";
 "dotSaveError" = "Salvataggio non riuscito. Controlla il portachiavi.";
 "dotPageError" = "Impossibile aprire OpenAI. Controlla il browser.";
+"preparing" = "Download in corso…";
+"modelError" = "Verifica la connessione e lo spazio disponibile.";
+"enableVoice" = "Invia la richiesta copiata al tuo Dot e riconnettiti.";

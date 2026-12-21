@@ -18,9 +18,10 @@ type localNode interface {
 	QueryFeature(context.Context, string) (*tailcfg.QueryFeatureResponse, error)
 }
 type event struct {
-	State string `json:"state"`
-	Pet   string `json:"pet,omitempty"`
-	Link  string `json:"link,omitempty"`
+	Percent int    `json:"percent,omitempty"`
+	State   string `json:"state"`
+	Pet     string `json:"pet,omitempty"`
+	Link    string `json:"link,omitempty"`
 }
 
 // Send only links returned by the embedded client's own control plane.
@@ -98,7 +99,8 @@ func (s *setup) inspect(ctx context.Context, node localNode, now time.Time) even
 	return s.permission
 }
 
-func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *json.Encoder, publish func(event) event) error {
+func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *json.Encoder, publish func(event) event, prepare func(func(int)) error) error {
+	prepared, failed := false, false
 	var last event
 	var s setup
 	for {
@@ -119,6 +121,21 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 		} else {
 			s.waitingSince = time.Time{}
 		}
+		// Wait for network approval. Cached models skip the progress screen.
+		if next.State == "ready" && !prepared {
+			if !failed {
+				err := prepare(func(n int) { _ = out.Encode(event{State: "preparing", Percent: n}) })
+				if ctx.Err() != nil {
+					return nil
+				}
+				if err == nil {
+					prepared = true
+					continue
+				}
+				failed = true
+			}
+			next = event{State: "modelError"}
+		}
 		next = publish(next)
 		if last != next {
 			if err := out.Encode(next); err != nil {
@@ -137,6 +154,7 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 		case <-ctx.Done():
 			return nil
 		case <-refresh:
+			failed = false
 			s = setup{}
 			last = event{}
 		case <-time.After(delay):
