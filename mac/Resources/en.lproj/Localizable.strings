@@ -38,14 +38,15 @@
 "install" = "Install Dot charm on this StopWatch.";
 "blank" = "Blank 16 MB chip. Proceed only with an M5Stack C152.";
 "update" = "Update and keep settings and Pet.";
-"current" = "Matches the bundled version";
+"current" = "No update needed at last check.\nChecking restarts the watch.";
 "writing" = "Installing… Keep USB connected.";
-"installed" = "Installed and boot verified";
+"installed" = "Installed and boot verified.\nChecking restarts the watch.";
 "unsupported" = "Unsupported device or layout";
 "usbRetry" = "Check the USB connection";
 "recover" = "Restore the device after an interrupted write.";
 "restoring" = "Restoring… Keep USB connected.";
 "restored" = "Original data restored";
+"recheckUSB" = "Recheck";
 "inspectUSB" = "Check";
 "installUSB" = "Install";
 "updateUSB" = "Update";

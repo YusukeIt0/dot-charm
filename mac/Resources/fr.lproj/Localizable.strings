@@ -38,14 +38,15 @@
 "install" = "Installer Dot charm sur cette StopWatch.";
 "blank" = "Puce vierge de 16 Mo. Continuez uniquement avec un M5Stack C152.";
 "update" = "La mise à jour conserve vos réglages et votre Pet.";
-"current" = "Version fournie déjà installée";
+"current" = "Montre à jour au dernier contrôle.\nLe contrôle redémarre la montre.";
 "writing" = "Installation… Laissez le câble branché.";
-"installed" = "Installation et démarrage vérifiés";
+"installed" = "Installation et démarrage vérifiés.\nLe contrôle redémarre la montre.";
 "unsupported" = "Appareil ou partitionnement non pris en charge";
 "usbRetry" = "Vérifiez la connexion USB";
 "recover" = "Restaurez les données après une interruption.";
 "restoring" = "Restauration… Laissez le câble branché.";
 "restored" = "Données restaurées";
+"recheckUSB" = "Revérifier";
 "inspectUSB" = "Vérifier";
 "installUSB" = "Installer";
 "updateUSB" = "Mettre à jour";

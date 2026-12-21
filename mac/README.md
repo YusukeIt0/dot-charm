@@ -19,8 +19,9 @@ The app checks the device’s permission for HTTPS on port 443 and the availabil
 ## Set up the StopWatch over USB
 
 1. Connect one M5Stack StopWatch C152 with a USB data cable. Close other serial monitors. You can use USB setup independently of Tailscale.
-2. Select **Check**. The device restarts during inspection. Wait for the result.
+2. Select **Check**. The device restarts during inspection. The timer shows elapsed time. A check can take more than a minute.
 3. Select **Install** or **Update** if offered. Keep the cable attached until the app confirms startup. A matching watch needs no write.
+4. The result reflects the last check or installation. If the firmware changes while the cable stays connected, select **Recheck** to restart and inspect the watch. This never starts a write.
 
 USB detection only identifies a candidate. The installer checks the ESP32-S3, flash capacity, PSRAM, protection status and flash contents. It recognizes the tested C152 factory image and the current dedicated Dot charm layout. It refuses unknown firmware, unsupported layouts, multiple candidates and ambiguous Pet data. A completely empty chip has no model information. Only select **Install** on a blank device if you have verified that it is an M5Stack C152.
 
