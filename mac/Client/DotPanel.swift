@@ -4,6 +4,13 @@ struct DotPanel: View {
     @ObservedObject var form: DotForm
     @ObservedObject var session: DotSession
     let back: () -> Void
+    @State private var recopied = false
+
+    private func copyID(_ id: String) -> Bool {
+        let board = NSPasteboard.general
+        board.prepareForNewContents(with: .currentHostOnly)
+        return board.setString(id, forType: .string)
+    }
 
     private var tunnel: Bool { form.step == .tunnel }
     private var busy: Bool { form.step == .loading || form.step == .saving }
@@ -25,7 +32,15 @@ struct DotPanel: View {
                     .accessibilityHidden(true)
                 Text(textFor("nextDot")).font(.system(size: 15, weight: .semibold))
                 Spacer()
-                if form.step.url != nil {
+                if form.step == .saved && session.status == .plugin {
+                    if session.opened {
+                        Button(textFor(recopied ? "dotCopied" : "dotRecopy")) {
+                            recopied = form.copyTunnelID(copyID)
+                        }.buttonStyle(.link)
+                    } else {
+                        Button(textFor("dotAdded"), action: session.request).buttonStyle(.link)
+                    }
+                } else if form.step.url != nil {
                     Button {
                         form.openPage { NSWorkspace.shared.open($0) }
                     } label: {
@@ -65,6 +80,11 @@ struct DotPanel: View {
                     default: EmptyView()
                     }
                     Text(textFor(session.status.rawValue))
+                        .lineSpacing(session.status == .plugin ? 4 : 0)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if session.status == .plugin, let issue = form.issue {
+                    Text(textFor(issue)).foregroundStyle(.red)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             case .locked:
@@ -102,15 +122,17 @@ struct DotPanel: View {
                     }
                     .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.defaultAction)
                 case .plugin:
-                    if !session.opened {
-                        Button(textFor("dotAdded"), action: session.request).buttonStyle(.link)
-                        Button(textFor("dotOpen")) { session.showPlugins { NSWorkspace.shared.open($0) } }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
-                    } else {
-                        Button(textFor("dotOpen")) { session.showPlugins { NSWorkspace.shared.open($0) } }
-                            .buttonStyle(.link)
+                    if session.opened {
+                        Button(textFor("dotOpen")) {
+                            session.showPlugins { NSWorkspace.shared.open($0) }
+                        }.buttonStyle(.link)
                         Button(textFor("dotNext"), action: session.request)
                             .buttonStyle(.borderedProminent).controlSize(.large)
+                    } else {
+                        Button(textFor("dotCopyOpen")) {
+                            recopied = false
+                            form.openPlugins(copy: copyID) { NSWorkspace.shared.open($0) }
+                        }.buttonStyle(.borderedProminent).controlSize(.large)
                     }
                 case .request:
                     Button(textFor(session.copied ? "dotCopied" : "dotCopy")) {

@@ -20,11 +20,12 @@ struct Preview {
         let cases = Stage.allCases.map { ($0.rawValue, $0, false, WatchStage.unplugged) }
             + WatchStage.allCases.map { ("usb-" + $0.rawValue, Stage.idle, true, $0) }
             + [("waiting", .permission, true, .detected), ("existing", .idle, true, .detected)]
-            + ["dot-id", "dot-key", "dot-invalid", "dot-saved", "dot-locked"].map {
+            + ["dot-id", "dot-key", "dot-invalid", "dot-saved", "dot-locked", "dot-opened", "dot-copy-error"].map {
                 ($0, Stage.ready, true, WatchStage.current)
             }
         for (name, stage, installed, watch) in cases + connectionCases {
-            let status = DotStatus.allCases.first { name == "dot-" + $0.rawValue }
+            let status: DotStatus? = ["dot-opened", "dot-copy-error"].contains(name)
+                ? .plugin : DotStatus.allCases.first { name == "dot-" + $0.rawValue }
             let saved = name == "dot-saved" || status != nil
             let form = DotForm(store: PreviewStore(locked: name == "dot-locked"), status: status ?? .idle)
             let page: SetupPage = name.hasPrefix("dot-") ? .dot : name.hasPrefix("usb-") ? .watch : .network
@@ -38,6 +39,9 @@ struct Preview {
                 if saved {
                     form.paste("sk-" + String(repeating: "z", count: 48))
                     await form.advance()
+                    if name == "dot-opened" || name == "dot-copy-error" {
+                        form.openPlugins(copy: { _ in name == "dot-opened" }, open: { _ in true })
+                    }
                 }
             }
             let panel = ConnectionPanel(stage: stage, tailscale: installed, watch: watch,

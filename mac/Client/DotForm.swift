@@ -151,6 +151,23 @@ final class DotForm: ObservableObject {
         await session.start(store: store)
     }
 
+    // The plugin form needs only the ID. Never read the key for a clipboard action.
+    @discardableResult
+    func copyTunnelID(_ copy: (String) -> Bool) -> Bool {
+        guard step == .saved, session.status == .plugin else { return false }
+        guard let savedID, DotCredentials.validID(savedID), copy(savedID) else {
+            issue = "dotCopyError"
+            return false
+        }
+        issue = nil
+        return true
+    }
+
+    func openPlugins(copy: (String) -> Bool, open: (URL) -> Bool) {
+        guard copyTunnelID(copy) else { return }
+        session.showPlugins(open)
+    }
+
     func edit() {
         guard step == .saved, !session.status.active, let savedID else { return }
         session.stop()

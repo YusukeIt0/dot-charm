@@ -56,6 +56,14 @@ struct Check {
                             "dotReadError", "dotSaveError", "dotPageError"])
             keys.formUnion(DotStatus.allCases.map(\.rawValue))
             keys.formUnion(["dotAdded", "dotOpen", "dotCopy", "dotCopied", "dotPrompt"])
+            keys.formUnion(["dotCopyOpen", "dotRecopy", "dotCopyError"])
+            let plugin = labels["dotPlugin"]!.components(separatedBy: "\n")
+            precondition(plugin.count == 6 && plugin.allSatisfy { !$0.isEmpty })
+            precondition(plugin[0].contains("MCP") && !plugin[0].contains("+") && !plugin[0].contains("＋"))
+            precondition(plugin[1].contains("Dot charm") && plugin[2].contains("ID"))
+            precondition(plugin[5].contains("Dot charm"))
+            precondition(labels["dotCopyOpen"]!.contains("ChatGPT") && labels["dotCopyOpen"]!.contains("ID"))
+            precondition(labels["dotRecopy"]!.contains("ID"))
             precondition(["charm.connection_check", "confirm_charm_connection", "request_id"].allSatisfy {
                 labels["dotPrompt"]!.contains($0)
             })
@@ -97,6 +105,10 @@ struct Check {
                 precondition(labels["dotFailed"] == "接続できませんでした。")
                 precondition(labels["again"] == "再試行")
                 precondition(labels["nextDot"] == "Dotと接続")
+                precondition(plugin[0] == "「追加」→「カスタムMCPサーバーを追加」")
+                precondition(plugin[2].contains("トンネル") && plugin[2].contains("貼り付け"))
+                precondition(plugin[3].contains("認証なし") && plugin[4].contains("同意"))
+                precondition(plugin[5] == "「プラグインとして作成」→「Dot charmに接続」")
                 precondition(keySteps[2].contains("下にスクロール") && keySteps[4].contains("コピー"))
                 precondition(["名前", "省略", "自動", "一度しか"].allSatisfy { keyHelp.contains($0) })
                 precondition(labels["installed"] == "ファームウェアの書き込みと起動を確認しました。")
@@ -275,6 +287,29 @@ extension Check {
         store.denyRead = false
         await restored.open()
         precondition(restored.step == .saved)
+        let guide = DotForm(store: store, status: .plugin)
+        let neverCopy: (String) -> Bool = { _ in preconditionFailure() }
+        let neverOpen: (URL) -> Bool = { _ in preconditionFailure() }
+        guide.openPlugins(copy: neverCopy, open: neverOpen)
+        await guide.open()
+        guide.openPlugins(copy: { _ in false }, open: neverOpen)
+        precondition(!guide.session.opened && guide.issue == "dotCopyError")
+        var clipboard = ""
+        let copy: (String) -> Bool = { clipboard = $0; return true }
+        guide.openPlugins(copy: copy) { url in
+            precondition(clipboard == id + "2" && url == DotSession.plugins)
+            return true
+        }
+        precondition(guide.issue == nil && guide.session.opened)
+        clipboard = ""
+        precondition(guide.copyTunnelID(copy) && clipboard == id + "2")
+        guide.session.request()
+        precondition(!guide.copyTunnelID(neverCopy))
+        let existing = DotForm(store: store, status: .plugin)
+        await existing.open()
+        existing.session.request()
+        precondition(existing.session.status == .request && !existing.session.opened)
+        precondition(store.pair?.apiKey == key + "2")
         precondition(DotStatus.starting.receiving(.confirmed) == .failed)
         precondition(DotStatus.starting.receiving(.waiting) == .waiting)
         let session = DotSession(status: .starting)

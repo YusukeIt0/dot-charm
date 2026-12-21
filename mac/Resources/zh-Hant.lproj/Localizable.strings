@@ -66,7 +66,10 @@
 "dotEdit" = "編輯 ID 和金鑰";
 "dotSaved" = "已儲存設定。";
 "dotStarting" = "正在連線…";
-"dotPlugin" = "在 ChatGPT 選取「＋」→「新增自訂 MCP 伺服器」\n選取「通道」→「Dot charm」並新增";
+"dotPlugin" = "「新增」→「新增自訂 MCP 伺服器」\n名稱填入 Dot charm\n選擇「通道」並貼上 ID\n驗證方式選擇「無需驗證」\n閱讀提示，同意後勾選核取方塊\n「建立為外掛程式」→「連線至 Dot charm」";
+"dotCopyOpen" = "複製 ID 並開啟 ChatGPT";
+"dotRecopy" = "重新複製 ID";
+"dotCopyError" = "無法複製 ID，請重試。";
 "dotRequest" = "複製請求並傳給你平常使用的 Dot。\n如需確認，請選取允許。";
 "dotWaiting" = "正在等待 Dot 回覆…";
 "dotConfirmed" = "已收到 Dot 的回覆。";
