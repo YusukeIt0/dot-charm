@@ -80,7 +80,7 @@
 "dotOpen" = "打开 ChatGPT";
 "dotCopy" = "复制请求";
 "dotCopied" = "已复制";
-"dotPrompt" = "请订阅 Dot charm 的 charm.connection_check。每次收到连接检查请求时，用该请求的 request_id 和结果 ok 调用一次 confirm_charm_connection。";
+"dotPrompt" = "请订阅 Dot charm 的 charm.connection_check。每个 request_id 只用 confirm_charm_connection 回复一次。启用 include_pet 时，请仅私下附上已确认属于此 Dot 的 Pet 原始精灵图。无法确认或附加时，请回复 unavailable。";
 "dotBadID" = "请粘贴以 tunnel_ 开头的 ID。";
 "dotBadKey" = "请粘贴以 sk- 开头的隧道密钥。";
 "dotReadError" = "请解锁钥匙串后重试。";

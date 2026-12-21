@@ -40,8 +40,8 @@ def labels():
 
 def pack_companion(path):
     with Image.open(path) as source:
-        if source.size != (1536, 2288) or source.format not in ("PNG", "WEBP"):
-            raise ValueError("Expected a 1536 x 2288 PNG or WebP sprite sheet")
+        if source.size not in ((1536, 1872), (1536, 2288)) or source.format not in ("PNG", "WEBP"):
+            raise ValueError("Expected a 1536 x 1872 or 1536 x 2288 PNG or WebP sprite sheet")
         rgba = source.convert("RGBA").load()
     frames = array("H")
     for row, column in POSES:

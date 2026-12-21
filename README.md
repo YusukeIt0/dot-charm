@@ -6,7 +6,7 @@ This preview for the C152 StopWatch can join Wi-Fi, set its clock and display a 
 
 ## Mac companion
 
-The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can check for a reply from your Dot via a private OpenAI tunnel. Watch pairing is not available yet. The watch firmware works on its own.
+The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can request a reply and an optional Pet sheet from your Dot via a private OpenAI tunnel. Watch pairing is not available yet. The watch firmware works on its own.
 
 The Mac app and a new StopWatch installation use the Mac’s first preferred language, with English as the fallback. Updates keep the watch’s current language.
 
@@ -102,7 +102,7 @@ python tools/check_build.py
 
 The build converts every glyph to a 34 px, four-level coverage mask. Each group of 32 glyphs is compressed independently. The watch caches decoded groups in PSRAM and scales them for labels, keys, the clock and other text. All locales share the same file. The build derives regional glyph substitutions and variation sequences from the source font. The renderer maps one Unicode scalar at a time, with support for variation selectors. It does not perform general complex-script shaping. Unsupported characters display as an outline square without changing the source text.
 
-The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet must be 1536 × 2288 with eight columns and eleven rows of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
+The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet can be 1536 × 1872 or 1536 × 2288. Both formats use eight columns of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
 
 Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing the font, labels, zone data or artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
 

@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/YusukeIt0/dot-charm/mac/dot/internal/pet"
 )
 
 const eventName = "charm.connection_check"
@@ -24,6 +26,11 @@ type bridge struct {
 	dir  string
 	http *http.Client
 	now  func() time.Time
+
+	// Access only under the same lock as the subscription. Keep only the
+	// converted pixels, in memory for this helper and this subscriber.
+	owner string
+	atlas []byte
 }
 type subscription struct {
 	ID, URL                        string
@@ -32,17 +39,19 @@ type subscription struct {
 }
 type probe struct {
 	Challenge string
-
-	Until  time.Time
-	Result string
+	WithPet   bool
+	Until     time.Time
+	Result    string
 }
 type state struct {
 	Subscription *subscription
 	Probe        *probe
+	Atlas        []byte `json:"-"`
 }
 
 func randomID() string { return rand.Text() + rand.Text() }
 
+// Keep one atomic, owner-only record per Mac user and private tunnel.
 func (b *bridge) update(change func(*state) error) error {
 	if e := os.MkdirAll(b.dir, 0700); e != nil {
 		return rejected
@@ -87,6 +96,11 @@ func (b *bridge) update(change func(*state) error) error {
 	} else if !errors.Is(e, os.ErrNotExist) {
 		return rejected
 	}
+	if s.Subscription != nil && s.Subscription.ID == b.owner {
+		s.Atlas = b.atlas
+	} else {
+		b.owner, b.atlas = "", nil
+	}
 	before, _ := json.Marshal(s)
 	err := change(&s)
 	after, e := json.Marshal(s)
@@ -97,6 +111,7 @@ func (b *bridge) update(change func(*state) error) error {
 		return err
 	}
 	if s.Subscription == nil {
+		b.owner, b.atlas = "", nil
 		if e = os.Remove(name); e != nil && !errors.Is(e, os.ErrNotExist) {
 			return rejected
 		}
@@ -114,6 +129,7 @@ func (b *bridge) update(change func(*state) error) error {
 	if closeErr := tmp.Close(); e != nil || closeErr != nil || os.Rename(tmp.Name(), name) != nil {
 		return rejected
 	}
+	b.owner, b.atlas = s.Subscription.ID, s.Atlas
 	return err
 }
 
@@ -129,7 +145,7 @@ var callbackError = errors.New("callback rejected")
 
 func (b *bridge) register(p registration, stop bool) (object, error) {
 	d := p.Delivery
-	if p.Name != eventName || len(p.Arguments) != 0 || p.Cursor != nil || d.Mode != "webhook" || !destination(d.URL) {
+	if p.Name != eventName || len(p.Arguments) != 0 || p.Cursor != nil || d.Mode != "webhook" || !destination(d.URL, false) {
 		return nil, rejected
 	}
 	result := object{}
@@ -213,15 +229,15 @@ func (b *bridge) local(action string) (string, error) {
 			}
 			return nil
 		}
-		if action != "check" {
+		if action != "check" && action != "check-pet" {
 			return rejected
 		}
 		now := b.now()
-		p := &probe{Challenge: randomID(), Until: now.Add(5 * time.Minute)}
+		p := &probe{Challenge: randomID(), WithPet: action == "check-pet", Until: now.Add(5 * time.Minute)}
 		id := "evt_" + randomID()
-		data := object{"request_id": p.Challenge, "include_pet": false}
+		data := object{"request_id": p.Challenge, "include_pet": p.WithPet}
 		payload := object{"eventId": id, "name": eventName, "timestamp": now.UTC(), "data": data, "cursor": nil}
-		s.Probe = nil
+		s.Probe, s.Atlas = nil, nil
 		if err := b.post(s.Subscription, id, payload, ""); err != nil {
 			if err == gone {
 				*s = state{}
@@ -236,17 +252,45 @@ func (b *bridge) local(action string) (string, error) {
 }
 
 type reply struct {
-	RequestID string `json:"request_id"`
-	Result    string `json:"result"`
+	RequestID    string `json:"request_id"`
+	Result       string `json:"result"`
+	ProfilePetID string `json:"profile_pet_id"`
+	SheetPetID   string `json:"sheet_pet_id"`
+	Sheet        *struct {
+		URL    string `json:"download_url"`
+		FileID string `json:"file_id"`
+		MIME   string `json:"mime_type"`
+		Name   string `json:"file_name"`
+	} `json:"sheet"`
 }
 
 func (b *bridge) confirm(r reply) error {
 	return b.update(func(s *state) error {
 		p := s.Probe
-		if p == nil || p.Result != "" || p.Challenge == "" || p.Challenge != r.RequestID || r.Result != "ok" {
+		if p == nil || p.Challenge == "" || p.Challenge != r.RequestID || p.Result != "" {
 			return rejected
 		}
-		p.Result = "ok"
+		switch r.Result {
+		case "ok", "standard", "unavailable":
+			// Existing subscribers may still follow the old 'ok' instructions.
+			if (!p.WithPet && r.Result != "ok") || r.Sheet != nil || r.ProfilePetID != "" || r.SheetPetID != "" {
+				return rejected
+			}
+		case "pet":
+			// These are the subscriber's assertions, not identity attestation.
+			if !p.WithPet || r.Sheet == nil || strings.TrimSpace(r.Sheet.FileID) == "" ||
+				strings.TrimSpace(r.ProfilePetID) == "" || len(r.ProfilePetID) > 256 || r.ProfilePetID != r.SheetPetID {
+				return rejected
+			}
+			atlas, e := b.download(r.Sheet.URL)
+			if e != nil || len(atlas) != pet.Size || !b.now().Before(p.Until) || !b.now().Before(s.Subscription.Expires) {
+				return rejected
+			}
+			s.Atlas = atlas
+		default:
+			return rejected
+		}
+		p.Result = r.Result
 		p.Challenge = ""
 		return nil
 	})

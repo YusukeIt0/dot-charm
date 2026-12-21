@@ -19,15 +19,17 @@ func schema(fields object, required ...string) object {
 
 func catalog() object {
 	str := object{"type": "string"}
+	sheet := schema(object{"download_url": str, "file_id": str, "mime_type": str, "file_name": str}, "download_url", "file_id")
 	return object{"name": confirmTool,
-		"description": "Reply once to a current Dot charm connection check with its request_id and result ok.",
-		"inputSchema": schema(object{"request_id": str, "result": object{"type": "string", "enum": []string{"ok"}}}, "request_id", "result"),
+		"description": "Reply once to a current Dot charm connection check with its request_id. For include_pet=false use ok without a file. For include_pet=true use standard for a standard avatar or unavailable if you cannot verify and attach the current dot profile's exact Pet. For pet, attach that original PNG or WebP sheet privately, supplying profile_pet_id from the current Dot profile and sheet_pet_id from the source Pet. Both IDs must match. Omit both IDs and sheet for all other results. Do not assume the active Work pet is the dot avatar. Never create a public share link.",
+		"inputSchema": schema(object{"request_id": str, "result": object{"type": "string", "enum": []string{"ok", "standard", "unavailable", "pet"}}, "profile_pet_id": str, "sheet_pet_id": str, "sheet": sheet}, "request_id", "result"),
+		"_meta":       object{"openai/fileParams": []string{"sheet"}},
 		"annotations": object{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": true}}
 }
 
 func event() object {
 	return object{"name": eventName,
-		"description": "A one-time connection check started on the owner's Mac. Call confirm_charm_connection once with the supplied request_id and result ok.",
+		"description": "A one-time connection check started on the owner's Mac. include_pet indicates whether the owner requested their current dot avatar.",
 		"delivery":    []string{"webhook"}, "inputSchema": schema(object{}),
 		"payloadSchema": schema(object{"request_id": object{"type": "string"}, "include_pet": object{"type": "boolean"}}, "request_id", "include_pet")}
 }

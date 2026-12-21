@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	github.com/modelcontextprotocol/go-sdk v1.7.0
 	github.com/openai/tunnel-client v0.0.23
+	golang.org/x/image v0.46.0
 )
 
 require (

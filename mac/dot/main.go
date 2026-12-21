@@ -123,7 +123,7 @@ func (s *checkSession) advance(b *bridge, report func(string)) error {
 	if status != "unsubscribed" {
 		switch s.last {
 		case "", "setup":
-			if result, e := b.local("check"); e != nil || result != "awaiting_reply" {
+			if result, e := b.local("check-pet"); e != nil || result != "awaiting_reply" {
 				return rejected
 			}
 			next = "waiting"
@@ -131,7 +131,7 @@ func (s *checkSession) advance(b *bridge, report func(string)) error {
 			switch status {
 			case "awaiting_reply":
 				next = "waiting"
-			case "replied_ok":
+			case "replied_ok", "replied_pet", "replied_standard", "replied_unavailable":
 				next = "confirmed"
 			default:
 				return rejected

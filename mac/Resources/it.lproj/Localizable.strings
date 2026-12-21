@@ -80,7 +80,7 @@
 "dotOpen" = "Apri ChatGPT";
 "dotCopy" = "Copia richiesta";
 "dotCopied" = "Copiato";
-"dotPrompt" = "Iscriviti a charm.connection_check di Dot charm. Per ogni verifica chiama confirm_charm_connection una volta con il relativo request_id e il risultato ok.";
+"dotPrompt" = "Iscriviti a charm.connection_check di Dot charm. Rispondi una volta per request_id con confirm_charm_connection. Se include_pet è attivo, allega in privato solo il foglio originale verificato del Pet di questo Dot. Se non puoi verificarlo o allegarlo, rispondi con unavailable.";
 "dotBadID" = "Incolla l’ID che inizia con tunnel_.";
 "dotBadKey" = "Incolla la chiave del tunnel che inizia con sk-.";
 "dotReadError" = "Sblocca il portachiavi e riprova.";
