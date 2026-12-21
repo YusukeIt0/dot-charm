@@ -9,9 +9,11 @@ struct Preview {
         app.applicationIconImage = NSImage(contentsOf: folder.appendingPathComponent("AppIcon.icns"))
         let cases = Stage.allCases.map { ($0.rawValue, $0, false, WatchStage.unplugged) }
             + WatchStage.allCases.map { ("usb-" + $0.rawValue, Stage.idle, true, $0) }
+            + [("waiting", .permission, true, .detected), ("existing", .idle, true, .detected)]
         for (name, stage, installed, watch) in cases {
             let panel = ConnectionPanel(stage: stage, tailscale: installed, watch: watch,
-                                        usbAction: {}, perform: {}, register: {})
+                                        showingWatch: name.hasPrefix("usb-"), waitingForBrowser: name == "waiting",
+                                        back: {}, usbAction: {}, perform: {}, register: {})
                 .padding(.vertical, 8).background(Color(nsColor: .windowBackgroundColor))
             let view = NSHostingView(rootView: panel)
             let size = view.fittingSize

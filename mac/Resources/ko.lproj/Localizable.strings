@@ -1,15 +1,16 @@
 "network" = "Dot charm에 연결";
-"idle" = "먼저 Tailscale을 설정하세요.\n가입 후 이 화면으로 돌아오세요.";
+"idle" = "Tailscale에 로그인하세요. 처음이라면 먼저 계정을 만드세요.";
 "registering" = "Tailscale에서 기기를 추가하라는 안내가 나오면 이 화면으로 돌아와 로그인하세요.";
 "checking" = "확인 중…";
-"signin" = "브라우저에서 로그인하세요";
+"signin" = "브라우저에서 로그인한 후 여기로 돌아오세요.";
 "approval" = "관리자의 기기 승인을 기다리는 중";
-"permission" = "Tailscale에서 외부 연결을 허용하세요";
+"permission" = "‘Enable Funnel’을 누르고 여기로 돌아오세요.";
+"permissionHelp" = "외부에서 이 Mac에 연결하기 위한 권한입니다. 이 권한만으로 Mac이나 대화가 공개되지는 않습니다.\n\n가족이나 직장 동료와 Tailscale을 함께 사용하면 다른 사람도 각자 기기에서 실행하는 서비스를 인터넷에 공개할 수 있게 될 수 있습니다.";
 "admin" = "관리자에게 Funnel 허용을 요청하세요";
 "offline" = "인터넷 연결을 확인하세요";
 "retry" = "Funnel 권한을 확인할 수 없습니다";
 "unavailable" = "연결을 시작할 수 없습니다";
-"ready" = "준비 완료 · 기기 미등록";
+"ready" = "이 Mac의 네트워크가 준비되었습니다.";
 "login" = "로그인";
 "browser" = "브라우저 열기";
 "allow" = "권한 확인";
@@ -31,7 +32,7 @@
 "signatureHelp" = "서명 권한이 있는 기기에서 ‘Machines’를 열고 dot-charm이 이 Mac에 속하는지 확인한 후 서명하세요.";
 "approvalHelp" = "Tailscale 관리자에게 이 Mac의 dot-charm 기기 승인을 요청하세요.";
 "detectedTailscale" = "Tailscale을 찾았습니다. 로그인하여 Dot charm을 연결하세요.";
-"unplugged" = "USB로 연결하세요";
+"unplugged" = "USB 데이터 케이블로 StopWatch를 이 Mac에 연결하세요.";
 "multiple" = "USB 기기를 한 대만 연결하세요";
 "detected" = "USB 기기를 찾았습니다. 확인할 때 기기가 재시작됩니다.";
 "inspecting" = "기기 확인 중…";
@@ -51,3 +52,5 @@
 "installUSB" = "설치";
 "updateUSB" = "업데이트";
 "restoreUSB" = "복원";
+"back" = "뒤로";
+"nextUSB" = "StopWatch 설정";

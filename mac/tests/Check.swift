@@ -11,7 +11,7 @@ struct Check {
             let bytes = try Data(contentsOf: dir.appendingPathComponent("Localizable.strings"))
             let labels = try PropertyListDecoder().decode([String: String].self, from: bytes)
             var keys = Set(["network", "show", "stop", "quit", "help", "register", "reopen"])
-            keys.insert("detectedTailscale")
+            keys.formUnion(["detectedTailscale", "back", "done"])
             for stage in WatchStage.allCases {
                 keys.insert(stage.rawValue)
                 if let label = stage.button { keys.insert(label) }
@@ -23,8 +23,11 @@ struct Check {
             }
             precondition(Set(labels.keys) == keys && !labels.values.contains(""), dir.lastPathComponent)
             precondition(labels["idle"]!.contains("Tailscale"))
+            precondition(labels["permission"]!.contains("Enable Funnel"))
+            precondition(labels[Stage.permission.helpKey]!.contains("Tailscale"))
             if dir.lastPathComponent == "ja.lproj" {
                 precondition(labels["network"] == "Dot charmと接続")
+                precondition(labels["permission"] == "「Enable Funnel」を押して戻ってください。")
             }
         }
         for id in ["io.tailscale.ipn.macos", "io.tailscale.ipn.macsys"] {
@@ -34,6 +37,13 @@ struct Check {
                                          executable: { $0 == "/opt/homebrew/bin/tailscaled" }))
         precondition(!Tailscale.installed(application: { _ in false }, executable: { _ in false }))
         precondition(WatchStage.detect(0) == .unplugged && WatchStage.detect(1) == .detected)
+        precondition(Stage.allCases.filter { $0.action == "nextUSB" } == [.ready])
+        let guide = Setup()
+        precondition(!guide.showingWatch)
+        guide.showWatch()
+        precondition(guide.showingWatch && guide.watch == .unplugged)
+        guide.showNetwork()
+        precondition(!guide.showingWatch)
         precondition(WatchStage.detect(2) == .multiple && WatchStage.multiple.button == nil)
         precondition(WatchStage.detected.button == "inspectUSB")
         precondition(WatchStage.allCases.allSatisfy { !$0.busy || $0.button == nil })
@@ -54,6 +64,24 @@ struct Check {
         precondition(event.browserURL?.absoluteString == link)
         precondition(Update(state: .permission, link: link).browserURL != nil)
         precondition(Update(state: .ready, link: link).browserURL == nil)
+        var opened = 0
+        let guided = Connection { url in
+            precondition(url.absoluteString == link)
+            opened += 1
+            return true
+        }
+        guided.accept(Update(state: .permission, link: link))
+        precondition(!guided.waitingForBrowser && opened == 0)
+        guided.perform()
+        precondition(guided.waitingForBrowser && opened == 1)
+        guided.accept(Update(state: .permission, link: link))
+        precondition(guided.waitingForBrowser && opened == 1)
+        guided.accept(Update(state: .ready, link: nil))
+        precondition(!guided.waitingForBrowser && opened == 1)
+        let failed = Connection { _ in false }
+        failed.accept(Update(state: .permission, link: link))
+        failed.perform()
+        precondition(!failed.waitingForBrowser && failed.stage == .unavailable)
         precondition(Stage.allCases.filter { $0.registration != nil } == [.idle, .registering])
         let setup = Connection()
         setup.register { _ in false }

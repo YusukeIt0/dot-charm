@@ -1,15 +1,16 @@
 "network" = "Conectar con Dot charm";
-"idle" = "Primero configura Tailscale.\nVuelve aquí después de registrarte.";
+"idle" = "Inicia sesión en Tailscale. Si es tu primera vez, crea una cuenta.";
 "registering" = "Cuando Tailscale te pida añadir un dispositivo, vuelve aquí e inicia sesión.";
 "checking" = "Comprobando…";
-"signin" = "Inicia sesión en el navegador";
+"signin" = "Inicia sesión en el navegador y vuelve aquí.";
 "approval" = "Esperando la aprobación del dispositivo";
-"permission" = "Permite conexiones externas en Tailscale";
+"permission" = "Pulsa «Enable Funnel» y vuelve aquí.";
+"permissionHelp" = "Este permiso prepara el acceso remoto. Por sí solo no hace públicos tu Mac ni tus conversaciones.\n\nSi compartes Tailscale con tu familia o en el trabajo, es posible que los demás también puedan publicar servicios de sus propios dispositivos en internet.";
 "admin" = "Pide al administrador que habilite Funnel";
 "offline" = "Comprueba tu conexión a internet";
 "retry" = "No se pudo confirmar el acceso a Funnel";
 "unavailable" = "No se pudo iniciar la conexión";
-"ready" = "Listo · Sin dispositivo enlazado";
+"ready" = "La red del Mac está lista.";
 "login" = "Iniciar sesión";
 "browser" = "Abrir navegador";
 "allow" = "Revisar permisos";
@@ -31,7 +32,7 @@
 "signatureHelp" = "Abre «Machines» en un dispositivo de firma. Comprueba que dot-charm pertenece a este Mac antes de firmarlo.";
 "approvalHelp" = "Pide al administrador de Tailscale que apruebe el dispositivo dot-charm de este Mac.";
 "detectedTailscale" = "Tailscale detectado. Inicia sesión para conectar Dot charm.";
-"unplugged" = "Conecta por USB";
+"unplugged" = "Conecta tu StopWatch a este Mac con un cable USB de datos.";
 "multiple" = "Conecta un solo dispositivo USB";
 "detected" = "Dispositivo USB detectado. Se reiniciará al comprobarlo.";
 "inspecting" = "Comprobando…";
@@ -51,3 +52,5 @@
 "installUSB" = "Instalar";
 "updateUSB" = "Actualizar";
 "restoreUSB" = "Restaurar";
+"back" = "Atrás";
+"nextUSB" = "Configurar StopWatch";

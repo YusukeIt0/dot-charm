@@ -1,15 +1,16 @@
 "network" = "連接 Dot charm";
-"idle" = "請先設定 Tailscale。\n註冊後，請回到這裡登入。";
+"idle" = "請登入 Tailscale。第一次使用請先註冊。";
 "registering" = "當 Tailscale 提示加入裝置時，請回到這裡登入。";
 "checking" = "檢查中…";
-"signin" = "請在瀏覽器登入";
+"signin" = "請在瀏覽器登入後回到這裡。";
 "approval" = "正在等待管理員核准裝置";
-"permission" = "請在 Tailscale 允許外部連線";
+"permission" = "按一下「Enable Funnel」後回到這裡。";
+"permissionHelp" = "此權限用於準備遠端連線至這台 Mac。單是授予權限不會公開你的 Mac 或對話。\n\n如果你和家人或同事共用 Tailscale，他們也可能取得將各自裝置上的服務發佈到網際網路的權限。";
 "admin" = "請聯絡管理員允許使用 Funnel";
 "offline" = "請檢查網際網路連線";
 "retry" = "無法確認 Funnel 權限";
 "unavailable" = "無法啟動連線";
-"ready" = "準備就緒 · 尚未配對";
+"ready" = "這台 Mac 的網路已就緒。";
 "login" = "登入";
 "browser" = "打開瀏覽器";
 "allow" = "檢視權限";
@@ -31,7 +32,7 @@
 "signatureHelp" = "請在有簽署權限的裝置上打開「Machines」，確認 dot-charm 屬於這台 Mac 後再簽署。";
 "approvalHelp" = "請聯絡 Tailscale 管理員核准這台 Mac 的 dot-charm 裝置。";
 "detectedTailscale" = "已偵測到 Tailscale。請登入以連接 Dot charm。";
-"unplugged" = "請透過 USB 連接";
+"unplugged" = "請用 USB 傳輸線將 StopWatch 連接到這台 Mac。";
 "multiple" = "請只連接一部 USB 裝置";
 "detected" = "已偵測到 USB 裝置，檢查時會重新啟動。";
 "inspecting" = "正在檢查裝置…";
@@ -51,3 +52,5 @@
 "installUSB" = "安裝";
 "updateUSB" = "更新";
 "restoreUSB" = "還原";
+"back" = "返回";
+"nextUSB" = "設定 StopWatch";

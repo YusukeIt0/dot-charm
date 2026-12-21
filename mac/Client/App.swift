@@ -40,6 +40,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(withTitle: textFor("show"), action: #selector(show), keyEquivalent: "").target = self
+        menu.addItem(withTitle: textFor("nextUSB"), action: #selector(watch), keyEquivalent: "").target = self
         if !network.stage.beforeSignIn {
             menu.addItem(withTitle: textFor("stop"), action: #selector(stop), keyEquivalent: "").target = self
         }
@@ -52,7 +53,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.makeKeyAndOrderFront(nil)
         window.deminiaturize(nil)
     }
-    @objc private func stop() { network.stop(); show() }
+    @objc private func watch() { setup.showWatch(); show() }
+    @objc private func stop() { network.stop(); setup.showNetwork(); show() }
     @objc private func quit() { NSApp.terminate(nil) }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if setup.watch.busy { show(); return .terminateCancel }

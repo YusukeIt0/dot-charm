@@ -1,15 +1,16 @@
 "network" = "Connect to Dot charm";
-"idle" = "Set up Tailscale first.\nAfter signing up, return here to sign in.";
+"idle" = "Sign in to Tailscale. If you’re new, create an account first.";
 "registering" = "When Tailscale asks you to add a device, return here and sign in.";
 "checking" = "Checking…";
-"signin" = "Sign in using your browser";
+"signin" = "Use your browser to sign in, then return here.";
 "approval" = "Waiting for device approval";
-"permission" = "Allow incoming connections in Tailscale";
+"permission" = "Select “Enable Funnel” and return here.";
+"permissionHelp" = "This prepares your Mac for remote access. Granting permission alone does not make your Mac or chats public.\n\nIf you share Tailscale with family or coworkers, they may also be able to publish services from their own devices on the internet.";
 "admin" = "Ask an admin to allow Funnel";
 "offline" = "Check your internet connection";
 "retry" = "Couldn’t confirm Funnel access";
 "unavailable" = "Couldn’t start the connection";
-"ready" = "Ready to pair · No watch linked";
+"ready" = "This Mac’s network is ready.";
 "login" = "Sign in";
 "browser" = "Open browser";
 "allow" = "Review permissions";
@@ -31,7 +32,7 @@
 "signatureHelp" = "On a trusted signing device, open Machines. Check that dot-charm belongs to this Mac before signing it.";
 "approvalHelp" = "Ask your Tailscale admin to approve this Mac’s dot-charm device.";
 "detectedTailscale" = "Tailscale detected. Sign in to connect Dot charm.";
-"unplugged" = "Connect via USB";
+"unplugged" = "Connect your StopWatch to this Mac with a USB data cable.";
 "multiple" = "Connect only one USB device";
 "detected" = "USB device detected. Checking it will restart it.";
 "inspecting" = "Checking device…";
@@ -51,3 +52,5 @@
 "installUSB" = "Install";
 "updateUSB" = "Update";
 "restoreUSB" = "Restore";
+"back" = "Back";
+"nextUSB" = "Set up StopWatch";

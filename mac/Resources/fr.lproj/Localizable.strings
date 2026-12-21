@@ -1,15 +1,16 @@
 "network" = "Connexion à Dot charm";
-"idle" = "Configurez d’abord Tailscale.\nAprès l’inscription, revenez ici.";
+"idle" = "Connectez-vous à Tailscale. Créez d’abord un compte si nécessaire.";
 "registering" = "Quand Tailscale vous demande d’ajouter un appareil, revenez ici et connectez-vous.";
 "checking" = "Vérification…";
-"signin" = "Connectez-vous dans le navigateur";
+"signin" = "Connectez-vous dans le navigateur, puis revenez ici.";
 "approval" = "En attente de validation de l’appareil";
-"permission" = "Autorisez l’accès externe dans Tailscale";
+"permission" = "Cliquez sur « Enable Funnel », puis revenez ici.";
+"permissionHelp" = "Cette autorisation prépare l’accès à distance. À elle seule, elle ne rend publics ni votre Mac ni vos conversations.\n\nSi vous partagez Tailscale en famille ou au travail, les autres pourront peut-être aussi publier des services de leurs propres appareils sur Internet.";
 "admin" = "Demandez à l’administrateur d’autoriser Funnel";
 "offline" = "Vérifiez votre connexion Internet";
 "retry" = "Impossible de confirmer l’accès à Funnel";
 "unavailable" = "Impossible de démarrer la connexion";
-"ready" = "Prêt · Aucune montre jumelée";
+"ready" = "Le réseau du Mac est prêt.";
 "login" = "Se connecter";
 "browser" = "Ouvrir le navigateur";
 "allow" = "Voir les autorisations";
@@ -31,7 +32,7 @@
 "signatureHelp" = "Ouvrez « Machines » sur un appareil de signature. Vérifiez que dot-charm correspond à ce Mac avant de le signer.";
 "approvalHelp" = "Demandez à l’administrateur Tailscale d’approuver l’appareil dot-charm de ce Mac.";
 "detectedTailscale" = "Tailscale détecté. Connectez-vous pour associer Dot charm.";
-"unplugged" = "Connectez la montre en USB";
+"unplugged" = "Connectez votre StopWatch à ce Mac avec un câble USB de données.";
 "multiple" = "Ne branchez qu’un appareil USB";
 "detected" = "Appareil USB détecté. La vérification le redémarre.";
 "inspecting" = "Vérification en cours…";
@@ -51,3 +52,5 @@
 "installUSB" = "Installer";
 "updateUSB" = "Mettre à jour";
 "restoreUSB" = "Restaurer";
+"back" = "Retour";
+"nextUSB" = "Configurer StopWatch";

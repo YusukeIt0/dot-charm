@@ -79,11 +79,18 @@ private struct Reply: Decodable {
 
 @MainActor
 final class Setup: ObservableObject {
+    @Published private(set) var showingWatch = false
     @Published private(set) var tailscale = false
     @Published private(set) var watch: WatchStage = .unplugged
     private var target: USBPort?
     private var selection = ""
     private var timer: AnyCancellable?
+
+    func showWatch() { showingWatch = true }
+
+    func showNetwork() {
+        if !watch.busy { showingWatch = false }
+    }
 
     func start() {
         poll()
