@@ -176,6 +176,8 @@ final class Setup: ObservableObject {
     }
 
     func networkChanged(_ stage: Stage, _ dot: DotForm) {
+        // USB progress and the unplug warning own the window until completion.
+        guard !watch.busy else { return }
         // First-time entry is local, too. Keep the open form and its in-memory
         // draft on both loss and restoration of the relay connection.
         if page == .dot && (dot.step == .tunnel || dot.step == .key) { return }
@@ -392,15 +394,15 @@ final class Setup: ObservableObject {
     func perform() {
         guard let action = watch.operation?.command, let port = target else { return }
         guard USBPort.connected() == [port] else { poll(); return }
+        let beganReady = ready
         if action == "inspect" {
             // A previous check must never supply authority for a new write.
             selection = ""
-            watch = .inspecting
+            applyWatchStage(.inspecting, beganReady: beganReady)
         } else {
             guard !selection.isEmpty else { watch = .usbRetry; return }
-            watch = watch == .recover ? .restoring : .writing
+            applyWatchStage(watch == .recover ? .restoring : .writing, beganReady: beganReady)
         }
-        let beganReady = ready
         let token = selection
         Task {
             let answer = await Task.detached {
@@ -415,11 +417,11 @@ final class Setup: ObservableObject {
             }
             target = ports[0]
             selection = answer?.Selection ?? ""
-            finishWatch(answer?.State ?? .usbRetry, beganReady: beganReady)
+            applyWatchStage(answer?.State ?? .usbRetry, beganReady: beganReady)
         }
     }
 
-    func finishWatch(_ result: WatchStage, beganReady: Bool) {
+    func applyWatchStage(_ result: WatchStage, beganReady: Bool) {
         watch = result
         guard watch.verified, !maintenance else { return }
         // An offline inspection cannot confirm enrollment with this Mac.
