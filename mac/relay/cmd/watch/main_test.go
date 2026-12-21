@@ -324,7 +324,8 @@ func TestPerOwnerInstallation(t *testing.T) {
 		step("inspect", "current")
 		copy(dev.flash[historyAt:], []byte("history"))
 		copy(dev.flash[settingsAt:], []byte("prefs"))
-		copy(dev.flash[appAt+appSize:], []byte("cached pet"))
+		copy(dev.flash[appAt+appSize:], []byte("factory data"))
+		copy(dev.flash[cacheAt:], []byte("cached pet"))
 		app[90] ^= 1
 		if _, ok = image(app, true); !ok {
 			t.Fatal("image")
@@ -337,5 +338,21 @@ func TestPerOwnerInstallation(t *testing.T) {
 		if !bytes.Equal(now, previous) || !bytes.Equal(saved[:appAt], dev.flash[:appAt]) || !bytes.Equal(saved[appAt+appSize:], dev.flash[appAt+appSize:]) {
 			t.Fatal("settings or pairing changed")
 		}
+	}
+}
+
+func TestClaimOnlyBlankCache(t *testing.T) {
+	b := emptyFlash()
+	b[appAt+appSize] = 4
+	b[cacheAt-1] = 3
+	if !cacheSpaceFree(b) {
+		t.Fatal("mistook factory data outside the cache for an occupied slot")
+	}
+	for _, pos := range []int{cacheAt, cacheAt + 0xfffff, flashSize - 1} {
+		b[pos] = 0
+		if cacheSpaceFree(b) {
+			t.Fatal("accepted occupied cache")
+		}
+		b[pos] = 255
 	}
 }

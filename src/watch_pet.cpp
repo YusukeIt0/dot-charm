@@ -127,7 +127,7 @@ void begin() {
       charm_pair.certificate[1023] || charm_pair.key[511] ||
       !hash(reinterpret_cast<const uint8_t*>(charm_pair.certificate), 1024, owner)) return;
   store = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, esp_partition_subtype_t(0x42), "pet");
-  if (!store || store->size != 2 * slotSize || store->address != 0xdf0000) return;
+  if (!store || store->size != 2 * slotSize || store->address != 0xe00000) return;
   replies = xQueueCreate(1, sizeof(Result));
   if (!replies) return;
   for (int i = 0; i < 2; i++) {

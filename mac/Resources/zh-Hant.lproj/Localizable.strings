@@ -73,8 +73,9 @@
 "dotRequest" = "複製請求並傳給你平常使用的 Dot。\n如需確認，請選取允許。";
 "dotWaiting" = "正在等待 Dot 回覆…";
 "dotConfirmed" = "這台 Mac 已收到 Dot 的回覆。";
-"petDone" = "Pet 已顯示在手錶上。";
-"watchWiFiTitle" = "如果裝置尚未連上 Wi-Fi";
+"petWaiting" = "請將手錶連上 Wi-Fi。\n已連線？請等候手錶接收 Pet。";
+"petDone" = "手錶已收到 Pet。";
+"watchWiFiTitle" = "如何連上 Wi-Fi";
 "watchWiFiGuide" = "同時按下裝置上的黃色和藍色按鈕\n在「Wi-Fi」中選取 2.4 GHz 網路\n如有需要，輸入密碼，然後點選「連線」\n確認裝置顯示「已連線」";
 "dotFailed" = "無法連線至 Dot。";
 "dotAdded" = "已新增";

@@ -73,8 +73,9 @@
 "dotRequest" = "依頼文をコピーして、いつものDotに送信\n確認が出たら許可してください。";
 "dotWaiting" = "Dotの返事を待っています…";
 "dotConfirmed" = "このMacでDotの返事を確認しました。";
-"petDone" = "本体にPetが表示されました。";
-"watchWiFiTitle" = "本体がWi-Fiにつながっていない場合";
+"petWaiting" = "本体をWi-Fiにつないでください。\n接続済みなら、Petが届くまでお待ちください。";
+"petDone" = "本体にPetが届きました。";
+"watchWiFiTitle" = "Wi-Fiのつなぎ方";
 "watchWiFiGuide" = "本体の黄色と青のボタンを同時に押す\n「Wi-Fi」で2.4 GHzのネットワークを選ぶ\n必要ならパスワードを入力し「接続」を押す\n本体に「接続済み」と表示されるのを確認";
 "dotFailed" = "接続できませんでした。";
 "dotAdded" = "追加済み";

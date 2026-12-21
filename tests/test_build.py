@@ -84,7 +84,7 @@ class BuildChecks(unittest.TestCase):
             (1, 2, 0x9d0000, 0x6000, b"nvs"),
             (1, 3, 0x9e0000, 0x10000, b"coredump"),
             (0, 0, 0xa10000, 0x3e0000, b"charm"),
-            (1, 0x42, 0xdf0000, 0x200000, b"pet"),
+            (1, 0x42, 0xe00000, 0x200000, b"pet"),
         ])
         with redirect_stdout(StringIO()):
             for offset, data in check_build(self.root):

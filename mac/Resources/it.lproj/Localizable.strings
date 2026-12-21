@@ -73,8 +73,9 @@
 "dotRequest" = "Copia la richiesta e inviala al tuo Dot.\nSe richiesto, conferma.";
 "dotWaiting" = "In attesa di Dot…";
 "dotConfirmed" = "Questo Mac ha ricevuto la risposta di Dot.";
-"petDone" = "Il tuo Pet è sullo StopWatch.";
-"watchWiFiTitle" = "Se l’orologio non è connesso al Wi-Fi";
+"petWaiting" = "Collega l’orologio al Wi-Fi.\nSe è già connesso, attendi l’arrivo del tuo Pet.";
+"petDone" = "L’orologio ha ricevuto il tuo Pet.";
+"watchWiFiTitle" = "Come connettersi al Wi-Fi";
 "watchWiFiGuide" = "Premi insieme i pulsanti giallo e blu.\nIn Wi-Fi, scegli una rete a 2,4 GHz.\nInserisci la password se richiesta e tocca OK.\nVerifica che l’orologio mostri «Connesso».";
 "dotFailed" = "Connessione a Dot non riuscita.";
 "dotAdded" = "Già aggiunto";

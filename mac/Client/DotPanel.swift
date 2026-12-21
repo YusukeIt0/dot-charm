@@ -3,7 +3,7 @@ import SwiftUI
 struct DotPanel: View {
     @ObservedObject var form: DotForm
     @ObservedObject var session: DotSession
-    let delivered: Bool
+    let delivery: PetDelivery?
     let back: () -> Void
     @State private var recopied = false
 
@@ -75,26 +75,25 @@ struct DotPanel: View {
                 HStack(alignment: .top, spacing: 7) {
                     switch session.status {
                     case .starting, .waiting: ProgressView().controlSize(.small)
+                    case .confirmed where delivery == .waiting: ProgressView().controlSize(.small)
                     case .confirmed: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
                     case .idle: Image(systemName: "lock.fill")
                     default: EmptyView()
                     }
-                    Text(textFor(delivered && session.status == .confirmed ? "petDone" : session.status.rawValue))
+                    Text(textFor(session.status == .confirmed ? delivery?.message ?? session.status.rawValue : session.status.rawValue))
                         .lineSpacing(session.status == .plugin ? 4 : 0)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 // A Dot reply reaches this Mac even when the watch is offline.
-                if session.status == .confirmed && !delivered {
-                    Divider()
-                    Label {
-                        Text(textFor("watchWiFiTitle")).fontWeight(.semibold)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "wifi").foregroundStyle(Color.accentColor)
+                if session.status == .confirmed && delivery != .delivered {
+                    DisclosureGroup {
+                        Text(textFor("watchWiFiGuide"))
+                            .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 6)
+                    } label: {
+                        Text(textFor("watchWiFiTitle")).foregroundStyle(Color.accentColor)
                     }
-                    Text(textFor("watchWiFiGuide"))
-                        .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
                 }
                 if session.status == .plugin, let issue = form.issue {
                     Text(textFor(issue)).foregroundStyle(.red)

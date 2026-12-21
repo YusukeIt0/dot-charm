@@ -20,10 +20,11 @@ const (
 	settingsAt   = 0x9d0000
 	appAt        = 0xa10000
 	appSize      = 0x3e0000
+	cacheAt      = 0xe00000
 	atlasSize    = 13 * 192 * 208 * 2
 	marker       = "DotCharm/Atlas1:"
 	localeMarker = "DotCharm/Locale:"
-	tableDigest  = "6e5de1f7510cc93e3982f059b16a3549536868cdc2cc22072cbe21b90628a59d"
+	tableDigest  = "10ef7e4fcc5b20c6dd64fce9f0045f89caf733abefb62417d9dc90e37eb31ceb"
 	oldTable     = "6111aac80f807e919a83688c2896e5a4b0bb647b16c968c7ea6381d3dcbc4d08"
 	// Only the immutable factory app and table, never a device's data partitions.
 	factoryTable = "bd0f7954aca2ef7d925ee21aaa1f3dc8822d1d6ce5cbbd26a135e5886bfff6ce"
@@ -208,7 +209,7 @@ func (f firmware) decide(b []byte, language string) (plan, error) {
 	table := digest(b[tableAt : tableAt+3072])
 	switch table {
 	case tableDigest, oldTable:
-		if table == oldTable && !erased(b[appAt+appSize:appAt+appSize+0x200000]) {
+		if table == oldTable && !cacheSpaceFree(b) {
 			return plan{}, errUnsafe
 		}
 		next, pet, e := f.upgrade(b[appAt : appAt+appSize])
@@ -232,7 +233,7 @@ func (f firmware) decide(b []byte, language string) (plan, error) {
 	case factoryTable:
 		app, ok := image(b[fontAt:0x650000], false)
 		if !ok || digest(app) != factoryImage || !erased(b[0x650000:0x9e0000]) ||
-			!erased(b[appAt:appAt+rounded(len(f.app))]) || !erased(b[appAt+appSize:appAt+appSize+0x200000]) {
+			!erased(b[appAt:appAt+rounded(len(f.app))]) || !cacheSpaceFree(b) {
 			return plan{}, errUnsafe
 		}
 		return f.firstInstall(false, language)
@@ -314,3 +315,8 @@ func pairedImage(app, slot []byte) ([]byte, error) {
 	}
 	return next, nil
 }
+
+// The factory filesystem can have live sectors beyond the end of the app.
+// Reserve only the final two MiB. Neither an app upgrade nor a table change
+// may erase the gap or claim nonblank storage.
+func cacheSpaceFree(b []byte) bool { return len(b) == flashSize && erased(b[cacheAt:]) }

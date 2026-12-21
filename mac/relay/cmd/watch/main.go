@@ -105,12 +105,21 @@ func (d *device) inspect(f firmware) (string, error) {
 	}
 	switch digest(table) {
 	case oldTable:
-		all, e := d.read(0, flashSize)
+		app, e := d.read(appAt, appSize)
 		if e != nil {
 			return "", e
 		}
-		plan, e := f.decide(all, "")
-		return plan.action, e
+		if _, _, e = f.upgrade(app); e != nil {
+			return "", e
+		}
+		available, e := d.read(cacheAt, flashSize-cacheAt)
+		if e != nil {
+			return "", e
+		}
+		if !erased(available) {
+			return "", errUnsafe
+		}
+		return "update", nil
 	case tableDigest:
 		app, err := d.read(appAt, appSize)
 		if err != nil {

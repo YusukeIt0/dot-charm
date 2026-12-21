@@ -122,7 +122,7 @@ Inspect the specific board, flash capacity, security state, existing table and c
 
 ### Upgrade from the dedicated layout without history
 
-The two Pet cache slots occupy 0xdf0000 through 0xfeffff. The USB installer checks that this area is unused before adding the partition. The device downloads a new image into the inactive slot and verifies it before marking it complete. Use the Mac installer for a paired watch. A standalone build has no pairing credentials.
+The two Pet cache slots occupy 0xe00000 through 0xffffff. The USB installer checks that this area is unused before adding the partition. The device downloads a new image into the inactive slot and verifies it before marking it complete. Use the Mac installer for a paired watch. A standalone build has no pairing credentials.
 
 The table reserves `0x9a0000` through `0x9cffff` for history in the unused tail of the former font area. The application and settings offsets are unchanged. Verify the installed table and the old and new font sizes before switching. Stop if the old font overlaps this range, if its contents cannot be accounted for or if any existing settings cannot be retained. Keep the preceding table with the previous application for rollback. When the installed font already matches, only the application and table need replacement, in that order. Verify both before restarting. Never erase the settings or a previously initialized history partition.
 

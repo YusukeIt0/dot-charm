@@ -155,10 +155,20 @@ func (p *publication) start(ln net.Listener) {
 	go func() { defer close(done); _ = server.Serve(ln) }()
 }
 
+func (s *petService) status() string {
+	if s == nil {
+		return ""
+	}
+	if s.delivered.Load() {
+		return "delivered"
+	}
+	return "waiting"
+}
+
 func (p *publication) update(e event) event {
 	if !p.refresh(e.State == "ready") && e.State == "ready" {
 		return event{State: "retry"}
 	}
-	e.Delivered = p.service != nil && p.service.delivered.Load()
+	e.Pet = p.service.status()
 	return e
 }

@@ -105,7 +105,11 @@ func TestPairedPetTransfer(t *testing.T) {
 	if src.load(true) == nil {
 		t.Fatal("no Pet")
 	}
-	service := &petService{source: src}
+	var service *petService
+	if service.status() != "" {
+		t.Fatal("no listener")
+	}
+	service = &petService{source: src}
 	server := httptest.NewUnstartedServer(service)
 	server.TLS, e = p.TLS()
 	if e != nil {
@@ -134,7 +138,7 @@ func TestPairedPetTransfer(t *testing.T) {
 	}
 	body, e := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if e != nil || resp.StatusCode != 200 || !bytes.Equal(body, append(digest[:], data...)) || service.delivered.Load() {
+	if e != nil || resp.StatusCode != 200 || !bytes.Equal(body, append(digest[:], data...)) || service.status() != "waiting" {
 		t.Fatal("first delivery")
 	}
 	req, _ := http.NewRequest("GET", server.URL+"/v1/pet", nil)
@@ -144,7 +148,7 @@ func TestPairedPetTransfer(t *testing.T) {
 		t.Fatal(e)
 	}
 	ack.Body.Close()
-	if ack.StatusCode != 304 || !service.delivered.Load() {
+	if ack.StatusCode != 304 || service.status() != "delivered" {
 		t.Fatal("missing confirmation")
 	}
 }

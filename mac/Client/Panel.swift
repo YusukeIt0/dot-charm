@@ -24,7 +24,7 @@ struct ConnectionPanel: View {
     let page: SetupPage
     let waitingForBrowser: Bool
     @ObservedObject var dot: DotForm
-    var petDelivered = false
+    var petDelivery: PetDelivery?
     let showDot: () -> Void
     let back: () -> Void
     let usbAction: () -> Void
@@ -68,7 +68,7 @@ struct ConnectionPanel: View {
                 }
             }
             if page == .dot {
-                DotPanel(form: dot, session: dot.session, delivered: petDelivered, back: back)
+                DotPanel(form: dot, session: dot.session, delivery: petDelivery, back: back)
             } else if page == .watch {
                 HStack(spacing: 13) {
                     Image(systemName: "stopwatch").font(.system(size: 25, weight: .medium))
@@ -150,7 +150,7 @@ struct Home: View {
     var body: some View {
         ConnectionPanel(stage: connection.stage, tailscale: setup.tailscale,
                         watch: setup.watch, page: setup.page,
-                        waitingForBrowser: connection.waitingForBrowser, dot: dot, petDelivered: connection.petDelivered,
+                        waitingForBrowser: connection.waitingForBrowser, dot: dot, petDelivery: connection.petDelivery,
                         showDot: setup.showDot, back: {
             if setup.page == .dot { setup.showWatch() } else { setup.showNetwork() }
         }, usbAction: setup.perform, perform: {

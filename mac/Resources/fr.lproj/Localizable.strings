@@ -73,8 +73,9 @@
 "dotRequest" = "Copiez la demande et envoyez-la à votre Dot.\nAcceptez la demande si nécessaire.";
 "dotWaiting" = "En attente de la réponse de Dot…";
 "dotConfirmed" = "Ce Mac a reçu la réponse de Dot.";
-"petDone" = "Votre Pet est sur votre montre.";
-"watchWiFiTitle" = "Si la montre n’est pas connectée au Wi-Fi";
+"petWaiting" = "Connectez la montre au Wi-Fi.\nDéjà connectée ? Attendez que votre Pet arrive.";
+"petDone" = "Votre montre a reçu votre Pet.";
+"watchWiFiTitle" = "Se connecter au Wi-Fi";
 "watchWiFiGuide" = "Appuyez en même temps sur les boutons jaune et bleu.\nDans Wi-Fi, choisissez un réseau 2,4 GHz.\nEntrez le mot de passe si nécessaire, puis touchez OK.\nVérifiez que la montre affiche « Connecté ».";
 "dotFailed" = "Connexion à Dot impossible.";
 "dotAdded" = "Déjà ajouté";
