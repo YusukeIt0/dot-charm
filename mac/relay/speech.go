@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -198,25 +196,4 @@ func modelClient() *http.Client {
 		}
 		return nil
 	}}
-}
-
-func recognizer(binary, model string) recognizeFunc {
-	return func(ctx context.Context, pcm []byte) (string, error) {
-		f := small.open(model)
-		if f == nil {
-			return "", speechError
-		}
-		defer f.Close()
-		deadline, cancel := context.WithTimeout(ctx, 75*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(deadline, binary)
-		cmd.Env = []string{"PATH=/usr/bin:/bin"}
-		cmd.ExtraFiles = []*os.File{f}
-		cmd.Stdin = bytes.NewReader(pcm)
-		b, err := cmd.Output()
-		if err != nil || len(b) > 4096 {
-			return "", speechError
-		}
-		return strings.TrimSpace(string(b)), nil
-	}
 }
