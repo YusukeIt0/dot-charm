@@ -89,7 +89,7 @@ jobs:
           settings: |
             {"disableAllHooks":true,"permissions":{"allow":["Read(./**)"],"deny":["Read(./.git/**)","Read(//proc/**)","Read(//dev/**)","Read(//tmp/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(~/.config/**)"]}}
           claude_args: >-
-            --model claude-opus-5-5 --max-turns 12 --tools Read --strict-mcp-config
+            --model claude-opus-5-5 --max-turns 40 --tools Read --strict-mcp-config
             --mcp-config '{"mcpServers":{}}'
             --json-schema '{"type":"object","additionalProperties":false,"required":["complete","summary","findings"],"properties":{"complete":{"type":"boolean"},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"string"},"maxItems":6}}}'
           prompt: |
