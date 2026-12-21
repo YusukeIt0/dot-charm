@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -108,5 +110,25 @@ func TestEmbeddedTunnel(t *testing.T) {
 	case <-stopped:
 	case <-time.After(6 * time.Second):
 		t.Fatal("did not stop")
+	}
+}
+
+func TestRejectedTunnelKey(t *testing.T) {
+	out := make(pollRejection, 1)
+	for _, text := range []string{`msg="poll failed; backing off" status_code=503 error_message="other status_code=401 here"`, `msg="other" status_code=401`} {
+		out.Write([]byte(text))
+		if len(out) > 0 {
+			t.Fatal("unrelated failure classified as rejected key")
+		}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	defer server.Close()
+	f := fake(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var stages []string
+	_ = f.run(ctx, tunnel.Config{TunnelID: "tunnel_sdktestaaaaaaaaaaaaaaaaaaaaaaaaa", APIKey: "local-test", ControlPlaneBaseURL: server.URL, PollTimeout: 20 * time.Millisecond}, func(s string) { stages = append(stages, s) })
+	if strings.Join(stages, ",") != "keyRejected" {
+		t.Fatalf("missing explicit rejection: %v", stages)
 	}
 }

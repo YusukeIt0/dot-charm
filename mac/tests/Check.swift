@@ -54,6 +54,15 @@ struct Check {
                             "dotID", "dotIDHelp", "dotKeyGuide", "dotKey", "dotKeyHelp", "dotPaste",
                             "dotNext", "dotSave", "dotEdit", "dotSaved", "dotBadID", "dotBadKey",
                             "dotReadError", "dotSaveError", "dotPageError"])
+            keys.formUnion(["settings", "macApp", "connected", "notConnected", "watchSeen"])
+            keys.formUnion(["watchUnknown", "watchSilent", "macStep", "watchStep", "dotSettings"])
+            keys.formUnion(["watchSettings", "resume", "stopped", "manualOnly", "autoRetry"])
+            keys.formUnion(["incomplete", "dotNextStep", "continueSetup", "welcome", "howToTalk"])
+            keys.formUnion(["begin", "keyRejected", "replaceKey", "idTitle", "keyTitle"])
+            keys.formUnion(["loginExisting", "registerNew", "loginService", "uninstall", "removeTitle"])
+            keys.formUnion(["removeDetails", "removeFailed"])
+            keys.formUnion(["idIntro", "keyIntro", "pluginIntro", "ownID", "ownKey"])
+            keys.formUnion(["pasteID", "pasteKey", "chooseAccess"])
             keys.formUnion(DotStatus.allCases.map(\.rawValue))
             keys.formUnion(["dotAdded", "dotOpen", "dotCopy", "dotCopied", "dotPrompt"])
             keys.formUnion(["dotCopyOpen", "dotRecopy", "dotCopyError"])
@@ -151,6 +160,12 @@ struct Check {
         precondition(WatchStage.allCases.filter(\.verified) == [.current, .installed])
         defaults.set(true, forKey: "DotSetupStarted")
         let returning = Setup(defaults: defaults)
+        let network = Connection(defaults: defaults)
+        let dot = DotForm(store: SampleStore())
+        returning.bind(network, dot)
+        returning.showDot()
+        precondition(returning.page == .network)
+        network.accept(Update(state: .ready))
         returning.showDot()
         precondition(returning.page == .dot && returning.canResumeDot)
         returning.showWatch()
@@ -158,6 +173,7 @@ struct Check {
         guide.showNetwork()
         precondition(guide.page == .network)
         await checkDot()
+        await checkHome()
         precondition(WatchStage.detect(2) == .multiple && WatchStage.multiple.button == nil)
         precondition(WatchStage.detected.button == "inspectUSB")
         precondition(WatchStage.allCases.allSatisfy { !$0.busy || $0.button == nil })
@@ -248,6 +264,201 @@ private final class SampleStore: DotStore, @unchecked Sendable {
 }
 
 extension Check {
+    @MainActor static func checkDraftRecovery() async {
+        let suite = "DraftTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let setup = Setup(defaults: defaults)
+        let network = Connection(defaults: defaults)
+        let store = SampleStore()
+        let form = DotForm(store: store)
+        setup.bind(network, form)
+        defaults.set(true, forKey: "ResumeNetwork")
+        network.accept(Update(state: .ready))
+        setup.applyWatchStage(.current, beganReady: true)
+        setup.showDot()
+        await form.open()
+
+        let id = "tunnel_" + String(repeating: "d", count: 24)
+        let key = "sk-" + String(repeating: "k", count: 32)
+        for (step, value) in [(DotStep.tunnel, id), (.key, key)] {
+            precondition(form.step == step)
+            form.input = value
+            for state in [Stage.offline, .checking, .retry, .ready] {
+                network.accept(Update(state: state))
+                precondition(setup.page == .dot && form.step == step && form.input == value)
+                precondition(!setup.enabled && form.session.status == .idle && store.pair == nil)
+            }
+            if step == .tunnel { await form.advance() }
+        }
+        network.accept(Update(state: .offline))
+        form.back { preconditionFailure() }
+        precondition(form.step == .tunnel && form.input == id)
+        form.back { setup.showWiFi() }
+        precondition(setup.page == .network && form.input.isEmpty && store.pair == nil)
+    }
+
+    @MainActor static func checkHome() async {
+        await checkDraftRecovery()
+        let suite = "HomeTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = SampleStore()
+        // Cancel during first sign-in or model preparation must not act like Stop.
+        for stage in [Stage.checking, .preparing] {
+            let setup = Setup(defaults: defaults)
+            let connection = Connection(defaults: defaults)
+            let draft = DotForm(store: store)
+            setup.bind(connection, draft)
+            defaults.set(true, forKey: "ResumeNetwork")
+            connection.accept(Update(state: stage))
+            setup.performNetwork(connection, draft)
+            precondition(connection.stage == .idle && setup.page == .network && !setup.stopped)
+            let relaunch = Setup(defaults: defaults)
+            let next = Connection(defaults: defaults)
+            relaunch.bind(next, draft)
+            precondition(!next.enabled && !next.wasStopped && !relaunch.stopped && relaunch.page == .network)
+        }
+        let network = Connection(defaults: defaults) { _ in preconditionFailure("unexpected browser") }
+        let dot = DotForm(store: store, status: .starting)
+        let first = Setup(defaults: defaults)
+        first.bind(network, dot)
+        precondition(first.page == .network && !first.enabled && !first.stopped)
+        first.leaveForUSB(dot)
+        first.applyWatchStage(.current, beganReady: false)
+        first.showWiFi()
+        first.showDot()
+        first.openDot(dot, connect: true)
+        precondition(!first.paired && first.page == .network && !first.canResumeDot)
+        let usbOnly = Setup(defaults: defaults)
+        let offline = Connection(defaults: defaults)
+        let unused = DotForm(store: store)
+        usbOnly.bind(offline, unused)
+        precondition(usbOnly.page == .network && !usbOnly.stopped && !offline.enabled)
+        defaults.set(true, forKey: "ResumeNetwork")
+        network.accept(Update(state: .ready))
+        precondition(first.page == .watch)
+        first.applyWatchStage(.current, beganReady: false)
+        precondition(first.watch == .detected && !first.paired)
+        for operation in [WatchStage.inspecting, .writing, .restoring] {
+            first.applyWatchStage(operation, beganReady: true)
+            for stage in [Stage.offline, .retry, .checking, .ready] {
+                network.accept(Update(state: stage))
+                precondition(first.page == .watch && first.watch == operation && first.watch.busy)
+            }
+            first.applyWatchStage(.usbRetry, beganReady: true)
+            precondition(first.page == .watch && !first.watch.busy && !first.paired)
+        }
+        first.applyWatchStage(.writing, beganReady: true)
+        network.accept(Update(state: .offline))
+        first.applyWatchStage(.installed, beganReady: true)
+        precondition(first.page == .network && !first.paired && !first.watch.busy)
+        network.accept(Update(state: .ready))
+        precondition(first.page == .watch)
+        first.applyWatchStage(.current, beganReady: true)
+        precondition(first.page == .wifi && first.paired)
+        first.showDot()
+        precondition(first.page == .dot && !first.enabled)
+        // A previous build recorded only a wizard visit.
+        let interrupted = Setup(defaults: defaults)
+        let other = Connection(defaults: defaults)
+        let incomplete = DotForm(store: store)
+        interrupted.bind(other, incomplete)
+        other.accept(Update(state: .ready))
+        precondition(interrupted.page == .interrupted && !interrupted.enabled)
+        dot.session.receive(.waiting)
+        precondition(!first.enabled)
+        dot.session.receive(.confirmed)
+        precondition(first.enabled && first.page == .welcome)
+        first.returnToMain(.ready, dot)
+        precondition(first.page == .home)
+        first.showSettings(dot)
+        first.showUninstall()
+        precondition(first.page == .uninstall)
+        first.cancelUninstall()
+        precondition(first.page == .settings && first.enabled)
+        first.showWatch(fromMenu: true)
+        precondition(first.maintenance && first.page == .watch && first.watch == .detected)
+        first.returnToMain(.ready, dot)
+        precondition(first.page == .home && dot.session.status == .confirmed)
+        // Cancelling an edit must not leave the recovery page loading forever.
+        store.pair = DotCredentials(tunnelID: "tunnel_" + String(repeating: "x", count: 24),
+                                    apiKey: "sk-" + String(repeating: "z", count: 48))
+        first.showSettings(dot)
+        first.openDot(dot, connect: false, edit: true)
+        first.dismiss(.ready, dot)
+        precondition(!first.editing && first.page == .home && dot.input.isEmpty)
+        dot.session.receive(.setup)
+        precondition(first.page == .dot && dot.session.status == .request)
+        for _ in 0..<100 where dot.step == .loading {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        precondition(dot.step == .saved && dot.input.isEmpty)
+        dot.session.back()
+        precondition(dot.session.status == .plugin)
+        dot.session.receive(.waiting)
+        dot.session.receive(.confirmed)
+        precondition(first.page == .home)
+        network.accept(Update(state: .ready, watch: .recent))
+        precondition(network.watchContact == .recent)
+        network.accept(Update(state: .ready, watch: .silent))
+        precondition(network.watchContact == .silent)
+        network.connectivity(false)
+        precondition(network.stage == .offline && first.page == .home && dot.session.status == .confirmed)
+        // One live Dot session survives a sequence of transient relay states.
+        for stage in [Stage.checking, .retry, .offline] {
+            first.networkChanged(stage, dot)
+            first.networkChanged(.ready, dot)
+            precondition(dot.session.status == .confirmed && first.page == .home)
+        }
+        precondition(Setup.statusLabel(.offline, .confirmed, stopped: false) != "connected")
+        let launch = Setup(defaults: defaults)
+        let newNetwork = Connection(defaults: defaults)
+        let returning = DotForm(store: store, status: .starting)
+        launch.bind(newNetwork, returning)
+        precondition(launch.page == .home && launch.enabled && !launch.stopped)
+        for state in DotStatus.allCases {
+            precondition((Setup.statusLabel(.ready, state, stopped: false) == "connected") == (state == .confirmed))
+            precondition(Setup.statusLabel(.ready, state, stopped: true) == "stopped")
+        }
+        newNetwork.accept(Update(state: .ready))
+        returning.session.receive(.waiting)
+        returning.session.receive(.confirmed)
+        precondition(launch.page == .home)
+        returning.session.receive(.keyRejected)
+        precondition(returning.session.status == .keyRejected && launch.page == .dot)
+        for _ in 0..<100 where returning.step == .loading {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let saved = store.pair?.apiKey
+        for closeWindow in [true, false] {
+            returning.edit(keyOnly: true)
+            precondition(returning.step == .key && returning.input.isEmpty)
+            returning.input = "unsaved replacement"
+            launch.showSettings(returning)
+            precondition(launch.page == .settings && returning.input.isEmpty)
+            if closeWindow { launch.dismiss(.ready, returning) }
+            else { launch.returnToMain(.ready, returning) }
+            for _ in 0..<100 where returning.step == .loading {
+                try? await Task.sleep(nanoseconds: 10_000_000)
+            }
+            precondition(launch.page == .dot && returning.step == .saved && returning.input.isEmpty)
+            precondition(returning.session.status == .keyRejected && store.pair?.apiKey == saved)
+        }
+        launch.stop(newNetwork, returning)
+        let stopped = Setup(defaults: defaults)
+        stopped.bind(newNetwork, returning)
+        precondition(stopped.page == .stopped && !newNetwork.enabled && stopped.stopped)
+        newNetwork.accept(Update(state: .ready))
+        precondition(returning.session.status == .idle && stopped.page == .stopped)
+        let apps = URL(fileURLWithPath: "/Applications")
+        precondition(AppRemoval.installed(apps.appendingPathComponent("Dot charm.app"), applications: [apps]))
+        for name in ["Other.app", "nested/Dot charm.app", "../Dot charm.app"] {
+            precondition(!AppRemoval.installed(apps.appendingPathComponent(name), applications: [apps]))
+        }
+        print("Home, setup checkpoints, stop, current session, watch and removal checks passed")
+    }
+
     @MainActor static func checkDot() async {
         let store = SampleStore()
         let form = DotForm(store: store)

@@ -1,8 +1,10 @@
 import SwiftUI
+import Network
 
 @main
 @MainActor
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
+    private let paths = NWPathMonitor()
     private let network = Connection()
     private let setup = Setup()
     private let dot = DotForm()
@@ -23,8 +25,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
+        setup.bind(network, dot)
         setup.start()
-        let pane = NSHostingController(rootView: Home(connection: network, setup: setup, dot: dot))
+        paths.pathUpdateHandler = { [weak self] path in
+            Task { @MainActor in self?.network.connectivity(path.status != .unsatisfied) }
+        }
+        paths.start(queue: .main)
+        let pane = NSHostingController(rootView: Home(connection: network, setup: setup, dot: dot, session: dot.session))
         pane.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
         window = NSWindow(contentViewController: pane)
         window.delegate = self
@@ -36,18 +43,29 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         window.setContentSize(pane.view.fittingSize)
         window.center()
         show()
-        network.resume()
+        if !setup.stopped { network.resume() }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(withTitle: textFor("show"), action: #selector(show), keyEquivalent: "").target = self
-        menu.addItem(withTitle: textFor("nextUSB"), action: #selector(watch), keyEquivalent: "").target = self
-        if network.stage == .ready && setup.canResumeDot {
-            menu.addItem(withTitle: textFor("nextDot"), action: #selector(showDot), keyEquivalent: "").target = self
+        let busy = setup.watch.busy || dot.saving
+        if setup.enabled || setup.stopped {
+            let label = Setup.statusLabel(network.stage, dot.session.status, stopped: setup.stopped)
+            menu.addItem(withTitle: textFor(label), action: nil, keyEquivalent: "")
+            menu.addItem(.separator())
         }
-        if !network.stage.beforeSignIn {
-            menu.addItem(withTitle: textFor("stop"), action: #selector(stop), keyEquivalent: "").target = self
+        menu.addItem(withTitle: textFor("show"), action: #selector(show), keyEquivalent: "").target = self
+        if !busy {
+            if setup.enabled || setup.stopped {
+                menu.addItem(withTitle: textFor("settings"), action: #selector(settings), keyEquivalent: "").target = self
+            } else {
+                menu.addItem(withTitle: textFor("nextUSB"), action: #selector(watch), keyEquivalent: "").target = self
+            }
+            if setup.stopped {
+                menu.addItem(withTitle: textFor("resume"), action: #selector(resume), keyEquivalent: "").target = self
+            } else if !network.stage.beforeSignIn {
+                menu.addItem(withTitle: textFor("stop"), action: #selector(stop), keyEquivalent: "").target = self
+            }
         }
         menu.addItem(.separator())
         menu.addItem(withTitle: textFor("quit"), action: #selector(quit), keyEquivalent: "q").target = self
@@ -58,19 +76,27 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelega
         window.makeKeyAndOrderFront(nil)
         window.deminiaturize(nil)
     }
-    @objc private func watch() { setup.showWatch(fromMenu: true); show() }
-    @objc private func showDot() { setup.showDot(); show() }
-    @objc private func stop() { dot.session.stop(); network.stop(); setup.showNetwork(); show() }
+    @objc private func watch() {
+        guard !dot.saving, !setup.watch.busy else { return }
+        setup.leaveForUSB(dot)
+        show()
+    }
+    @objc private func settings() {
+        guard !dot.saving else { return }
+        setup.showSettings(dot)
+        show()
+    }
+    @objc private func resume() { setup.startOverNetwork(network); show() }
+    @objc private func stop() { setup.stop(network, dot); show() }
     @objc private func quit() { NSApp.terminate(nil) }
     func windowWillClose(_ notification: Notification) {
-        // Leaving the window must discard an unfinished credential entry.
-        if setup.page == .dot { setup.showWatch() }
+        setup.dismiss(network.stage, dot)
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if setup.watch.busy { show(); return .terminateCancel }
+        if setup.watch.busy || dot.saving { show(); return .terminateCancel }
         return .terminateNow
     }
-    func applicationWillTerminate(_ notification: Notification) { dot.session.stop(); network.shutdown() }
+    func applicationWillTerminate(_ notification: Notification) { paths.cancel(); dot.session.stop(); network.shutdown() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         show()
         return true

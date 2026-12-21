@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/YusukeIt0/dot-charm/mac/relay/internal/watchpair"
 )
@@ -151,5 +152,27 @@ func TestPairedPetTransfer(t *testing.T) {
 	ack.Body.Close()
 	if ack.StatusCode != 304 || service.status() != "delivered" {
 		t.Fatal("missing confirmation")
+	}
+}
+
+func TestWatchContactExpires(t *testing.T) {
+	now := time.Now()
+	s := &petService{started: now}
+	s.delivered.Store(true)
+	if s.watchStatus(now.Add(6*time.Minute)) != "unknown" || s.watchStatus(now.Add(7*time.Minute)) != "silent" {
+		t.Fatal("first contact timeout")
+	}
+	if s.watchStatus(now) != "unknown" {
+		t.Fatal("cached delivery is not contact")
+	}
+	request := httptest.NewRequest("GET", "/v1/pet", nil)
+	s.ServeHTTP(httptest.NewRecorder(), request)
+	if s.watchStatus(now) != "unknown" {
+		t.Fatal("unpaired client")
+	}
+	request.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{}}}
+	s.ServeHTTP(httptest.NewRecorder(), request)
+	if s.watchStatus(time.Now()) != "recent" || s.watchStatus(now.Add(7*time.Minute)) != "silent" {
+		t.Fatal("contact window")
 	}
 }

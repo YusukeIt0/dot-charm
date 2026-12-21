@@ -40,8 +40,11 @@ enum PetDelivery: String, Decodable {
     var message: String { self == .delivered ? "petDone" : "petWaiting" }
 }
 
+enum WatchContact: String, Decodable { case unknown, recent, silent }
+
 struct Update: Decodable {
     let state: Stage
+    var watch: WatchContact?
     var link: String?
     var pet: PetDelivery?
     var percent: Int?
@@ -62,7 +65,12 @@ struct Update: Decodable {
 final class Connection: ObservableObject {
     @Published private(set) var petDelivery: PetDelivery?
     @Published private(set) var percent = 0
-    @Published private(set) var stage: Stage = .idle
+    @Published private(set) var watchContact: WatchContact = .unknown
+    @Published private(set) var stage: Stage = .idle {
+        didSet { if stage != oldValue { onStage?(stage) } }
+    }
+    var onStage: ((Stage) -> Void)?
+    private var reachable = true
     @Published private(set) var waitingForBrowser = false
     private var process: Process?
     private var input: Pipe?
@@ -70,17 +78,36 @@ final class Connection: ObservableObject {
     private var openLogin = false
     private var run = UUID()
     private var timeout: Task<Void, Never>?
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let resumeKey = "ResumeNetwork"
     private let openPage: (URL) -> Bool
 
-    init(openPage: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
+    init(defaults: UserDefaults = .standard, openPage: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
+        self.defaults = defaults
         self.openPage = openPage
     }
 
+    var enabled: Bool { defaults.bool(forKey: resumeKey) }
+    var wasStopped: Bool { defaults.object(forKey: resumeKey) != nil && !enabled }
+
+    func reconnect() { start(openBrowser: false) }
+
     func resume() {
-        if defaults.bool(forKey: resumeKey) { start(openBrowser: false) }
+        if enabled { start(openBrowser: false) }
     }
+
+    func connectivity(_ available: Bool) {
+        guard reachable != available else { return }
+        reachable = available
+        guard enabled else { return }
+        if !available && stage == .ready {
+            watchContact = .unknown
+            stage = .offline
+        } else if available && stage == .offline {
+            refresh()
+        }
+    }
+
 
     func register(openPage: (URL) -> Bool) {
         guard let page = stage.registration, openPage(page) else { return }
@@ -93,7 +120,11 @@ final class Connection: ObservableObject {
         case .idle, .registering: start(openBrowser: true)
         case .signin, .permission, .signature, .approval:
             if waitingForBrowser { refresh() } else { open() }
-        case .checking, .preparing: stop()
+        case .checking, .preparing:
+            // Cancelling setup goes back to sign-in. Only Stop is remembered.
+            defaults.removeObject(forKey: resumeKey)
+            shutdown()
+            stage = .idle
         case .ready: return
         case .unavailable: start(openBrowser: false)
         default: refresh()
@@ -116,6 +147,7 @@ final class Connection: ObservableObject {
 
     func shutdown() {
         petDelivery = nil
+        watchContact = .unknown
         run = UUID()
         timeout?.cancel()
         try? input?.fileHandleForWriting.close()
@@ -147,6 +179,12 @@ final class Connection: ObservableObject {
     }
 
     func accept(_ update: Update) {
+        if !reachable && update.state == .ready {
+            timeout?.cancel()
+            stage = .offline
+            return
+        }
+        watchContact = update.state == .ready ? update.watch ?? .unknown : .unknown
         percent = max(0, min(100, update.percent ?? 0))
         petDelivery = update.state == .ready ? update.pet : nil
         if stage != update.state { waitingForBrowser = false }
