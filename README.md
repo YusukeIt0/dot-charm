@@ -6,7 +6,7 @@ This preview for the C152 StopWatch can join Wi-Fi, set its clock and display a 
 
 ## Mac companion
 
-The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can check for a reply from your Dot via a private OpenAI tunnel. Watch pairing is not available yet. The watch firmware works on its own.
+The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can request a reply and an optional Pet sheet from your Dot via a private OpenAI tunnel. Watch pairing is not available yet. The watch firmware works on its own.
 
 The Mac app and a new StopWatch installation use the Mac’s first preferred language, with English as the fallback. Updates keep the watch’s current language.
 

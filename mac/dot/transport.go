@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/YusukeIt0/dot-charm/mac/dot/internal/pet"
 )
 
 var rejected = errors.New("request rejected")
@@ -23,7 +25,7 @@ var gone = errors.New("subscription revoked")
 
 // This private diagnostic accepts only the service's own hosts. No
 // redirects, environment proxy, alternate port, or caller-controlled headers.
-func destination(raw string) bool {
+func destination(raw string, sheet bool) bool {
 	if len(raw) > 8192 || strings.ContainsAny(raw, "\\\r\n\t#") {
 		return false
 	}
@@ -32,6 +34,9 @@ func destination(raw string) bool {
 		return false
 	}
 	host := u.Hostname()
+	if sheet {
+		return host == "cdn.openai.com" || strings.HasSuffix(host, ".oaiusercontent.com")
+	}
 	return host == "chatgpt.com" || strings.HasSuffix(host, ".chatgpt.com") ||
 		host == "openai.com" || strings.HasSuffix(host, ".openai.com")
 }
@@ -92,6 +97,25 @@ func client() *http.Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
+func (b *bridge) download(raw string) ([]byte, error) {
+	if !destination(raw, true) {
+		return nil, rejected
+	}
+	resp, e := b.http.Get(raw)
+	if e != nil {
+		return nil, rejected
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength > pet.MaxBytes {
+		return nil, rejected
+	}
+	buf, e := io.ReadAll(io.LimitReader(resp.Body, pet.MaxBytes+1))
+	if e != nil {
+		return nil, rejected
+	}
+	return pet.Pack(buf)
+}
+
 func sign(key []byte, id, stamp string, body []byte) string {
 	mac := hmac.New(sha256.New, key)
 	mac.Write([]byte(id + "." + stamp + "."))
@@ -100,7 +124,7 @@ func sign(key []byte, id, stamp string, body []byte) string {
 }
 
 func (b *bridge) post(s *subscription, id string, data any, challenge string) error {
-	if !destination(s.URL) || len(s.Key) < 24 || len(s.Key) > 64 {
+	if !destination(s.URL, false) || len(s.Key) < 24 || len(s.Key) > 64 {
 		return rejected
 	}
 	body, e := json.Marshal(data)

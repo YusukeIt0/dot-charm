@@ -6,6 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
 	"net/http"
 	"net/netip"
@@ -14,6 +17,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/YusukeIt0/dot-charm/mac/dot/internal/pet"
 )
 
 type roundTrip func(*http.Request) (*http.Response, error)
@@ -22,13 +27,14 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 
 type receiver struct {
 	bridge
-	t                           *testing.T
-	nowAt                       time.Time
-	key                         []byte
-	badEcho                     bool
-	code, verifications, events int
-	requestID                   string
-	dual                        bool
+	t                                      *testing.T
+	nowAt                                  time.Time
+	key                                    []byte
+	badEcho                                bool
+	code, verifications, events, downloads int
+	requestID                              string
+	sheet                                  []byte
+	dual, withPet                          bool
 }
 
 func fake(t *testing.T) *receiver {
@@ -41,6 +47,13 @@ func fake(t *testing.T) *receiver {
 func (f *receiver) receive(r *http.Request) (*http.Response, error) {
 	reply := func(status int, data []byte) (*http.Response, error) {
 		return &http.Response{StatusCode: status, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(data))}, nil
+	}
+	if r.Method == "GET" {
+		f.downloads++
+		if r.Header.Get("webhook-signature") != "" {
+			f.t.Fatal("signature on sheet request")
+		}
+		return reply(200, f.sheet)
 	}
 	body, _ := io.ReadAll(r.Body)
 	id := r.Header.Get("webhook-id")
@@ -72,6 +85,7 @@ func (f *receiver) receive(r *http.Request) (*http.Response, error) {
 	if v.Name != eventName || v.EventID != id || len(v.Data) != 2 || v.Data["include_pet"] == nil {
 		f.t.Fatal("wrong event")
 	}
+	f.withPet, _ = v.Data["include_pet"].(bool)
 	f.requestID, _ = v.Data["request_id"].(string)
 	if f.requestID == "" {
 		f.t.Fatal("missing challenge")
@@ -119,6 +133,7 @@ func (f *receiver) answer(id, result string, attach, success bool) {
 	f.t.Helper()
 	args := object{"request_id": id, "result": result}
 	if attach {
+		args["profile_pet_id"], args["sheet_pet_id"] = "synthetic-profile", "synthetic-profile"
 		args["sheet"] = object{"file_id": "file_test", "download_url": "https://files.oaiusercontent.com/private-sample"}
 	}
 	res := f.call("tools/call", object{"name": confirmTool, "arguments": args})["result"].(map[string]any)
@@ -158,12 +173,102 @@ func TestRoundTrip(t *testing.T) {
 	f.answer(f.requestID, "ok", false, true)
 	f.answer(f.requestID, "ok", false, false)
 	f.expect("status", "replied_ok")
+	f.expect("check-pet", "awaiting_reply")
+	stale := f.requestID
+	f.nowAt = f.nowAt.Add(5 * time.Minute)
+	f.answer(stale, "pet", true, false)
+	if f.downloads != 0 {
+		t.Fatal("unexpected download")
+	}
+	f.expect("status", "subscribed")
+	f.expect("check-pet", "awaiting_reply")
+	f.answer(stale, "standard", false, false)
+	f.answer(f.requestID, "standard", false, true)
+	f.expect("status", "replied_standard")
+	f.expect("check-pet", "awaiting_reply")
+	f.answer(f.requestID, "unavailable", false, true)
+	f.expect("status", "replied_unavailable")
 	for range 2 {
 		f.call("events/unsubscribe", f.registration())
 		f.expect("status", "unsubscribed")
 	}
 	if files, _ := os.ReadDir(f.dir); len(files) != 0 {
 		t.Fatal("state retained")
+	}
+}
+
+func TestReceivePet(t *testing.T) {
+	f := fake(t)
+	var session checkSession
+	var stages []string
+	advance := func() {
+		t.Helper()
+		if session.advance(&f.bridge, func(s string) { stages = append(stages, s) }) != nil {
+			t.Fatal("connection")
+		}
+	}
+	advance()
+	f.subscribe()
+	advance()
+	if !f.withPet || f.events != 1 {
+		t.Fatal("first request did not ask for the Pet")
+	}
+	f.answer(f.requestID, "pet", false, false)
+	for _, pair := range [][2]string{{"", ""}, {"matching", ""}, {"", "matching"}, {"profile", "other"}} {
+		args := object{"request_id": f.requestID, "result": "pet", "profile_pet_id": pair[0], "sheet_pet_id": pair[1],
+			"sheet": object{"file_id": "file_test", "download_url": "https://files.oaiusercontent.com/private-sample"}}
+		resp := f.call("tools/call", object{"name": confirmTool, "arguments": args})["result"].(object)
+		if resp["isError"] != true || f.downloads != 0 {
+			t.Fatal("unmatched Pet")
+		}
+	}
+	f.sheet = []byte("bad")
+	f.answer(f.requestID, "pet", true, false)
+	f.expect("status", "awaiting_reply")
+	sheet := image.NewNRGBA(image.Rect(0, 0, 1536, 2288))
+	sheet.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	var buf bytes.Buffer
+	if png.Encode(&buf, sheet) != nil {
+		t.Fatal("fixture")
+	}
+	f.sheet = buf.Bytes()
+	f.answer(f.requestID, "pet", true, true)
+	f.expect("status", "replied_pet")
+	advance()
+	f.answer(f.requestID, "pet", true, false)
+	if strings.Join(stages, ",") != "setup,waiting,confirmed" || f.events != 1 || f.downloads != 2 {
+		t.Fatal("unexpected confirmation or repeated transfer")
+	}
+	file := filepath.Join(f.dir, "subscription.json")
+	fi, e := os.Stat(file)
+	if e != nil || fi.Mode().Perm() != 0600 {
+		t.Fatal("permissions")
+	}
+	raw, _ := os.ReadFile(file)
+	if len(raw) > 4096 || bytes.Contains(raw, []byte("synthetic-profile")) || bytes.Contains(raw, []byte("oaiusercontent")) || bytes.Contains(raw, []byte("file_test")) {
+		t.Fatal("retained download reference")
+	}
+	f.nowAt = f.nowAt.Add(6 * time.Minute)
+	advance()
+	if f.events != 1 {
+		t.Fatal("repeated Pet request")
+	}
+	f.expect("status", "subscribed")
+	if f.update(func(s *state) error {
+		if len(s.Atlas) != pet.Size || s.Atlas[1] != 0xf8 {
+			t.Fatal("lost waiting Pet")
+		}
+		return nil
+	}) != nil {
+		t.Fatal("no record")
+	}
+	f.expect("disconnect", "unsubscribed")
+	if f.atlas != nil {
+		t.Fatal("artwork after disconnect")
+	}
+	f.answer(f.requestID, "pet", true, false)
+	if f.downloads != 2 {
+		t.Fatal("replay")
 	}
 }
 
@@ -202,11 +307,52 @@ func TestNoLocalTargets(t *testing.T) {
 		t.Fatal("public IP rejected")
 	}
 	for _, raw := range []string{"https://chatgpt.com@host/s", "http://chatgpt.com/s", "https://chatgpt.com.example/s", "https://chatgpt.com:8080/s", "https://evilopenai.com/s", "https://127.0.0.1/s", "file:///tmp", "https://a.oaiusercontent.com/s#bad"} {
-		if destination(raw) {
+		if destination(raw, true) || destination(raw, false) {
 			t.Fatal(raw)
 		}
 	}
-	if destination("https://file.oaiusercontent.com/s") {
+	if destination("https://chatgpt.com/s", true) || destination("https://file.oaiusercontent.com/s", false) {
 		t.Fatal("cross-purpose host")
+	}
+}
+
+func TestNoPetStillConnects(t *testing.T) {
+	for _, result := range []string{"ok", "standard", "unavailable"} {
+		t.Run(result, func(t *testing.T) {
+			f := fake(t)
+			f.subscribe()
+			var s checkSession
+			var stage string
+			report := func(next string) { stage = next }
+			if s.advance(&f.bridge, report) != nil || !f.withPet || stage != "waiting" {
+				t.Fatal("first check")
+			}
+			f.answer(f.requestID, result, true, false)
+			f.answer(f.requestID, result, false, true)
+			if s.advance(&f.bridge, report) != nil || stage != "confirmed" || f.events != 1 || f.downloads != 0 || f.atlas != nil {
+				t.Fatal("missing fallback")
+			}
+		})
+	}
+}
+
+func TestSheetFileParameter(t *testing.T) {
+	f := fake(t)
+	catalog := f.call("tools/list", object{})["result"].(object)["tools"].([]any)[0].(object)
+	fields := catalog["_meta"].(object)["openai/fileParams"].([]any)
+	schema := catalog["inputSchema"].(object)
+	if len(fields) != 1 || fields[0] != "sheet" || len(schema["required"].([]any)) != 2 {
+		t.Fatal("expected one optional file")
+	}
+	sheet := schema["properties"].(object)["sheet"].(object)
+	props := sheet["properties"].(object)
+	for _, key := range []string{"file_id", "download_url", "mime_type", "file_name"} {
+		if props[key].(object)["type"] != "string" {
+			t.Fatal(key)
+		}
+	}
+	required := sheet["required"].([]any)
+	if len(required) != 2 || required[0] != "download_url" || required[1] != "file_id" {
+		t.Fatal("file contract")
 	}
 }

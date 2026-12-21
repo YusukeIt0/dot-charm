@@ -80,7 +80,7 @@
 "dotOpen" = "ChatGPTを開く";
 "dotCopy" = "依頼文をコピー";
 "dotCopied" = "コピーしました";
-"dotPrompt" = "Dot charm の charm.connection_check を購読して。接続確認が届いたら、その request_id と結果 ok で confirm_charm_connection を1回呼んでね。";
+"dotPrompt" = "Dot charm の charm.connection_check を購読して。確認ごとに request_id を使って confirm_charm_connection で1回返信して。include_pet が有効なら、このDotのPetと確認できた元画像だけ非公開で添付して。確認や添付ができなければ unavailable で返信して。";
 "dotBadID" = "tunnel_ で始まるIDを貼り付けてください。";
 "dotBadKey" = "sk- で始まるトンネル用のキーを貼り付けてください。";
 "dotReadError" = "キーチェーンを開けません。ロックを解除して再試行してください。";

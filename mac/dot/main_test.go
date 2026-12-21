@@ -72,7 +72,15 @@ func TestEmbeddedTunnel(t *testing.T) {
 			}
 		}}},
 	}
-	service := mock.NewMockTunnelService(mock.WithAPIKey(key), mock.WithTunnelID(id), mock.WithInitializationPhaseCommandsWithoutSessionHeaders(), mock.WithCommandResponses(cmd))
+	files := mock.CommandResponse{
+		Command: mock.NewCommand("tools", json.RawMessage(`{"jsonrpc":"2.0","id":"t1","method":"tools/list","params":{}}`), nil),
+		ExpectedResponses: []mock.ExpectedResponse{{RequestID: "tools", Assert: func(tb testing.TB, r mock.ReceivedResponse) {
+			if r.ResponseCode != 200 || !strings.Contains(string(r.JSONResponse), "openai/fileParams") || !strings.Contains(string(r.JSONResponse), "profile_pet_id") {
+				tb.Error("file parameter missing from embedded tunnel")
+			}
+		}}},
+	}
+	service := mock.NewMockTunnelService(mock.WithAPIKey(key), mock.WithTunnelID(id), mock.WithInitializationPhaseCommandsWithoutSessionHeaders(), mock.WithCommandResponses(cmd, files))
 	service.Start(t)
 	f := fake(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
