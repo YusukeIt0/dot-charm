@@ -41,3 +41,13 @@ Noto Sans CJK JP Medium 2.004
 https://github.com/notofonts/noto-cjk
 See Watch/Noto-LICENSE.
 EOF
+
+# Wireless migration is enabled only for a build carrying the watch verification key.
+if [[ -n "${CHARM_WATCH_PUBLIC_KEY:-}" ]]; then
+  python3 -m platformio run -e wireless
+  python3 tools/watch_update.py "$PLATFORMIO_BUILD_DIR/wireless"
+  mkdir "$out/Wireless"
+  cp "$PLATFORMIO_BUILD_DIR"/wireless/{firmware,partitions}.bin "$out/Wireless/"
+  cp "$CHARM_WATCH_PUBLIC_KEY" "$out/Wireless/public.bin"
+  (cd mac/relay && CHARM_WATCH_PAYLOAD="$out" go test -mod=readonly -count=1 -run TestWirelessMigration ./cmd/watch)
+fi

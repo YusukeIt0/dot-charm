@@ -29,6 +29,8 @@ func allowed(addr, size int) bool {
 		return size <= appSize
 	case fontAt:
 		return size <= historyAt-fontAt
+	case selectorAt:
+		return size == selectorSize
 	case tableAt:
 		return size == 4096
 	case 0:
@@ -37,7 +39,7 @@ func allowed(addr, size int) bool {
 	return false
 }
 func (h history) save(snapshot []byte, p plan) error {
-	if len(snapshot) != flashSize || len(p.writes) == 0 || len(p.writes) > 4 || h.pending() {
+	if len(snapshot) != flashSize || len(p.writes) == 0 || len(p.writes) > 5 || h.pending() {
 		return errUnsafe
 	}
 	header := make([]byte, 1+8*len(p.writes))
@@ -74,11 +76,11 @@ func (h history) save(snapshot []byte, p plan) error {
 }
 func readBackup(path string) ([]block, error) {
 	st, e := os.Lstat(path)
-	if e != nil || !st.Mode().IsRegular() || st.Size() > flashSize+65 || st.Mode().Perm()&0077 != 0 {
+	if e != nil || !st.Mode().IsRegular() || st.Size() > flashSize+73 || st.Mode().Perm()&0077 != 0 {
 		return nil, errUnsafe
 	}
 	b, e := os.ReadFile(path)
-	if e != nil || len(b) < flashSize+41 || b[0] < 1 || b[0] > 4 {
+	if e != nil || len(b) < flashSize+41 || b[0] < 1 || b[0] > 5 {
 		return nil, errUnsafe
 	}
 	start := 1 + 8*int(b[0])

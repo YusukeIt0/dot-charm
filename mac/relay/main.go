@@ -13,7 +13,9 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
+	"time"
 
 	"tailscale.com/envknob"
 	"tailscale.com/tsnet"
@@ -38,11 +40,16 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer cancel()
 	refresh := make(chan struct{}, 1)
+	var request atomic.Uint32
 	go func() {
 		defer cancel()
 		input := bufio.NewScanner(os.Stdin)
 		for input.Scan() {
-			if input.Text() == "refresh" {
+			version, update := strings.CutPrefix(input.Text(), "install-watch ")
+			if update {
+				request.Store(number(version))
+			}
+			if update || input.Text() == "refresh" {
 				select {
 				case refresh <- struct{}{}:
 				default:
@@ -51,13 +58,13 @@ func main() {
 		}
 	}()
 	enc := json.NewEncoder(os.Stdout)
-	if err := run(ctx, refresh, enc); err != nil && ctx.Err() == nil {
+	if err := run(ctx, refresh, enc, &request); err != nil && ctx.Err() == nil {
 		_ = enc.Encode(event{State: "unavailable"})
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, refresh <-chan struct{}, enc *json.Encoder) error {
+func run(ctx context.Context, refresh <-chan struct{}, enc *json.Encoder, request *atomic.Uint32) error {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return err
@@ -94,7 +101,16 @@ func run(ctx context.Context, refresh <-chan struct{}, enc *json.Encoder) error 
 	if err != nil {
 		return err
 	}
-	return observe(ctx, client, refresh, enc, pub.update, func(progress func(int)) error {
+	publish := func(e event) event {
+		before := pub.service
+		e = pub.update(e)
+		version := request.Swap(0)
+		if pub.service != nil && pub.service == before {
+			return pub.service.updates.display(e, version, time.Now())
+		}
+		return e
+	}
+	return observe(ctx, client, refresh, enc, publish, func(progress func(int)) error {
 		path, err := small.prepare(ctx, modelPaths(home), modelClient(), progress)
 		if err != nil {
 			return err

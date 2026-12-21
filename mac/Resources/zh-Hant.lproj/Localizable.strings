@@ -140,3 +140,9 @@
 "macCurrent" = "已是最新版本";
 "macFailed" = "無法完成更新";
 "macIncompatible" = "此更新與這台 Mac 不相容";
+"watchInstall" = "更新";
+"watchConfirm" = "要更新並重新啟動 StopWatch 嗎？";
+"watchUpdating" = "正在等待更新";
+"watchUpdated" = "已更新";
+"watchUnconfirmed" = "請查看手錶";
+"needsNetwork" = "手錶已檢查。請連接 Dot charm。";

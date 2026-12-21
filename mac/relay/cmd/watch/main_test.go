@@ -238,6 +238,7 @@ func TestBundledInstall(t *testing.T) {
 		t.Skip("bundle check runs during mac/build.sh")
 	}
 	f, e := loadFirmware(path)
+	f.wireless = nil // Exercise the single-slot path even with an optional bundle.
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -292,6 +293,7 @@ func TestPerOwnerInstallation(t *testing.T) {
 		t.Skip("requires the bundled public image")
 	}
 	f, e := loadFirmware(path)
+	f.wireless = nil // Exercise the single-slot path even with an optional bundle.
 	if e != nil {
 		t.Fatal(e)
 	}

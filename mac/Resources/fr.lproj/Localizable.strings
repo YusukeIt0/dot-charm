@@ -140,3 +140,9 @@
 "macCurrent" = "Votre app est à jour";
 "macFailed" = "Mise à jour impossible";
 "macIncompatible" = "Mise à jour incompatible avec ce Mac";
+"watchInstall" = "Mettre à jour";
+"watchConfirm" = "Mettre à jour et redémarrer la StopWatch ?";
+"watchUpdating" = "Mise à jour en attente";
+"watchUpdated" = "Mise à jour effectuée";
+"watchUnconfirmed" = "Vérifiez la montre";
+"needsNetwork" = "Montre vérifiée. Connectez-vous à Dot charm pour continuer.";

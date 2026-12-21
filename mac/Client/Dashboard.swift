@@ -6,6 +6,10 @@ struct Dashboard: View {
     let watch: WatchContact
     let settings: () -> Void
     var updateAvailable = false
+    var watchOffer: UInt32?
+    var watchUpdate: WatchUpdate?
+    var installWatch: (UInt32) -> Void = { _ in }
+    @State private var confirming: UInt32?
 
     private var contact: String {
         guard status == "connected" else { return "checking" }
@@ -66,7 +70,18 @@ struct Dashboard: View {
                     row("macbook", textFor("macApp"), version)
                 }
                 Divider().padding(.leading, 55)
-                row("stopwatch", "StopWatch", textFor(contact))
+                if let build = watchOffer, status == "connected" && watch == .recent {
+                    Button { confirming = build } label: {
+                        row("stopwatch", "StopWatch", textFor("watchInstall")).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    .alert(textFor("watchConfirm"), isPresented: Binding(
+                        get: { confirming == build }, set: { if !$0 { confirming = nil } })) {
+                        Button(textFor("cancel"), role: .cancel) {}
+                        Button(textFor("watchInstall")) { installWatch(build) }
+                    }
+                } else {
+                    row("stopwatch", "StopWatch", textFor(watchUpdate?.rawValue ?? contact))
+                }
             }.cardSurface()
         }.padding(.horizontal, 26).padding(.top, 16).padding(.bottom, 32).frame(width: 466)
     }

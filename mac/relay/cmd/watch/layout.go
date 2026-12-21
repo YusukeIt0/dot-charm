@@ -37,6 +37,7 @@ func erased(p []byte) bool   { return len(p) > 0 && bytes.Count(p, []byte{255}) 
 type firmware struct {
 	loader, table, font, app []byte
 	network                  string
+	wireless                 *wirelessBundle
 }
 type block struct {
 	offset int
@@ -106,7 +107,8 @@ func loadFirmware(dir string) (firmware, error) {
 		!bytes.HasPrefix(app[slot+len(marker):], make([]byte, 4+atlasSize)) {
 		return f, errUnsafe
 	}
-	return f, nil
+	err := f.loadWireless(dir)
+	return f, err
 }
 
 // Parse a plain ESP32-S3 image. Only the bundled, unsigned template is ever

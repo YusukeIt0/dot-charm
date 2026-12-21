@@ -140,3 +140,9 @@
 "macCurrent" = "You’re up to date";
 "macFailed" = "Couldn’t complete the update";
 "macIncompatible" = "This update requires a different Mac or macOS version";
+"watchInstall" = "Update";
+"watchConfirm" = "Update and restart the StopWatch?";
+"watchUpdating" = "Waiting for update";
+"watchUpdated" = "Updated";
+"watchUnconfirmed" = "Check the watch";
+"needsNetwork" = "Watch checked. Connect to Dot charm to continue.";

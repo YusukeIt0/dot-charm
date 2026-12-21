@@ -1,3 +1,4 @@
+#ifndef CHARM_WIRELESS
 .section .rodata.charm,"a",@progbits
 .balign 4
 .ascii "DotCharm/Locale:"
@@ -31,3 +32,12 @@ charm_atlas:
 .global charm_pair
 charm_pair:
 .space 2816
+#else
+#include "watch_build.h"
+.section .rodata.charm,"a",@progbits
+.balign 4
+.global charm_wireless_stamp
+charm_wireless_stamp:
+.ascii "DotCharm/S3OTA1:"
+.long CHARM_WATCH_BUILD
+#endif

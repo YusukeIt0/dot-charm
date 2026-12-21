@@ -140,3 +140,9 @@
 "macCurrent" = "最新のバージョンです";
 "macFailed" = "更新できませんでした";
 "macIncompatible" = "このMacに対応していません";
+"watchInstall" = "更新";
+"watchConfirm" = "StopWatchを更新して再起動しますか？";
+"watchUpdating" = "本体の更新を待っています";
+"watchUpdated" = "更新しました";
+"watchUnconfirmed" = "本体を確認してください";
+"needsNetwork" = "本体を確認しました。Dot charmと接続してください。";

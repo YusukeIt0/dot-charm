@@ -86,7 +86,7 @@ python -m pip install -r requirements.txt
 python tools/verify.py
 ```
 
-The runner copies source files into a temporary directory. It includes new non-ignored tests and leaves your local Pet, recovery files and firmware untouched. It tests the build validator, downloads the pinned public font, checks its SHA-256, generates assets, runs the host tests and builds the default firmware. The final check validates the partition layout, capacity and the pairing of application and font. It never uploads a binary or flashes a device. Pass `--font /path/to/NotoSansCJKjp-Medium.otf` to use a matching local copy.
+The runner copies source files into a temporary directory. It includes new non-ignored tests and leaves your local Pet, recovery files and firmware untouched. It tests the build validator, downloads the pinned public font, checks its SHA-256, generates assets, runs the host tests and builds the default and wireless firmware. The final check validates the partition layout, capacity and the pairing of application and font. It never uploads a binary or flashes a device. Pass `--font /path/to/NotoSansCJKjp-Medium.otf` to use a matching local copy.
 
 ### Extending the checks
 
@@ -135,6 +135,14 @@ The build converts every glyph to a 34 px, four-level coverage mask. Each group 
 The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet can be 1536 × 1872 or 1536 × 2288. Both formats use eight columns of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
 
 Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing the font, labels, zone data or artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
+
+## Wi-Fi updates (development builds)
+
+Wireless updates require a compatible USB installation and a signed watch release. The standard preview still uses USB. No public watch feed or physical recovery test is implied by this build.
+
+On an enabled watch, press yellow and blue together and choose **Update**. Connect to Wi-Fi or tethering, charge the watch and tap **Update now**. Keep it powered through restart. Checking and installing on the watch work without a Mac or Dot. Alternatively, confirm the StopWatch update in the paired Mac app when the watch reports an available version. If the Mac loses contact, check the result on the watch.
+
+Use the [Mac installer and recovery procedure](mac/README.md#wireless-watch-builds) for this layout. The single-slot addresses and commands below **must never be used on a wireless installation**. They would overwrite the second slot and could destroy pairing data.
 
 ## Hardware precautions
 

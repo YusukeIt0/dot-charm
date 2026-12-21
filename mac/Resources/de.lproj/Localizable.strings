@@ -140,3 +140,9 @@
 "macCurrent" = "Du bist auf dem neuesten Stand";
 "macFailed" = "Update fehlgeschlagen";
 "macIncompatible" = "Dieses Update ist mit diesem Mac nicht kompatibel";
+"watchInstall" = "Aktualisieren";
+"watchConfirm" = "StopWatch aktualisieren und neu starten?";
+"watchUpdating" = "Warte auf Update";
+"watchUpdated" = "Aktualisiert";
+"watchUnconfirmed" = "Uhr überprüfen";
+"needsNetwork" = "Uhr geprüft. Zum Fortfahren mit Dot charm verbinden.";

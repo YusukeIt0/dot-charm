@@ -20,6 +20,7 @@ import (
 
 type images string
 type petService struct {
+	updates      watchUpdate
 	voice        speech
 	worker       *speechWorker
 	capabilities atomic.Uint32
@@ -74,6 +75,7 @@ func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.seen.Store(time.Now().Unix())
+	s.updates.report(w, r, time.Now())
 	b := s.source.load(false)
 	w.Header().Set("Cache-Control", "no-store")
 	if b == nil {
