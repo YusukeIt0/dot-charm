@@ -1,0 +1,104 @@
+#include "orientation.h"
+#include "conversation.h"
+#include <cassert>
+#include <initializer_list>
+
+using namespace charm;
+
+void motion() {
+  Orientation o;
+  uint32_t now = 0xfffffe00u;
+  auto sample = [&](float x, float y, float z) {
+    now += 100;
+    assert(o.due(now, Screen::Home, false, false));
+    return o.sample(x, y, z);
+  };
+  for (int i = 0; i < 10; ++i) assert(!sample(0, -1, 0));
+  assert(!o.inverted && sample(0, -1, 0) && o.inverted);  // millis wrap
+  for (int i = 0; i < 30; ++i) assert(!sample(0, 0.10f, 0.99f));  // flat
+  for (int i = 0; i < 30; ++i) assert(!sample(1, 0, 0));          // on edge
+  for (int i = 0; i < 30; ++i) assert(!sample(0, 1.5f, 0));       // jolts
+  for (int i = 0; i < 30; ++i) assert(!sample(i % 2 ? .3f : -.3f, .95f, 0));
+  assert(o.inverted && !sample(0, 0, 0));
+
+  for (int lock = 0; lock < 4; ++lock) {
+    for (int i = 0; i < 10; ++i) assert(!sample(0, 1, 0));
+    Screen s = lock == 2 ? Screen::Level : lock == 3 ? Screen::Calibrate : Screen::Home;
+    assert(!o.due(now + 5, s, lock == 0, lock == 1));
+  }
+  assert(!sample(0, 1, 0));
+  now += 1100;
+  assert(!sample(0, 1, 0)); // a missing second cannot complete a turn
+  assert(!sample(0, 0, 0));
+  for (int i = 0; i < 10; ++i) assert(!sample(.02f, .92f, .37f));
+  assert(o.inverted && sample(0, .93f, .36f) && !o.inverted);
+}
+
+void touch(int extent, bool flipped, int scale) {
+  Orientation o;
+  o.inverted = flipped;
+  auto panel = [&](int logical) { return flipped ? extent - 1 - logical : logical; };
+  // Model an offset digitizer. The stored correction must stay in the same
+  // physical coordinate system whether calibrated upright or upside down.
+  int xs[4], ys[4];
+  for (int i = 0; i < 4; ++i) {
+    const auto dot = o.target(i, extent, extent);
+    xs[i] = panel(dot.x) * scale + 13;
+    ys[i] = panel(dot.y) * scale + 9;
+  }
+  Alignment a;
+  assert(a.fit(xs, ys));
+  assert(a.left == 100*scale + 13 && a.right == 366*scale + 13);
+  assert(a.top == 108*scale + 9 && a.bottom == 358*scale + 9);
+  auto tap = [&](int x, int y) {
+    return o.touch(a, panel(x)*scale + 13, panel(y)*scale + 9, extent, extent);
+  };
+  Keyboard keyboard;
+  for (int y = 0; y < extent; ++y) {
+    for (int x = 0; x < extent; ++x) {
+      auto p = tap(x, y);
+      assert(p.x == x && p.y == y);
+      assert(keyboard.hit(p.x, p.y) == keyboard.hit(x, y));
+    }
+  }
+  auto check = [&](int x, int y, int key) {
+    auto p = tap(x, y);
+    assert(keyboard.hit(p.x, p.y) == key);
+  };
+  for (int layout = 0; layout < 4; ++layout) {
+    keyboard.layout = layout;
+    for (int i = 0; keyboard.keys()[i]; ++i)
+      for (int dx : {-23, 0, 23}) for (int dy : {-23, 0, 23})
+        check(Keyboard::keyX(i) + dx, Keyboard::keyY(i) + dy, i);
+  }
+  for (int i = Keyboard::First; i <= Keyboard::Erase; ++i)
+    for (int dx : {-48, 0, 48}) for (int dy : {-30, 0, 30})
+      check(Keyboard::controlX(i) + dx, Keyboard::controlsY + dy, i);
+  check(103, 74, Keyboard::Back);
+  check(361, 74, Keyboard::Eye);
+  check(233, 415, Keyboard::Join);
+  Interface ui;
+  for (int i = 0; i < 4; ++i) {
+    ui.screen = Screen::Settings;
+    auto p = tap(233, SettingsMenu::rowY(i));
+    ui.tap(p.x, p.y);
+    assert(ui.screen == SettingsMenu::target(i));
+    if (ui.screen == Screen::Language || ui.screen == Screen::Size) {
+      p = tap(233, Interface::settingsBackY);
+      ui.tap(p.x, p.y);
+      assert(ui.screen == Screen::Settings);
+    }
+  }
+  Scroll scroll;
+  scroll.layout(900, true);
+  scroll.press(tap(200, 130).y, 20);
+  scroll.move(tap(200, 220).y, 60);
+  assert(scroll.position == scroll.end() - 90);
+}
+
+int main() {
+  motion();
+  for (int extent : {466, 468})
+    for (bool flipped : {false, true})
+      for (int scale : {1, 2}) touch(extent, flipped, scale);
+}

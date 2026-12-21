@@ -25,6 +25,8 @@ The Mac app and a new StopWatch installation use the Mac’s first preferred lan
 
 The home screen centers Wi-Fi and battery icons above the local date, weekday, time and companion. A slash marks a disconnected network. The battery shows an estimated level, turns red below 20% and shows a lightning bolt while charging. A dash indicates an unavailable reading.
 
+Hang the watch from its strap or turn it upright. After about a second in a steady position, the screen and touch controls turn together by 180°. The buttons keep their functions. Laying it flat or on its side keeps the last orientation. Rotation pauses during touch, button presses, microphone use and touch calibration.
+
 Press both buttons together to open settings. Either button can lead by up to 150 ms while the presses overlap. Release both before the next action. Swiping down no longer opens settings.
 
 Each settings row shows an icon and the current value. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis on this screen. The remaining rows show the current language, text size and automatic or manual clock mode. Tap anywhere on a row to open it.
