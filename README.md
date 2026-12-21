@@ -91,6 +91,26 @@ The runner copies source files into a temporary directory. It includes new non-i
 - Keep shared build steps in [tools/verify.py](tools/verify.py). [GitHub Actions](.github/workflows/checks.yml) runs it on every pull request and on manual request. A new commit cancels an outdated run on the same PR.
 - Main requires the `StopWatch checks` result. Keep that job name stable and avoid filters that leave a required check pending. If a new job must replace it, run both first, verify the new result, update the rule, then retire the old job. Keep physical observations separate from automated checks.
 
+### Independent review
+
+New public issues and ready pull requests to `main` get a static review from **charmsweeper**. New PR commits request a fresh review. Maintainers with write access can comment `/charm review` to repeat it after edits or new evidence. The result updates one comment. Never post credentials, personal data, private artwork, recordings or flash backups.
+
+The reviewer uses Claude Opus 5.5 through a separate Claude subscription token. Reviews consume subscription usage. There is no API key fallback. No credentials or review software are required on the watch or in the Mac app.
+
+For maintainers, install the private `charmsweeper` GitHub App on this repository only with Issues read/write and no webhook. Use the Mac stopwatch icon from `mac/Icon.swift`. Set the Actions variable `CHARMSWEEPER_CLIENT_ID` and secrets `CHARMSWEEPER_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` using [subscription authentication](https://code.claude.com/docs/en/github-actions). Only the publisher requests a short-lived App token. Keep all credentials out of comments, logs and the checkout.
+
+Identical automatic requests reuse a verified completed result, including unresolved findings. A manual request always asks for a fresh review. For external contributors the workflow checks the previous 24 hours for 3 public review starts by the same person or 10 across the repository. Skipped model steps, ordinary comments and maintainer reviews do not spend this allowance. Requests starting at the same time can overlap. Maintainers can still request a review if a limit is reached.
+
+The reviewer receives the public title, description, human conversation comments, PR diff and relevant public source from `main`. Inline reviews and attachments are outside this input. No PR checkout, artifacts or caches enter the privileged workflow. The model job has read-only GitHub access. A separate job publishes the result. Large or binary patches, failed authentication and incomplete reviews require maintainer attention.
+
+Before merging, read the findings and use an up-to-date trusted copy of `main` with Python 3 and the authenticated GitHub CLI.
+
+```sh
+python3 tools/review.py check PR_NUMBER
+```
+
+This read-only command checks the review against the current changes, discussion, base, publishing workflow and successful `StopWatch checks`. Resolve findings and request a fresh review if anything changed. Check relevant device evidence and obtain merge approval separately. The reviewer never approves, merges or closes an item.
+
 ## Build for a watch
 
 Use the same virtual environment and a local copy of [Noto Sans CJK JP Medium](https://github.com/notofonts/noto-cjk/tree/main/Sans/OTF/Japanese) 2.004. Review the [font license](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE) before distributing derived assets.

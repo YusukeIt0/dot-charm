@@ -1,0 +1,17 @@
+name: Dot charm review request
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main]
+
+# An unprivileged signal. The reviewer uses only GitHub's run metadata.
+permissions: {}
+
+jobs:
+  request:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: echo "Ready for review"
