@@ -93,6 +93,30 @@ struct Interface {
     return true;
   }
 
+  bool settingsBack(int x, int y) const {
+    return y >= settingsBackY - 25 && y <= settingsBackY + 25 && x >= 143 && x <= 323;
+  }
+
+  // Only navigation can fire on contact. Never commit a setting, join a
+  // network or discard credentials before the finger lifts.
+  bool navigateOnPress(int x, int y) const {
+    switch (screen) {
+      case Screen::Settings: return y >= SettingsMenu::top;
+      case Screen::Language:
+      case Screen::Size: return settingsBack(x, y);
+      case Screen::WiFi:
+      case Screen::Region:
+      case Screen::Cities: return y >= 370;
+      case Screen::Connection:
+      case Screen::Forget:
+      case Screen::Clock:
+      case Screen::CityMenu:
+      case Screen::EditDate:
+      case Screen::EditTime: return y >= 375;
+      default: return false;
+    }
+  }
+
   void tap(int x, int y) {
     if (buttonHeld) return;
     if (screen == Screen::WiFi && y >= 360) {
@@ -108,7 +132,7 @@ struct Interface {
       return;
     }
     if (screen != Screen::Language && screen != Screen::Size) return;
-    if (y >= settingsBackY - 25 && y <= settingsBackY + 25 && x >= 143 && x <= 323) {
+    if (settingsBack(x, y)) {
       screen = Screen::Settings;
       return;
     }

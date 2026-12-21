@@ -6,6 +6,8 @@
 namespace charm {
 struct Orientation {
   bool inverted = false;
+  static constexpr uint32_t settleMs = 280;
+  uint32_t elapsed(uint32_t now) const { return now - since; }
 
   // Keep both touch calibration and the panel driver in physical coordinates.
   // Only the drawing canvas rotates. Its 180-degree transform is its own inverse.
@@ -26,8 +28,8 @@ struct Orientation {
       pending = false;
       return false;
     }
-    if (now - sampledAt < 80) return false;
-    if (now - sampledAt > 250) pending = false;
+    if (now - sampledAt < 50) return false;
+    if (now - sampledAt > 180) pending = false;
     sampledAt = now;
     return true;
   }
@@ -37,21 +39,24 @@ struct Orientation {
   bool sample(float x, float y, float z) {
     const float length2 = x*x + y*y + z*z;
     const float opposite = inverted ? -x : x;
+    // About 25 degrees off a flat surface is enough. Keep the previous
+    // orientation near horizontal or when the watch is turned sideways.
     if (!(length2 >= 0.8f*0.8f && length2 <= 1.2f*1.2f &&
-          opposite > 0 && x*x >= 0.60f * length2)) {
+          opposite > 0 && x*x >= 0.18f * length2 && x*x > 1.44f * y*y)) {
       pending = false;
       return false;
     }
     float dx = x - baseX, dy = y - baseY, dz = z - baseZ;
     if (!pending || dx*dx + dy*dy + dz*dz > 0.18f*0.18f) {
       pending = true;
+      readings = 1;
       since = sampledAt;
       baseX = x;
       baseY = y;
       baseZ = z;
       return false;
     }
-    if (sampledAt - since < 1000) return false;
+    if (++readings < 4 || elapsed(sampledAt) < settleMs) return false;
     pending = false;
     inverted = !inverted;
     return true;
@@ -59,6 +64,7 @@ struct Orientation {
 
  private:
   bool pending = false;
+  uint8_t readings = 0;
   uint32_t sampledAt = 0, since = 0;
   float baseX = 0, baseY = 0, baseZ = 0;
 };

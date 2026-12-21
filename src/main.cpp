@@ -905,6 +905,11 @@ void handleInput(uint32_t now) {
     return;
   }
   if (detail.wasPressed()) {
+    if (ui.navigateOnPress(x, y)) {
+      touching = false;  // The release must not activate the next screen.
+      tapPanel(x, y);
+      return;
+    }
     touching = true;
     startX = x;
     startY = y;
@@ -959,8 +964,12 @@ void loop() {
   const int oldCount = device::found;
   const auto oldLink = device::link;
   const auto oldSync = device::sync;
+  const auto oldPet = watchpet::pixels();
+  const bool wasInverted = orientation.inverted;
   updateOrientation(now);
   handleInput(now);
+  const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasPressed() &&
+                          (ui.screen == Screen::Settings || before.screen == Screen::Settings);
   if (before.screen == Screen::Level && ui.screen != Screen::Level) {
     const auto duration = now - before.recordingSince;
     const bool expired = duration >= ui.limitMs;
@@ -1004,10 +1013,19 @@ void loop() {
     redraw = true;
   }
   if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());
+  // A full transfer stalls input polling. Static menus only need a frame
+  // when their content or orientation changes.
+  const bool staticMenu = ui.screen == Screen::Settings || ui.screen == Screen::Language ||
+                          ui.screen == Screen::Size;
   if (ui.screen != before.screen || ui.page != before.page || redraw || oldCount != device::found ||
-      oldLink != device::link || oldSync != device::sync ||
-      now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u)) {
+      oldLink != device::link || oldSync != device::sync || oldPet != watchpet::pixels() ||
+      (!staticMenu && now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u))) {
     draw(now);
+    if (Serial && wasInverted != orientation.inverted)
+      Serial.printf("charm: flip=%d rotation_ms=%lu\n", orientation.inverted,
+                    static_cast<unsigned long>(orientation.elapsed(millis())));
+    if (Serial && openedMenu)
+      Serial.printf("charm: menu_ms=%lu\n", static_cast<unsigned long>(millis() - now));
     if (timingVoice && voice::state() != voice::Sending) {
       timingVoice = false;
       if (ui.screen == Screen::Conversation && chatReady && (voice::question() || voice::saved())) {

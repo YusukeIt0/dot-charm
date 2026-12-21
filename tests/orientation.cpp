@@ -7,7 +7,7 @@ using namespace charm;
 
 void motion() {
   Orientation o;
-  uint32_t now = 0xfffffe00u - 1500;
+  uint32_t now = 0xffffff00u - 1500;
   auto sample = [&](float x, float y, float z) {
     now += 100;
     assert(o.due(now, Screen::Home, false, false));
@@ -15,16 +15,18 @@ void motion() {
   };
   // C152 measurements in sensor coordinates. Do not treat Y as screen up.
   for (int i = 0; i < 15; ++i) assert(!sample(0, -1, 0));
-  for (int i = 0; i < 10; ++i) assert(!sample(1.01f, -.12f, -.09f));
+  for (int i = 0; i < 3; ++i) assert(!sample(1.01f, -.12f, -.09f));
   assert(!o.inverted && sample(1.02f, -.12f, -.01f) && o.inverted);  // millis wrap
   for (int i = 0; i < 30; ++i) assert(!sample(0, 0.10f, 0.99f));  // flat
   for (int i = 0; i < 30; ++i) assert(!sample(0, 1, 0));          // on edge
+  for (int i = 0; i < 15; ++i) assert(!sample(-.32f, 0, .95f));    // nearly flat
+  for (int i = 0; i < 15; ++i) assert(!sample(-.58f, .72f, .38f)); // sideways
   for (int i = 0; i < 30; ++i) assert(!sample(-1.5f, 0, 0));       // jolts
   for (int i = 0; i < 30; ++i) assert(!sample(-.95f, i % 2 ? .3f : -.3f, 0));
   assert(o.inverted && !sample(0, 0, 0));
 
   for (int lock = 0; lock < 4; ++lock) {
-    for (int i = 0; i < 10; ++i) assert(!sample(-1, 0, 0));
+    for (int i = 0; i < 3; ++i) assert(!sample(-1, 0, 0));
     Screen s = lock == 2 ? Screen::Level : lock == 3 ? Screen::Calibrate : Screen::Home;
     assert(!o.due(now + 5, s, lock == 0, lock == 1));
   }
@@ -32,8 +34,19 @@ void motion() {
   now += 1100;
   assert(!sample(-1, 0, 0)); // a missing second cannot complete a turn
   assert(!sample(0, 0, 0));
-  for (int i = 0; i < 10; ++i) assert(!sample(-.81f, -.03f, .55f));
+  for (int i = 0; i < 3; ++i) assert(!sample(-.81f, -.03f, .55f));
   assert(o.inverted && sample(-.83f, -.01f, .53f) && !o.inverted);
+  // A slight lift in either direction works without standing it on edge.
+  for (float x : {.45f, -.45f}) {
+    for (int i = 0; i < 3; ++i) assert(!sample(x, .05f, .89f));
+    assert(sample(x, .05f, .89f) && o.elapsed(now) == 300);
+  }
+  assert(!o.inverted);
+  for (int i = 0; i < 3; ++i) {
+    now += 155;
+    assert(o.due(now, Screen::Settings, false, false));
+    assert(!o.sample(1, 0, 0));  // elapsed time alone is insufficient
+  }
 }
 
 void touch(int extent, bool flipped, int scale) {
@@ -83,14 +96,25 @@ void touch(int extent, bool flipped, int scale) {
   for (int i = 0; i < 4; ++i) {
     ui.screen = Screen::Settings;
     auto p = tap(233, SettingsMenu::rowY(i));
+    assert(ui.navigateOnPress(p.x, p.y));
     ui.tap(p.x, p.y);
     assert(ui.screen == SettingsMenu::target(i));
     if (ui.screen == Screen::Language || ui.screen == Screen::Size) {
       p = tap(233, Interface::settingsBackY);
+      assert(ui.navigateOnPress(p.x, p.y));
+      assert(!ui.navigateOnPress(233, 172));
       ui.tap(p.x, p.y);
       assert(ui.screen == Screen::Settings);
     }
   }
+  for (Screen s : {Screen::Clock, Screen::Forget, Screen::WiFi, Screen::Connection,
+                   Screen::EditDate, Screen::EditTime, Screen::CityMenu}) {
+    ui.screen = s;
+    assert(ui.navigateOnPress(233, 405));
+    for (int y : {125, 180, 288, 338}) assert(!ui.navigateOnPress(233, y));
+  }
+  ui.screen = Screen::Password;
+  assert(!ui.navigateOnPress(233, 415));
   Scroll scroll;
   scroll.layout(900, true);
   scroll.press(tap(200, 130).y, 20);
