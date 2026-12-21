@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 @MainActor
-final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class App: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private let network = Connection()
     private let setup = Setup()
     private var window: NSWindow!
@@ -26,6 +26,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let pane = NSHostingController(rootView: Home(connection: network, setup: setup))
         pane.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
         window = NSWindow(contentViewController: pane)
+        window.delegate = self
         window.title = "Dot charm"
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.titleVisibility = .hidden
@@ -41,6 +42,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         menu.addItem(withTitle: textFor("show"), action: #selector(show), keyEquivalent: "").target = self
         menu.addItem(withTitle: textFor("nextUSB"), action: #selector(watch), keyEquivalent: "").target = self
+        if setup.canResumeDot {
+            menu.addItem(withTitle: textFor("nextDot"), action: #selector(dot), keyEquivalent: "").target = self
+        }
         if !network.stage.beforeSignIn {
             menu.addItem(withTitle: textFor("stop"), action: #selector(stop), keyEquivalent: "").target = self
         }
@@ -54,8 +58,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.deminiaturize(nil)
     }
     @objc private func watch() { setup.showWatch(); show() }
+    @objc private func dot() { setup.showDot(); show() }
     @objc private func stop() { network.stop(); setup.showNetwork(); show() }
     @objc private func quit() { NSApp.terminate(nil) }
+    func windowWillClose(_ notification: Notification) {
+        // Leaving the window must discard an unfinished credential entry.
+        if setup.page == .dot { setup.showWatch() }
+    }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if setup.watch.busy { show(); return .terminateCancel }
         return .terminateNow

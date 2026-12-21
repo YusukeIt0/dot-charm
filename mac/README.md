@@ -12,7 +12,7 @@ The window checks for both Mac editions of Tailscale and common local daemon loc
 2. Choose **Sign in**. Use the same Tailscale account in your browser to connect this Mac.
 3. If prompted, choose **Open device list**. For [Tailnet Lock](https://tailscale.com/docs/features/tailnet-lock), verify the **dot-charm** entry for this Mac and sign it from a trusted signing device. For device approval, ask the network administrator to approve the entry. Dot charm continues automatically once the required checks pass.
 4. Choose **Review permissions** if prompted. Check the permissions, select **Enable Funnel** and return to Dot charm. **Check again** checks the connection without opening another page.
-5. When the Mac is ready, select **Set up StopWatch**. The guide now shows just the USB step. Use **Back** to return to the network screen.
+5. When the Mac is ready, select **Set up StopWatch**. Use **Back** to return to the network screen.
 
 If you share Tailscale with family or coworkers, open **?** on the permissions screen. The [default Funnel policy](https://tailscale.com/docs/features/tailscale-funnel#access-controls) also allows them to publish services from their own devices on the internet. If that scope is too broad, leave the setting unchanged and consult your network administrator.
 
@@ -24,12 +24,26 @@ The app checks the device’s permission for HTTPS on port 443 and the availabil
 2. Select **Check**. The device restarts during inspection. The timer shows elapsed time. A check can take more than a minute.
 3. Select **Install** or **Update** if offered. Keep the cable attached until the app confirms startup. A matching watch needs no write.
 4. The result reflects the last check or installation. If the firmware changes while the cable stays connected, select **Recheck** to restart and inspect the watch. This never starts a write.
+5. Once the watch is up to date, select **Connect to Dot**.
 
 USB detection only identifies a candidate. The installer checks the ESP32-S3, flash capacity, PSRAM, protection status and flash contents. It recognizes the tested C152 factory image and the current dedicated Dot charm layout. It refuses unknown firmware, unsupported layouts, multiple candidates and ambiguous Pet data. A completely empty chip has no model information. Only select **Install** on a blank device if you have verified that it is an M5Stack C152.
 
 Installation replaces the factory watch application. Updates transfer the existing Pet into a blank slot in the bundled application and preserve the settings and conversation partitions. Before writing, Dot charm checks the device identity again and verifies a full local recovery copy. It writes only the required sectors, verifies each payload and changes the partition table last when necessary. An existing bootloader stays in place.
 
 If a write is interrupted, reconnect the same device to the same Mac, select **Check** and then **Restore**. The original contents of the affected sectors will be written back. Check the device again before retrying.
+
+## Save your Dot settings
+
+Use the personal OpenAI account you use for Dot. The app shows one field at a time. **Open OpenAI** goes directly to the page for that field.
+
+1. In [Tunnels](https://platform.openai.com/settings/organization/tunnels), choose **Create tunnel**. Use **Dot charm** for the name and description. Keep it private and separate from other apps. Copy the tunnel ID, return to Dot charm and choose **Paste** → **Next**.
+2. In [API keys](https://platform.openai.com/settings/organization/api-keys), choose **Create new secret key**. Select **You**, your personal project and **Restricted**. Under **Tunnels**, select only **Read** and **Use**. Create the key and copy it before leaving the page. Return to Dot charm and choose **Paste** → **Save**.
+
+The **?** button gives help for the current field. If these options are missing, check [OpenAI tunnel permissions](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). Creating a tunnel requires **Manage** on your account. The runtime key does not need it.
+
+After starting this step, you can return from the menu bar using **Connect to Dot** without restarting the watch. To replace the key, choose **Edit**, keep the existing ID and paste the new key. Unsaved changes do not replace the saved pair.
+
+This build checks the format and saves both values together in the Mac’s Keychain. It does not send them to the watch, run the tunnel client, or verify a ChatGPT connection. A saved configuration is not a live connection.
 
 ## Privacy and recovery
 
@@ -52,4 +66,4 @@ The checks cover network states, browser destinations, USB safety, interrupted w
 
 The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign both `charm-network` and `charm-watch` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.
 
-For a visual check, build `tests/Preview.swift` together with `Client/Panel.swift`, `Client/Setup.swift` and `Client/Connection.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses local sample states and creates no network identity.
+For a visual check, build `tests/Preview.swift` with all files in `Client` except `App.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses a mock store and creates no network identity or Keychain item.
