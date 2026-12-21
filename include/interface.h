@@ -25,6 +25,7 @@ struct Interface {
   bool buttonHeld = false;
   bool yellowPending = false, waitForRelease = false;
   uint32_t since = 0;
+  uint32_t recordingSince = 0;
   uint8_t language = 0;
   uint8_t size = 1;
   uint8_t page = 0;
@@ -42,14 +43,14 @@ struct Interface {
   void pressButton(uint32_t now) {
     if (buttonHeld) return;
     resume = screen == Screen::Password ? Screen::WiFi : screen;
-    since = now;
+    recordingSince = since = now;
     buttonHeld = true;
   }
 
   void tick(uint32_t now) {
     if (!buttonHeld) return;
     uint32_t duration = now - since;
-    if (duration >= limitMs) home();
+    if (now - recordingSince >= limitMs) home();
     else if (duration >= holdMs) screen = Screen::Level;
   }
 

@@ -72,9 +72,9 @@
 "dotCopyError" = "Impossible de copier l’ID. Réessayez.";
 "dotRequest" = "Copiez la demande et envoyez-la à votre Dot.\nAcceptez la demande si nécessaire.";
 "dotWaiting" = "En attente de la réponse de Dot…";
-"dotConfirmed" = "Connectez la montre au Wi-Fi.\nMaintenez le bouton bleu pour parler. Relâchez pour envoyer.";
+"dotConfirmed" = "Connectez la montre au Wi-Fi.\nMaintenez le bouton bleu. Parlez dès que « Écoute… » apparaît. Relâchez pour envoyer.";
 "petWaiting" = "Connectez la montre au Wi-Fi.\nDéjà connectée ? Attendez que votre Pet arrive.";
-"petDone" = "La montre a reçu votre Pet.\nMaintenez le bouton bleu pour parler. Relâchez pour envoyer.";
+"petDone" = "La montre a reçu votre Pet.\nMaintenez le bouton bleu. Parlez dès que « Écoute… » apparaît. Relâchez pour envoyer.";
 "watchWiFiTitle" = "Se connecter au Wi-Fi";
 "watchWiFiGuide" = "Appuyez en même temps sur les boutons jaune et bleu.\nDans Wi-Fi, choisissez un réseau 2,4 GHz.\nEntrez le mot de passe si nécessaire, puis touchez OK.\nVérifiez que la montre affiche « Connecté ».";
 "dotFailed" = "Connexion à Dot impossible.";

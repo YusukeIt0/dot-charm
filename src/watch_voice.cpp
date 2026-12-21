@@ -14,9 +14,10 @@ namespace {
 State stage = Idle;
 bool recording = false, queued = false, stored = false;
 int16_t* pcm = nullptr;
-size_t filled = 0;
+Capture capture;
+uint32_t poweredAt = 0;
 std::atomic<int> peak{0};
-std::atomic<bool> capturing{false}, dropped{false};
+std::atomic<bool> capturing{false}, dropped{false}, primed{false};
 struct Event { State state; char* text; char* answer; };
 QueueHandle_t events = nullptr;
 Event visible = {Idle, nullptr, nullptr};
@@ -45,12 +46,13 @@ void clearPCM() {
 // block. Queue the next block here, independently of display refresh.
 void captured(void*, void* data, size_t count) {
   if (!capturing.load()) return;
-  if (data != pcm + filled || count != chunk || filled + count > samples) {
+  if (data != pcm + capture.filled || !capture.complete(count)) {
     dropped = true;
     return;
   }
-  filled += count;
-  if (filled < samples && !M5.Mic.record(pcm + filled, chunk, 16000) && capturing.load()) dropped = true;
+  if (capture.filled < samples && !M5.Mic.record(pcm + capture.filled, chunk, rate) && capturing.load()) dropped = true;
+  if (!capture.filled) return;
+  if (capture.filled == chunk) primed = true;
   int value = 0;
   auto* block = static_cast<int16_t*>(data);
   for (size_t i = 0; i < count; ++i) value = max(value, abs(int(block[i])));
@@ -109,7 +111,7 @@ void transfer(void*) {
   for (unsigned i = 0; i < sizeof(random); i++) snprintf(path + 10 + 2*i, 3, "%02x", random[i]);
   char* body = nullptr;
   size_t n = 0;
-  int code = exchange(path, filled * sizeof(int16_t), body, n);
+  int code = exchange(path, capture.filled * sizeof(int16_t), body, n);
   clearPCM();
   bool shown = false;
   uint32_t start = millis();
@@ -155,19 +157,21 @@ void start(bool online) {
   if (!events) return;
   pcm = static_cast<int16_t*>(ps_malloc(samples * sizeof(int16_t)));
   if (!pcm) return;
-  filled = 0;
+  capture = Capture{};
+  primed = false;
   dropped = false;
   peak = 0;
   M5.Mic.setBufferReleaseCallback(nullptr, captured);
   capturing = true;
-  if (!M5.Mic.begin() || !M5.Mic.record(pcm, chunk, 16000)) {
+  poweredAt = millis();
+  if (!M5.Mic.begin() || !M5.Mic.record(pcm, chunk, rate)) {
     capturing = false;
     M5.Mic.end();
     clearPCM();
     return;
   }
   recording = true;
-  stage = Idle;
+  stage = Preparing;
 }
 
 void finish(bool send, bool timedOut) {
@@ -175,7 +179,7 @@ void finish(bool send, bool timedOut) {
   capturing = false;
   M5.Mic.end();
   recording = false;
-  if (!send || timedOut || dropped || filled < 3200) {
+  if (!send || timedOut || dropped || capture.filled < rate / 5) {
     clearPCM();
     stage = timedOut ? Limit : !send ? Idle : dropped ? Microphone : NoSpeech;
     return;
@@ -185,6 +189,13 @@ void finish(bool send, bool timedOut) {
 }
 
 bool poll() {
+  if (recording) {
+    const auto next = microphoneState(millis() - poweredAt, primed, dropped);
+    if (next == stage) return false;
+    if (next == Microphone) finish(false, false);
+    stage = next;
+    return true;
+  }
   if (queued && !watchpet::fetching()) {
     queued = false;
     if (xTaskCreate(transfer, "charm-voice", 16384, nullptr, 1, nullptr) != pdPASS) {

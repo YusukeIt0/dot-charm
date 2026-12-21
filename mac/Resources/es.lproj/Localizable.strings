@@ -72,9 +72,9 @@
 "dotCopyError" = "No se pudo copiar el ID. Vuelve a intentarlo.";
 "dotRequest" = "Copia la solicitud y envíala a tu Dot habitual.\nConfirma si se te pide.";
 "dotWaiting" = "Esperando la respuesta de Dot…";
-"dotConfirmed" = "Conecta el reloj al Wi-Fi.\nMantén pulsado el botón azul para hablar. Suéltalo para enviar.";
+"dotConfirmed" = "Conecta el reloj al Wi-Fi.\nMantén pulsado el botón azul. Habla cuando veas «Escuchando». Suelta para enviar.";
 "petWaiting" = "Conecta el reloj al Wi-Fi.\nSi ya está conectado, espera a que llegue tu Pet.";
-"petDone" = "El reloj ha recibido tu Pet.\nMantén pulsado el botón azul para hablar. Suéltalo para enviar.";
+"petDone" = "El reloj ha recibido tu Pet.\nMantén pulsado el botón azul. Habla cuando veas «Escuchando». Suelta para enviar.";
 "watchWiFiTitle" = "Cómo conectarse al Wi-Fi";
 "watchWiFiGuide" = "Pulsa a la vez los botones amarillo y azul.\nEn Wi-Fi, elige una red de 2,4 GHz.\nIntroduce la contraseña si se pide y pulsa OK.\nComprueba que el reloj muestre «Conectado».";
 "dotFailed" = "No se pudo conectar con Dot.";

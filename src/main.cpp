@@ -775,20 +775,27 @@ void draw(uint32_t now) {
     case Screen::EditTime: drawEditor(); break;
     case Screen::Region:
     case Screen::Cities: drawZones(); break;
-    case Screen::Level:
+    case Screen::Level: {
+      const auto& speech = voice::copy[ui.language];
+      auto status = voice::state();
+      if (status == voice::Preparing) {
+        companion(203, 256, 6 + pose);
+        textLine(speech.state[status], center, 62, 25, pale, TFT_BLACK, 235);
+        break;
+      }
       frame.drawCircle(center, center, 224, mint);
       frame.drawCircle(center, center, 225, mint);
       companion(203, 256, 6 + pose);
-      textLine(voice::state() == voice::Idle ? voice::copy[ui.language].record : "",
+      textLine(status == voice::Idle ? speech.record : "",
                center, 62, 25, mint, TFT_BLACK, 235);
       for (int column = -6; column <= 6; ++column) {
         int height = 4 + level * (9 - abs(column)) / 10;
         frame.fillRoundRect(230 + column * 12, 342 - height / 2, 7, height, 3, mint);
       }
-      textLine(voice::state() == voice::Idle ? voice::copy[ui.language].release
-                                           : voice::copy[ui.language].state[voice::state()],
+      textLine(status == voice::Idle ? speech.release : speech.state[status],
                center, 388, 22, pale, TFT_BLACK, 285);
       break;
+    }
   }
   // Transfer the driver's full aligned surface, including the panel margin.
   frame.pushSprite(0, 0);
@@ -924,9 +931,9 @@ void loop() {
   const auto oldSync = device::sync;
   handleInput(now);
   if (before.screen == Screen::Level && ui.screen != Screen::Level) {
-    const auto duration = now - before.since;
+    const auto duration = now - before.recordingSince;
     const bool expired = duration >= ui.limitMs;
-    const bool send = voice::submit(before.buttonHeld, M5.BtnB.isPressed(),
+    const bool send = voice::submit(voice::state(), before.buttonHeld, M5.BtnB.isPressed(),
                                     M5.BtnA.isPressed(), duration, ui.limitMs);
     voice::finish(send, expired);
     if (send || expired) ui.screen = Screen::Conversation;
@@ -953,8 +960,11 @@ void loop() {
                          ui.screen == Screen::Forget);
   watchpet::poll(now, connected() && device::sync != device::Sync::Busy,
                  voice::active(voice::state()) || ui.screen == Screen::Level);
-  if (voice::poll() && ui.screen == Screen::Conversation) {
-    openConversation();
+  const auto previousVoice = voice::state();
+  if (voice::poll()) {
+    if (ui.screen == Screen::Level && previousVoice == voice::Preparing && voice::state() == voice::Idle)
+      ui.recordingSince = millis();
+    if (ui.screen == Screen::Conversation) openConversation();
     redraw = true;
   }
   if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());

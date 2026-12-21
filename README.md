@@ -2,7 +2,7 @@
 
 An independent voice-first interface for the M5Stack StopWatch. The device UI pairs a local companion sprite with a round conversation display. No glasses or phone companion app is required for device setup.
 
-Set up the C152 StopWatch with the [Mac app](mac/README.md). Connect the watch to Wi-Fi. Hold blue to talk, then release to send. Read your question and Dot’s reply on the watch. Keep the Mac online with Dot charm connected.
+Set up the C152 StopWatch with the [Mac app](mac/README.md). Connect the watch to Wi-Fi. Hold blue, wait for **Listening**, speak and release to send. Read your question and Dot’s reply on the watch. Keep the Mac online with Dot charm connected.
 
 ## Mac companion
 
@@ -16,8 +16,8 @@ The Mac app and a new StopWatch installation use the Mac’s first preferred lan
 | --- | --- |
 | Yellow button | Return home |
 | Blue button, short press | Switch between the clock and the conversation |
-| Blue button, hold for 350 ms | Start recording while held |
-| Release | Send the recording to the paired Mac |
+| Blue button, hold for 350 ms | Prepare the microphone |
+| Release | Send the recording to the paired Mac once listening |
 | Yellow and blue together | Open settings |
 | Drag up or down in the conversation | Read newer or older messages |
 | Settings → Wi-Fi | Pick a 2.4 GHz network or manage up to ten connections |
@@ -29,7 +29,7 @@ Press both buttons together to open settings. Either button can lead by up to 15
 
 Each settings row shows an icon and the current value. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis on this screen. The remaining rows show the current language, text size and automatic or manual clock mode. Tap anywhere on a row to open it.
 
-Hold blue alone and speak when the meter appears. Press yellow to cancel. Recordings that reach the 30-second limit are discarded. Tapping the screen never starts recording. The red button retains the device's power controls.
+Hold blue alone. The watch shows **Preparing…** for about a second while the microphone warms up. Releasing during preparation sends nothing. Speak when **Listening** appears. The 30-second timer starts then. Press yellow to cancel. Recordings that reach the 30-second limit are discarded. Tapping the screen never starts recording. The red button retains the device's power controls.
 
 The Mac runs multilingual Whisper small locally. It sends the transcript to the Dot that accepted your connection. The audio stays between the watch and this Mac. Dot charm does not save audio files. Check the transcript on the watch because speech recognition can make mistakes. Use one question at a time.
 

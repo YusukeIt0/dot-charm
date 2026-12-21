@@ -72,9 +72,9 @@
 "dotCopyError" = "Couldn’t copy the ID. Try again.";
 "dotRequest" = "Copy the request and send it to your usual Dot.\nApprove the prompt if asked.";
 "dotWaiting" = "Waiting for Dot…";
-"dotConfirmed" = "Connect your watch to Wi-Fi.\nHold the blue button to talk. Release to send.";
+"dotConfirmed" = "Connect your watch to Wi-Fi.\nHold blue. Speak when you see “Listening”. Release to send.";
 "petWaiting" = "Connect your watch to Wi-Fi.\nAlready connected? Wait for your Pet to arrive.";
-"petDone" = "Your watch received your Pet.\nHold the blue button to talk. Release to send.";
+"petDone" = "Your watch received your Pet.\nHold blue. Speak when you see “Listening”. Release to send.";
 "watchWiFiTitle" = "How to connect to Wi-Fi";
 "watchWiFiGuide" = "Press yellow and blue together on the watch.\nTap Wi-Fi and choose a 2.4 GHz network.\nEnter the password if asked, then tap Join.\nLook for “Connected” on the watch.";
 "dotFailed" = "Couldn’t connect to Dot.";
