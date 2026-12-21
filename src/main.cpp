@@ -9,6 +9,10 @@
 #include "conversation.h"
 #include "watch_history.h"
 #include "watch_pet.h"
+#include "wireless.h"
+#ifdef CHARM_WIRELESS
+#include "update_copy.h"
+#endif
 #include "watch_voice.h"
 #include "voice_copy.h"
 #include <new>
@@ -23,7 +27,13 @@ extern "C" const uint32_t charm_atlas_bytes;
 extern "C" const uint32_t charm_default_language;
 
 namespace {
+#ifdef CHARM_WIRELESS
+bool petAvailable() { return wireless::fallback != nullptr; }
+const uint16_t* artwork() { return wireless::fallback; }
+#else
 bool petAvailable() { return charm_atlas_bytes == 13 * 192 * 208 * 2; }
+const uint16_t* artwork() { return reinterpret_cast<const uint16_t *>(charm_atlas); }
+#endif
 charm::Interface ui;
 M5Canvas frame(&M5.Display);
 Preferences prefs;
@@ -105,7 +115,7 @@ void companion(int y, int width, int pose) {
     for (int side : {-1, 1}) frame.fillCircle(center + side * radius / 3, y, radius / 10, ink);
     return;
   }
-  const auto *pixels = (watchpet::pixels() ? watchpet::pixels() : reinterpret_cast<const uint16_t *>(charm_atlas))
+  const auto *pixels = (watchpet::pixels() ? watchpet::pixels() : artwork())
                        + pose * 192 * 208;
   // The atlas stores native RGB565. An untyped uint16_t row defaults to wire byte order.
   lgfx::rgb565_t line[340];
@@ -163,6 +173,11 @@ void settingsIcon(Screen target, int x, int y) {
   if (target == Screen::WiFi) {
     for (int r : {18, 12, 6}) frame.fillArc(x, y + 9, r, r - 2, 225, 315, TFT_WHITE);
     frame.fillSmoothCircle(x, y + 9, 2, TFT_WHITE);
+  } else if (target == Screen::Update) {
+    stroke(0, -11, 0, 6);
+    stroke(-6, 0, 0, 6);
+    stroke(6, 0, 0, 6);
+    stroke(-10, 11, 10, 11);
   } else if (target == Screen::Size) {
     auto letter = [&](int left, int w, int h) {
       stroke(left, 9, left + w / 2, 9 - h);
@@ -188,8 +203,15 @@ void settingsIcon(Screen target, int x, int y) {
 void drawSettings(int pose) {
   using Menu = charm::SettingsMenu;
   using Text = charm::SettingsText;
+#ifdef CHARM_WIRELESS
+  companion(48, 71, pose);
+  label(Settings, center, 100);
+  const auto* updateTitle = wireless::copy[ui.language].title;
+#else
   companion(63, 102, pose);
   label(Settings, center, 126);
+  const auto* updateTitle = "";
+#endif
   const auto& copy = labels[ui.language];
   char ssid[36];
   const char* network = copy[device::link == device::Link::Joining ? Joining : Offline].text;
@@ -197,12 +219,13 @@ void drawSettings(int pose) {
     charm::networkSummary(ssid, device::activeName.c_str(), typeface, ui.language);
     network = *ssid ? ssid : copy[Connected].text;
   }
-  const char* titles[] = {"Wi-Fi", copy[Language].text, copy[TextSize].text, copy[DateTime].text};
+  const char* titles[] = {"Wi-Fi", copy[Language].text, copy[TextSize].text, copy[DateTime].text, updateTitle};
   const char* values[] = {network, copy[Native].text, copy[Small + ui.size].text,
-                          charm::clockMode(ui.language, device::automatic)};
-  for (int row = 0; row < 4; ++row) {
+                          charm::clockMode(ui.language, device::automatic), ""};
+  for (int row = 0; row < Menu::count; ++row) {
     const int y = Menu::rowY(row);
-    frame.fillSmoothRoundRect(Menu::left, y - 27, Menu::width, 55, 27, gray);
+    const int radius = Menu::pitch / 2 - 5;
+    frame.fillSmoothRoundRect(Menu::left, y - radius, Menu::width, 2*radius+1, radius, gray);
     settingsIcon(Menu::target(row), 95, y);
     Text fit(typeface, ui.language, titles[row], values[row]);
     // Allow for rounding when textLine converts the measured width back to pixels.
@@ -646,7 +669,57 @@ void tapClock(int x, int y) {
   }
 }
 
+#ifdef CHARM_WIRELESS
+bool updateBusy() {
+  return watchpet::fetching() || voice::active(voice::state()) || device::sync == device::Sync::Busy;
+}
+uint32_t displayedOffer = 0, pressedOffer = 0;
+void drawUpdate() {
+  using namespace wireless;
+  const auto& text = wireless::copy[ui.language];
+  auto s = state();
+  displayedOffer = s == Available ? offer() : 0;
+  if (s == Installing || s == Restart) {
+    char value[8];
+    snprintf(value, sizeof(value), "%d%%", progress());
+    frame.fillArc(center, 160, 78, 69, 0, 360, gray);
+    if (progress()) frame.fillArc(center, 160, 78, 69, 0, 3.6f * progress(), 0x335f);
+    textLine(value, center, 160, 36);
+    textLine(text.installing, center, 285, 30);
+    textLine(text.power, center, 330, 21, pale);
+    return;
+  }
+  frame.drawCircle(center, 105, 29, 0x335f);
+  settingsIcon(Screen::Update, center, 105);
+  textLine(text.title, center, 176, 29);
+  const char* detail = s == Available ? text.found : s == Current ? text.current :
+    s == Checking ? text.check : s == Charging ? text.charge : s == Busy ? text.busy :
+    s == Recovered ? text.recovered : !connected() ? labels[ui.language][Offline].text : text.error;
+  textLine(detail, center, 224, 22, pale, TFT_BLACK, 398);
+  if (s == Recovered) textLine(text.kept, center, 278, 20, pale);
+  else if (s != Checking && s != Current) {
+    frame.fillSmoothRoundRect(83, 267, 300, 58, 29, 0x335f);
+    textLine(s == Available ? text.action : text.retry, center, 296, 25, TFT_WHITE, 0x335f, 268);
+  }
+  label(Back, center, 372, mint);
+}
+#endif
+
 void tapPanel(int x, int y) {
+#ifdef CHARM_WIRELESS
+  if (ui.screen == Screen::Update) {
+    auto s = wireless::state();
+    if (s == wireless::Installing || s == wireless::Restart) return;
+    if (abs(x - center) < 112 && abs(y - 372) < 30) ui.screen = Screen::Settings;
+    else if (abs(x - center) < 150 && abs(y - 296) < 29) {
+      if (s == wireless::Available) {
+        if (pressedOffer && pressedOffer == wireless::offer()) wireless::install(connected(), updateBusy());
+      }
+      else if (s != wireless::Current && s != wireless::Recovered) wireless::check(connected(), updateBusy());
+    }
+    return;
+  }
+#endif
   clockError = -1;
   redraw = true;
   if (ui.screen == Screen::Password) {
@@ -731,6 +804,11 @@ void draw(uint32_t now) {
   frame.fillScreen(TFT_BLACK);
   int pose = (now / 210) % 6;
   switch (ui.screen) {
+    case Screen::Update:
+#ifdef CHARM_WIRELESS
+      drawUpdate();
+#endif
+      break;
     case Screen::Home: {
       companion(311, 290, pose);
       drawStatus(now);
@@ -832,6 +910,13 @@ void updateOrientation(uint32_t now) {
 }
 
 void handleInput(uint32_t now) {
+#ifdef CHARM_WIRELESS
+  if (wireless::state() == wireless::Installing || wireless::state() == wireless::Restart) {
+    touching = false;
+    ui.screen = Screen::Update;
+    return;
+  }
+#endif
   if (ui.buttons(now, M5.BtnA.isPressed(), M5.BtnB.isPressed())) {
     touching = false;
     scroll.stop();
@@ -866,7 +951,7 @@ void handleInput(uint32_t now) {
   }
   if (ui.screen == Screen::Settings && detail.isPressed() && detail.distanceX() > -25 &&
       detail.distanceX() < 25 && detail.distanceY() > -25 && detail.distanceY() < 25 &&
-      y < 140 && abs(x - center) < 105 && now - detail.base_msec >= 900) {
+      y < charm::SettingsMenu::top - 2 && abs(x - center) < 105 && now - detail.base_msec >= 900) {
     ui.screen = Screen::Calibrate;
     step = 0;
     readyAt = now + 250;
@@ -905,6 +990,9 @@ void handleInput(uint32_t now) {
     return;
   }
   if (detail.wasPressed()) {
+#ifdef CHARM_WIRELESS
+    pressedOffer = ui.screen == Screen::Update ? displayedOffer : 0;
+#endif
     if (ui.navigateOnPress(x, y)) {
       touching = false;  // The release must not activate the next screen.
       tapPanel(x, y);
@@ -923,6 +1011,9 @@ void handleInput(uint32_t now) {
 
 void setup() {
   Serial.begin(115200);
+#ifdef CHARM_WIRELESS
+  if (!wireless::begin()) { ESP.restart(); return; }
+#endif
   auto config = M5.config();
   config.internal_spk = false;
   M5.begin(config);
@@ -931,13 +1022,23 @@ void setup() {
   frame.setPsram(true);
   frame.setColorDepth(16);
   if (!frame.createSprite(M5.Display.width(), M5.Display.height())) {
+#ifdef CHARM_WIRELESS
+    wireless::booted(false);
+#endif
     while (true) { Serial.println("charm: frame allocation failed"); delay(1500); }
   }
   if (!startTypeface()) {
+#ifdef CHARM_WIRELESS
+    wireless::booted(false);
+#endif
     while (true) { Serial.println("charm: font initialization failed"); delay(1500); }
   }
   // The installer supplies only the fallback. A choice made on the watch always wins.
+#ifdef CHARM_WIRELESS
+  ui.language = wireless::profile.language;
+#else
   ui.language = charm_default_language < 9 ? charm_default_language : 1;
+#endif
   persistent = prefs.begin(device::settingsName, false);
   if (persistent) {
     charm::Alignment stored;
@@ -952,6 +1053,10 @@ void setup() {
   draw(millis());
   // Mount once at startup so a layout problem is visible during USB verification.
   device::history();
+#ifdef CHARM_WIRELESS
+  wireless::booted(persistent && device::history() && M5.Touch.isEnabled() &&
+                   (watchpet::paired() || !wireless::profile.credentials.host[0]));
+#endif
 }
 
 void loop() {
@@ -968,6 +1073,15 @@ void loop() {
   const bool wasInverted = orientation.inverted;
   updateOrientation(now);
   handleInput(now);
+#ifdef CHARM_WIRELESS
+  if (before.screen == Screen::Update && ui.screen != Screen::Update) wireless::leave();
+  if (ui.screen == Screen::Update && before.screen != Screen::Update &&
+      wireless::state() != wireless::Available && wireless::state() != wireless::Recovered)
+    wireless::check(connected(), updateBusy());
+  wireless::poll(connected(), updateBusy(), ui.screen == Screen::Home && !ui.buttonHeld &&
+                  !ui.yellowPending && !M5.Touch.getCount());
+  if (wireless::state() == wireless::Installing) ui.screen = Screen::Update;
+#endif
   const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasPressed() &&
                           (ui.screen == Screen::Settings || before.screen == Screen::Settings);
   if (before.screen == Screen::Level && ui.screen != Screen::Level) {
@@ -1003,6 +1117,9 @@ void loop() {
   device::poll(millis(), ui.screen == Screen::Password || ui.screen == Screen::Connection ||
                          ui.screen == Screen::Forget);
   watchpet::poll(now, connected() && device::sync != device::Sync::Busy,
+#ifdef CHARM_WIRELESS
+                 wireless::working() ||
+#endif
                  voice::active(voice::state()) || ui.screen == Screen::Level);
   const auto previousVoice = voice::state();
   if (voice::poll()) {

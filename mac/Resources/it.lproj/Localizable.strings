@@ -140,3 +140,8 @@
 "macCurrent" = "L’app è aggiornata";
 "macFailed" = "Aggiornamento non riuscito";
 "macIncompatible" = "Aggiornamento incompatibile con questo Mac";
+"watchInstall" = "Aggiorna";
+"watchConfirm" = "Aggiornare e riavviare StopWatch?";
+"watchUpdating" = "In attesa di aggiornamento";
+"watchUpdated" = "Aggiornato";
+"watchUnconfirmed" = "Controlla l’orologio";

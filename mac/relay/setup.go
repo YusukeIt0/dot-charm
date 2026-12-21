@@ -18,11 +18,13 @@ type localNode interface {
 	QueryFeature(context.Context, string) (*tailcfg.QueryFeatureResponse, error)
 }
 type event struct {
-	Percent int    `json:"percent,omitempty"`
-	State   string `json:"state"`
-	Watch   string `json:"watch,omitempty"`
-	Pet     string `json:"pet,omitempty"`
-	Link    string `json:"link,omitempty"`
+	Offer       uint32 `json:"offer,omitempty"`
+	WatchUpdate string `json:"watchUpdate,omitempty"`
+	Percent     int    `json:"percent,omitempty"`
+	State       string `json:"state"`
+	Watch       string `json:"watch,omitempty"`
+	Pet         string `json:"pet,omitempty"`
+	Link        string `json:"link,omitempty"`
 }
 
 // Send only links returned by the embedded client's own control plane.

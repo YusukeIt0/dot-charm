@@ -4,13 +4,18 @@
 namespace charm {
 enum class Screen { Home, Conversation, Settings, Size, Language, WiFi, Level,
                     Password, Connection, Forget, Clock, Region, Cities, Calibrate,
-                    CityMenu, EditDate, EditTime };
+                    CityMenu, EditDate, EditTime, Update };
 
 struct SettingsMenu {
-  static constexpr int left = 61, width = 344, top = 142, pitch = 64;
+  static constexpr int left = 61, width = 344;
+#ifdef CHARM_WIRELESS
+  static constexpr int top = 121, pitch = 54, count = 5;
+#else
+  static constexpr int top = 142, pitch = 64, count = 4;
+#endif
   static constexpr int rowY(int row) { return top + pitch / 2 + row * pitch; }
   static Screen target(int row) {
-    constexpr Screen screens[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock};
+    constexpr Screen screens[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock, Screen::Update};
     return screens[row];
   }
 };
@@ -126,7 +131,7 @@ struct Interface {
     if (screen == Screen::Settings) {
       using Menu = SettingsMenu;
       if (x < Menu::left || x >= Menu::left + Menu::width ||
-          y < Menu::top || y >= Menu::top + 4 * Menu::pitch) return;
+          y < Menu::top || y >= Menu::top + Menu::count * Menu::pitch) return;
       page = language / 3;
       screen = Menu::target((y - Menu::top) / Menu::pitch);
       return;

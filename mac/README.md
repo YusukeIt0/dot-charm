@@ -119,6 +119,26 @@ The build stages a local app in a new temporary directory and prints the path. I
 
 For a visual check, pass `-F <stage>/sparkle -Xlinker -rpath -Xlinker <stage>/sparkle` from the build directory to the compiler. Build `tests/Preview.swift` with all files in `Client` except `App.swift` using `swiftc -parse-as-library`. Place the compiled renderer beside a copy of the resource folders and AppIcon.icns. Pass that directory as its first argument. The renderer uses a mock store and creates no network identity or Keychain item.
 
+### Wireless watch builds
+
+The wireless channel is opt-in. Without `CHARM_WATCH_PUBLIC_KEY`, the app builds the original USB installer. Set it to the path of the watch verification key (65-byte uncompressed P-256 point) to build and test the migration bundle. Use a separate key from the Mac app. Never install a temporary signing identity on an owner's watch.
+
+The USB helper checks the C152 layout and the rollback-capable bootloader before writing. It supports a confirmed blank device or a recognized, compatible installation with the same owner. Unknown loaders, occupied selector space, unreadable credentials and unverified layouts stop setup. Do not erase a watch to bypass these checks. Keep the Mac and USB cable connected. After interruption, reconnect to the same Mac and choose recovery to restore the recorded write ranges. The installer verifies the private snapshot before writing and switches the table last.
+
+Two 0x170000-byte applications and a private profile share the former application allocation. The profile holds the original fallback language and artwork, pairing and public verification key. Two selector sectors start at 0x9d6000. Settings, history and both Pet caches retain their original locations. Only a signed application matching the existing font can be installed over Wi-Fi. The watch checks GitHub at startup and at most twice daily in the background. A manual check is also available. It sends no pairing credentials to the release channel. At least 35% battery is required, or 15% while charging.
+
+Increment `CHARM_WATCH_BUILD` independently of the Mac version. From the repository root, with the public font prepared, run:
+
+```sh
+pio run -e wireless
+python3 tools/watch_update.py .pio/build/wireless
+python3 mac/tests/watch_assets.py .pio/build/wireless
+```
+
+The last test uses disposable keys and requires Python cryptography. For authorized staging only, add `--public "$CHARM_WATCH_PUBLIC_KEY" --stage <new-directory>` to the verifier and supply the matching private PEM on stdin from the secret store. The signed C152 header covers the build, size, font and SHA-256 of the public payload. The tool never publishes. For an approved watch release, upload the immutable `c152-<build>.bin` before replacing `c152.v1` on the `watch-updates` release in this repository. Never publish a USB snapshot or personal image.
+
+Before enabling distribution, verify on a C152 with the intended loader and release key. Compare the USB migration with each wireless entry point, including a watch-only update with the Mac off. Interrupt a download, a flash write and the first boot. Check rollback, USB recovery, all saved settings, Wi-Fi, history, Pet and pairing. Record timings separately. Host tests do not establish hardware recovery.
+
 ### Preparing a Mac distribution
 
 Use a stable, separate Sparkle signing key for this app. Set `CHARM_UPDATE_PUBLIC_KEY` to its base64 public key when running `mac/build.sh --distribution`. The private key must never enter the build, the app or Git. Preserve the bundle identifier and increment the integer build number independently of the StopWatch firmware. Keep the visible version distinct. Sign the embedded Sparkle components from the inside out, including the XPC services, Autoupdate, Updater.app and the framework before signing the host with the same Developer ID as the previous release. Keep the framework symlinks intact.

@@ -22,7 +22,7 @@ def stage_sources(dest):
     # generated headers, personal builds and the entire recovery directory.
     files = subprocess.check_output([
         "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-        "--", "include", "src", "tools", "tests", "platformio.ini", "partitions.csv",
+        "--", "include", "src", "tools", "tests", "platformio.ini", "partitions.csv", "wireless.csv",
     ], cwd=ROOT)
     for name in files.split(b"\0"):
         if not name:
@@ -69,6 +69,8 @@ def verify(work, local):
         run(work, binary)
     run(work, sys.executable, "-m", "platformio", "run", "-e", "stopwatch")
     check_build(work)
+    run(work, sys.executable, "-m", "platformio", "run", "-e", "wireless")
+    run(work, sys.executable, "tools/watch_update.py", ".pio/build/wireless")
     print(f"Passed {len(native)} native programs and public firmware checks")
 
 

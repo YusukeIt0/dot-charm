@@ -318,6 +318,16 @@ func transact(d transport, f firmware, r request, id string, h history) (out res
 		}
 		return result{"restored", ""}, nil
 	}
+	if f.wireless != nil {
+		p, data, e := f.prepareWireless(d, r, id)
+		if e != nil {
+			return result{}, e
+		}
+		if data == nil {
+			return result{p.action, id}, nil
+		}
+		return writeAndVerify(d, p, data, h, id, &reset)
+	}
 	if r.Action == "inspect" {
 		action, err := d.inspect(f)
 		if err == nil && action == "current" && f.network != "" {
@@ -398,22 +408,26 @@ func transact(d transport, f firmware, r request, id string, h history) (out res
 			p.writes[0].data = next
 		}
 	}
-	if e = h.save(data, p); e != nil {
+	return writeAndVerify(d, p, data, h, id, &reset)
+}
+
+func writeAndVerify(d transport, p plan, data []byte, h history, id string, reset *bool) (result, error) {
+	if e := h.save(data, p); e != nil {
 		return result{}, e
 	}
 	for _, part := range p.writes {
-		if e = d.write(part); e != nil {
+		if e := d.write(part); e != nil {
 			return result{"recover", id}, nil
 		}
 	}
-	if e = d.reboot(); e != nil {
+	if e := d.reboot(); e != nil {
 		return result{"recover", id}, nil
 	}
-	reset = false
+	*reset = false
 	if !d.booted(p.pet) {
 		return result{"recover", id}, nil
 	}
-	if e = h.commit(); e != nil {
+	if e := h.commit(); e != nil {
 		return result{"recover", id}, nil
 	}
 	return result{"installed", ""}, nil

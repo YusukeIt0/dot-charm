@@ -231,7 +231,8 @@ struct Home: View {
                 Dashboard(version: updates.version,
                           status: Setup.statusLabel(connection.stage, session.status, stopped: setup.stopped),
                           watch: connection.watchContact, settings: { setup.showSettings(dot) },
-                          updateAvailable: updates.available)
+                          updateAvailable: updates.available, watchOffer: connection.watchOffer,
+                          watchUpdate: connection.watchUpdate, installWatch: connection.installWatch)
             }
         case .settings:
             SettingsPanel(canEdit: connection.stage == .ready && setup.canResumeDot,

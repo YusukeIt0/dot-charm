@@ -1,0 +1,68 @@
+#define CHARM_WIRELESS
+#include <cassert>
+#include <cstring>
+#include "interface.h"
+#include "wireless.h"
+#include "update_copy.h"
+
+struct Slot {
+  int failure, blocks = 0;
+  bool selected = false, aborted = false;
+  explicit Slot(int n) : failure(n) {}
+  bool powered() { return failure != 1 && !(failure == 2 && blocks == 1) && !(failure == 3 && blocks == 3); }
+  bool start(size_t) { return failure != 4; }
+  bool write(const uint8_t*, size_t n) { return ++blocks != 2 ? n > 0 : failure != 5; }
+  void abort() { aborted = true; }
+  void progress(size_t, size_t) {}
+  bool finish() { return failure != 6; }
+  bool verify(uint8_t*, size_t) { assert(blocks == 3); return failure != 7; }
+  bool select() { return selected = failure != 8; }
+};
+int main() {
+  using namespace wireless;
+  uint8_t update[8193]{};
+  for (int failure = 0; failure <= 8; ++failure) {
+    Slot slot(failure);
+    assert(stage(slot, update, sizeof(update)) == (!failure ? Restart : failure <= 3 ? Charging : Failed));
+    assert(slot.selected == !failure);
+    assert(slot.aborted == (failure == 2 || failure == 5));
+  }
+  Manifest m{};
+  memcpy(m.magic, "DCC152A1", 8);
+  m.version=build+1;
+  m.size=slotSize;
+  uint8_t font[16]={};
+  assert(compatible(m,font));
+  m.size++;
+  assert(!compatible(m,font));
+  m.size--;
+  font[0]=1;
+  assert(!compatible(m,font));
+  font[0]=0;
+  m.magic[4]='X';
+  assert(!compatible(m,font));
+  assert(safeSlot(first,second,slotSize) && safeSlot(second,first,slotSize));
+  assert(!safeSlot(first,first,slotSize) && !safeSlot(second,profileAt,slotSize));
+  assert(!safeSlot(second,first,slotSize-1));
+  assert(!enoughPower(-1,true) && !enoughPower(34,false) && enoughPower(35,false));
+  assert(!enoughPower(14,true) && enoughPower(15,true));
+  const uint8_t marker[]="DotCharm/S3OTA1:";
+  uint8_t bytes[90]={0xe9};
+  bytes[12]=9;
+  memcpy(bytes+35,marker,16);
+  memcpy(bytes+51,&m.version,4);
+  assert(imageMatches(bytes, sizeof(bytes), marker, build+1));
+  assert(!imageMatches(bytes,54,marker,build+1));
+  assert(!imageMatches(bytes,sizeof(bytes),marker,build));
+  assert(!imageMatches(bytes,sizeof(bytes),marker,build+2));
+  memcpy(bytes+60,bytes+35,20);
+  assert(!imageMatches(bytes,sizeof(bytes),marker,build+1));
+  static_assert(sizeof(wireless::copy)/sizeof(wireless::copy[0])==9,"locales");
+  for (int i=0;i<5;++i) {
+    charm::Interface ui;
+    ui.screen=charm::Screen::Settings;
+    ui.tap(200,charm::SettingsMenu::rowY(i));
+    assert(ui.screen==charm::SettingsMenu::target(i));
+    if (i==4) assert(ui.screen==charm::Screen::Update);
+  }
+}

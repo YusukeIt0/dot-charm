@@ -140,3 +140,8 @@
 "macCurrent" = "최신 버전입니다";
 "macFailed" = "업데이트를 완료할 수 없습니다";
 "macIncompatible" = "이 Mac과 호환되지 않는 업데이트입니다";
+"watchInstall" = "업데이트";
+"watchConfirm" = "StopWatch를 업데이트하고 다시 시작할까요?";
+"watchUpdating" = "업데이트 대기 중";
+"watchUpdated" = "업데이트 완료";
+"watchUnconfirmed" = "기기를 확인하세요";

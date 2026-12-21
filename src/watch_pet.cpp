@@ -1,4 +1,5 @@
 #include "watch_pet.h"
+#include "wireless.h"
 #include <Arduino.h>
 #include "watch_transport.h"
 #include <esp_partition.h>
@@ -10,10 +11,12 @@ namespace {
 constexpr size_t bytes = 13 * 192 * 208 * 2;
 constexpr size_t slotSize = 0x100000;
 constexpr uint32_t format = 0x31544550;
-struct Credentials {
-  char host[256], root[1024], certificate[1024], key[512];
-};
+using wireless::Credentials;
+#ifdef CHARM_WIRELESS
+const Credentials& charm_pair = wireless::profile.credentials;
+#else
 extern "C" const Credentials charm_pair;
+#endif
 static_assert(sizeof(Credentials) == 2816, "USB slot layout");
 
 struct Header {
@@ -22,6 +25,7 @@ struct Header {
 };
 static_assert(bytes + sizeof(Header) <= slotSize, "cache slot size");
 struct Result {
+  uint32_t install;
   Header header;
   uint8_t* data;
   int slot;
@@ -29,7 +33,7 @@ struct Result {
 };
 const esp_partition_t* store;
 QueueHandle_t replies;
-Result current = {{}, nullptr, -1, 0};
+Result current = {0, {}, nullptr, -1, 0};
 bool busy = false, wasOnline = false;
 uint32_t nextCheck = 0;
 unsigned failures = 0, lastStatus = 0;
@@ -61,8 +65,17 @@ bool commit(Result& r) {
 }
 
 void fetch(void*) {
-  Result r = {{}, nullptr, current.slot == 0 ? 1 : 0, 1};
-  auto c = watchnet::client("/v1/pet");
+  Result r = {0, {}, nullptr, current.slot == 0 ? 1 : 0, 1};
+  auto c = watchnet::client("/v1/pet", &r.install);
+#ifdef CHARM_WIRELESS
+  char version[16], offered[16];
+  snprintf(version, sizeof(version), "%u", unsigned(wireless::build));
+  snprintf(offered, sizeof(offered), "%u", unsigned(wireless::offer()));
+  if (c) {
+    esp_http_client_set_header(c, "X-Charm-Build", version);
+    esp_http_client_set_header(c, "X-Charm-Offer", offered);
+  }
+#endif
   bool received = false;
   if (c) {
     if (current.data) {
@@ -117,7 +130,7 @@ void begin() {
     auto* p = static_cast<uint8_t*>(ps_malloc(bytes));
     if (p && readPixels(i, h, p)) {
       free(current.data);
-      current = {h, p, i, 0};
+      current = {0, h, p, i, 0};
     } else free(p);
   }
 }
@@ -128,10 +141,16 @@ void poll(uint32_t now, bool online, bool pause) {
     lastStatus = r.state;
     if (r.data) { free(current.data); current = r; }
     busy = false;
+#ifdef CHARM_WIRELESS
+    if (r.install) wireless::remote(r.install);
+#endif
     if (r.state == 2 || r.state == 3) failures = 0;
     else if (failures < 5) failures++;
     nextCheck = now + (r.state == 3 ? 300000u : r.state == 2 ? 1500u : (2000u << failures));
   }
+#ifdef CHARM_WIRELESS
+  if (wireless::offer() && int32_t(nextCheck - now) > 30000) nextCheck = now + 30000;
+#endif
   if (online && !wasOnline) { nextCheck = now; failures = 0; }
   wasOnline = online;
   if (pause || busy || !online || int32_t(now - nextCheck) < 0 || time(nullptr) < 1704067200) return;
@@ -141,10 +160,22 @@ void poll(uint32_t now, bool online, bool pause) {
 }
 
 namespace watchnet {
-esp_http_client_handle_t client(const char* path) {
+esp_http_client_handle_t client(const char* path, void* response) {
   using namespace watchpet;
   if (!paired()) return nullptr;
   esp_http_client_config_t cfg = {};
+#ifdef CHARM_WIRELESS
+  if (!strcmp(path, "/v1/pet")) {
+    cfg.user_data = response;
+    cfg.event_handler = [](esp_http_client_event_t* e) -> esp_err_t {
+      if (e->event_id == HTTP_EVENT_ON_HEADER && e->user_data && e->header_key && e->header_value &&
+          !strcasecmp(e->header_key, "X-Charm-Install")) {
+        *static_cast<uint32_t*>(e->user_data) = strtoul(e->header_value, nullptr, 10);
+      }
+      return ESP_OK;
+    };
+  }
+#endif
   cfg.host = charm_pair.host;
   cfg.path = path;
   cfg.port = 443;

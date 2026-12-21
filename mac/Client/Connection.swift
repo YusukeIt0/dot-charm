@@ -42,7 +42,11 @@ enum PetDelivery: String, Decodable {
 
 enum WatchContact: String, Decodable { case unknown, recent, silent }
 
+enum WatchUpdate: String, Decodable { case watchUpdating, watchUpdated, watchUnconfirmed }
+
 struct Update: Decodable {
+    var offer: UInt32?
+    var watchUpdate: WatchUpdate?
     let state: Stage
     var watch: WatchContact?
     var link: String?
@@ -65,6 +69,8 @@ struct Update: Decodable {
 final class Connection: ObservableObject {
     @Published private(set) var petDelivery: PetDelivery?
     @Published private(set) var percent = 0
+    @Published private(set) var watchOffer: UInt32?
+    @Published private(set) var watchUpdate: WatchUpdate?
     @Published private(set) var watchContact: WatchContact = .unknown
     @Published private(set) var stage: Stage = .idle {
         didSet { if stage != oldValue { onStage?(stage) } }
@@ -102,6 +108,8 @@ final class Connection: ObservableObject {
         guard enabled else { return }
         if !available && stage == .ready {
             watchContact = .unknown
+        watchOffer = nil
+        watchUpdate = nil
             stage = .offline
         } else if available && stage == .offline {
             refresh()
@@ -139,6 +147,15 @@ final class Connection: ObservableObject {
         catch { failed() }
     }
 
+    func installWatch(_ build: UInt32) {
+        guard build > 0, stage == .ready, watchContact == .recent, watchOffer == build,
+              let input, process?.isRunning == true else { return }
+        watchOffer = nil
+        watchUpdate = .watchUpdating
+        do { try input.fileHandleForWriting.write(contentsOf: Data("install-watch \(build)\n".utf8)) }
+        catch { watchUpdate = .watchUnconfirmed }
+    }
+
     func stop() {
         defaults.set(false, forKey: resumeKey)
         shutdown()
@@ -148,6 +165,8 @@ final class Connection: ObservableObject {
     func shutdown() {
         petDelivery = nil
         watchContact = .unknown
+        watchOffer = nil
+        watchUpdate = nil
         run = UUID()
         timeout?.cancel()
         try? input?.fileHandleForWriting.close()
@@ -185,6 +204,8 @@ final class Connection: ObservableObject {
             return
         }
         watchContact = update.state == .ready ? update.watch ?? .unknown : .unknown
+        watchOffer = watchContact == .recent ? update.offer : nil
+        watchUpdate = update.state == .ready && (watchContact == .recent || update.watchUpdate == .watchUpdating) ? update.watchUpdate : nil
         percent = max(0, min(100, update.percent ?? 0))
         petDelivery = update.state == .ready ? update.pet : nil
         if stage != update.state { waitingForBrowser = false }
