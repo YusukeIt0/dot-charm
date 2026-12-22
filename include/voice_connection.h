@@ -3,14 +3,15 @@
 #include <cstdint>
 
 namespace watchnet {
-// Reuse a verified socket until the next regular Pet check. No keepalives.
-// The Mac allows ten extra seconds for the next request to arrive.
+// Give the scheduled Pet task time to replace the shared connection before
+// background expiry can claim its slot. The Mac waits another five seconds.
 constexpr uint32_t petIntervalMs = 5u * 60u * 1000u;
+constexpr uint32_t idleLimitMs = petIntervalMs + 5000u;
 struct IdleWindow {
   uint32_t network = 0;
   uint32_t since = 0;
   bool valid(uint32_t now, uint32_t current) const {
-    return network == current && now - since < petIntervalMs;
+    return network == current && now - since < idleLimitMs;
   }
 };
 

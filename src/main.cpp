@@ -1174,7 +1174,8 @@ void loop() {
 #endif
                  voice::active(voice::state()) || ui.screen == Screen::Level, canInstall);
   const auto previousVoice = voice::state();
-  watchnet::expire();
+  // A scheduled Pet fetch owns teardown and replacement of the shared slot.
+  if (!watchpet::fetching()) watchnet::expire();
   if (voice::poll()) {
     if (voice::state() == voice::Waiting) waitingSince = now;
     if (ui.screen == Screen::Level && previousVoice == voice::Preparing && voice::state() == voice::Idle) {
