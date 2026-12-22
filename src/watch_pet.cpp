@@ -199,8 +199,14 @@ void poll(uint32_t now, bool online, bool pause, bool home) {
 #ifdef CHARM_WIRELESS
     if (r.install) {
       const uint32_t elapsed = millis() - r.started;
-      if (elapsed < r.remaining) wireless::remote(r.install, r.remaining - elapsed, ticket);
+      const uint64_t used = ticket;
       ticket = 0;
+      if (elapsed < r.remaining && wireless::remote(r.install, r.remaining - elapsed, used)) {
+        // The main loop must consume this command before another fetch
+        // can make the watch busy, even if a wake arrived in this pass.
+        nextCheck = now + 500;
+        return;
+      }
     }
 #endif
     if (r.state == 2 || r.state == 3) failures = 0;

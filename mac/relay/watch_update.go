@@ -13,7 +13,7 @@ type watchUpdate struct {
 	mu                             sync.Mutex
 	offer, pending                 uint32
 	seen, started, shown, deadline time.Time
-	ticket, offeredTicket          uint64
+	ticket, offeredTicket, spent   uint64
 	sent, received, fast           bool
 	result, state                  string
 	wake                           chan struct{}
@@ -124,6 +124,10 @@ func (u *watchUpdate) progress(r *http.Request, now time.Time) {
 		return
 	}
 	u.received = true
+	// Acknowledgement retires the ticket immediately. A retry needs a
+	// fresh offer from the watch, even if a click races the next report.
+	u.spent = u.ticket
+	u.offer, u.offeredTicket = 0, 0
 }
 
 func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Time) {
@@ -136,6 +140,9 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 	}
 	ticket := ticketOf(r)
 	state := r.Header.Get("X-Charm-State")
+	if ticket != 0 && ticket == u.spent && next != 0 {
+		return
+	}
 	u.seen, u.offer, u.offeredTicket, u.state = now, next, ticket, state
 	if u.pending == 0 {
 		// A second contact (for example, confirming a Pet transfer) can
@@ -233,6 +240,10 @@ func (u *watchUpdate) display(e event, request uint32, now time.Time) event {
 		u.timeout()
 	}
 	if request != 0 && u.pending == 0 {
+		if u.offer == 0 && u.result == "watchFailed" {
+			e.WatchUpdate = u.result
+			return e
+		}
 		if request == u.offer {
 			u.shown = time.Time{}
 			u.ticket, u.deadline = 0, now.Add(watchFresh)

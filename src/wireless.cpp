@@ -253,11 +253,12 @@ const char* contact(bool home) {
   if (!enoughPower(M5.Power.getBatteryLevel(), M5.Power.isCharging())) return "charge";
   return status == Failed ? "failed" : "ready";
 }
-void remote(uint32_t version, uint32_t remaining, uint64_t ticket) {
+bool remote(uint32_t version, uint32_t remaining, uint64_t ticket) {
   if (version && version == offer() && ticket) {
     requestTicket = ticket;
     requested.receive(version, millis(), remaining);
   }
+  return requested.pending();
 }
 void check(bool online, bool busy) {
   if (!enabled || working()) return;

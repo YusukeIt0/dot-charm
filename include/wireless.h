@@ -79,6 +79,7 @@ struct Request {
     since = now;
     lifetime = remaining < 60000 ? remaining : 60000;
   }
+  bool pending() const { return version != 0; }
   bool consume(uint32_t offer, uint32_t now, bool idle) {
     const bool start = idle && version && offer == version && now - since < lifetime;
     version = 0;
@@ -139,7 +140,7 @@ bool canRetry(bool onUpdate, bool idle);
 void poll(bool online, bool busy, bool atHome, bool retry);
 uint32_t runningBuild();
 uint32_t offer();
-void remote(uint32_t version, uint32_t remaining, uint64_t ticket);
+bool remote(uint32_t version, uint32_t remaining, uint64_t ticket);
 const char* contact(bool home);
 int message(const char* stage, uint32_t version, uint64_t ticket);
 void leave();

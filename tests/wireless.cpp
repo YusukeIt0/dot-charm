@@ -73,6 +73,13 @@ int main() {
   assert(listener.due(now));
   listener.failed(now);
   assert(listener.due(now + 2000));
+  // An install response and wake can arrive during the same poll.
+  request.receive(4, now, 19000);
+  const bool wake = true;
+  const bool startFetch = !request.pending() && wake;
+  assert(!startFetch);
+  assert(request.consume(4, now + 1, !startFetch));
+  assert(!request.pending() && !request.consume(4, now + 2, true));
   Announce notice;
   unsigned calls = 0, due = 300;
   for (unsigned t = 0; t < 3600; ++t) {

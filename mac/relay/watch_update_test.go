@@ -299,8 +299,21 @@ func TestWatchDeliveryDeadline(t *testing.T) {
 			r.Header.Set("X-Charm-Ticket", "52")
 			u.progress(r, start.Add(time.Minute+2*time.Second))
 			failed := u.display(event{}, 0, start.Add(time.Minute+3*time.Second))
-			if failed.WatchUpdate != "watchFailed" || failed.Offer != 4 || report("ready", "52", time.Minute+4*time.Second) != "" {
-				t.Fatal("failure must require a fresh click")
+			if failed.WatchUpdate != "watchFailed" || failed.Offer != 0 {
+				t.Fatal("failure showed a spent ticket")
+			}
+			u.display(event{}, 4, start.Add(time.Minute+3*time.Second))
+			if report("ready", "52", time.Minute+4*time.Second) != "" ||
+				u.display(event{}, 0, start.Add(time.Minute+4*time.Second)).Offer != 0 {
+				t.Fatal("premature retry")
+			}
+			if report("failed", "53", time.Minute+5*time.Second) != "" ||
+				u.display(event{}, 0, start.Add(time.Minute+5*time.Second)).Offer != 4 {
+				t.Fatal("missing fresh offer")
+			}
+			u.display(event{}, 4, start.Add(time.Minute+6*time.Second))
+			if report("failed", "53", time.Minute+7*time.Second) != "4" {
+				t.Fatal("fresh retry was rejected")
 			}
 		})
 	}
