@@ -82,13 +82,11 @@ struct State {
   size_t cursor;
   Key negative[64];
   size_t rejected;
-  Batch pending;
+  Requests requests;
   Transfer transfer;
   QueueHandle_t ready;
-  uint32_t next;
   Scan scan;
-  unsigned failures;
-  bool busy, wasOnline, unsupported, stale;
+  bool busy, wasOnline, stale;
 
   const uint8_t* remember(const Key& key, const uint8_t* bytes) {
     auto& cell = hot[cursor++ % 40];
@@ -104,31 +102,15 @@ struct State {
       auto* data = index.load(flash, i);
       if (data) return remember(key, data);
     }
-    if (unsupported || pending.count == batchSize) return nullptr;
+    if (busy || requests.unsupported || requests.pending.count == batchSize) return nullptr;
     for (const auto& k : negative) if (k.same(key)) return nullptr;
-    if (busy) for (size_t j=0; j<transfer.request.count; ++j)
-      if (transfer.request.keys[j].same(key)) return nullptr;
-    pending.add(key);
+    requests.pending.add(key);
     return nullptr;
   }
   bool finish(uint32_t now, const charm::History& h) {
     busy = false;
     auto& req = transfer.request;
-    if (transfer.status == 404 && !stale) {
-      unsupported = true;
-      pending.count = 0;
-    } else if (transfer.status != 200 || stale) {
-      if (++failures <= 3) {
-        for (size_t i=0; i<req.count; ++i) pending.add(req.keys[i]);
-        next = now + (1000u << failures);
-      } else {
-        // Stop a failing session. A network reconnect clears the backoff.
-        next = now + 60000;
-        failures = 0;
-      }
-    } else {
-      failures = 0;
-      next = now + 250;
+    if (requests.finish(now, stale ? 0 : transfer.status)) {
       // Do not reclaim a slot belonging to any retained turn.
       if (writable) {
         size_t free = 0;
@@ -193,28 +175,25 @@ bool poll(uint32_t now, bool online, bool paused) {
   auto& s = *state;
   if (s.wasOnline != online) {
     s.wasOnline = online;
-    s.unsupported = false;
-    s.next = now;
-    s.failures = 0;
+    s.requests.reconnect(now);
     if (s.busy) s.stale = true;
   }
   if (paused) return false;
   uint8_t done;
   if (s.busy && xQueueReceive(s.ready, &done, 0) == pdTRUE) return s.finish(now,*h);
-  if (!online || s.busy || s.unsupported ||
-      int32_t(now-s.next) < 0 || time(nullptr) < 1704067200) return false;
+  if (!online || s.busy || s.requests.unsupported ||
+      int32_t(now-s.requests.next) < 0 || time(nullptr) < 1704067200) return false;
   s.scan.resume(*h, [&](const Key& key) {
-    if (s.pending.count == batchSize) return false;
+    if (s.requests.pending.count == batchSize) return false;
     s.find(key, false);
     return true;
   });
-  if (!s.pending.count) return false;
-  s.transfer.request = s.pending;
+  if (!s.requests.pending.count) return false;
+  s.transfer.request = s.requests.pending;
   s.stale = false;
   if (xTaskCreate(fetch, "charm-emoji", 16384, nullptr, 1, nullptr) == pdPASS) {
     s.busy = true;
-    s.pending.count = 0;
-  } else s.next = now + 30000;
+  } else s.requests.next = now + 30000;
   return false;
 }
 } // namespace emoji

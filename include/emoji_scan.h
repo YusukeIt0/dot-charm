@@ -4,6 +4,38 @@
 #include "typeface.h"
 
 namespace emoji {
+// The pending batch owns its keys until a complete, validated response.
+// Retries never compete with newly visible cells for queue space.
+struct Requests {
+  Batch pending;
+  uint32_t next;
+  unsigned failures;
+  bool unsupported;
+
+  void reconnect(uint32_t now) {
+    unsupported = false;
+    next = now;
+    failures = 0;
+  }
+  bool finish(uint32_t now, int status) {
+    if (status == 200) {
+      pending.count = 0;
+      failures = 0;
+      next = now + 250;
+      return true;
+    }
+    if (status == 404) {
+      unsupported = true;
+    } else if (++failures <= 3) {
+      next = now + (1000u << failures);
+    } else {
+      next = now + 60000;
+      failures = 0;
+    }
+    return false;
+  }
+};
+
 // Retain offsets only. The journal can compact or evict a partially scanned
 // turn between batches, so never hold a pointer across a call to resume().
 struct Scan {

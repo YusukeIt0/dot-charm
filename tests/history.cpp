@@ -197,7 +197,8 @@ void idleEmojiBatches() {
   emoji::Scan scan = {};
   std::vector<emoji::Key> saved;
   for (unsigned i=0;i<2;++i) {
-    emoji::Batch batch = {};
+    emoji::Requests queued = {};
+    auto& batch = queued.pending;
     scan.resume(h,[&](const emoji::Key& k) {
       if (batch.count == emoji::batchSize) return false;
       for (auto& previous : saved) if (previous.same(k)) return true;
@@ -206,7 +207,18 @@ void idleEmojiBatches() {
     });
     assert(batch.count == (i == 0 ? 8 : 4));
     assert(scan.complete == (i == 0 ? 0 : h.latestSequence()));
+    uint8_t before[emoji::Batch::maxRequest], after[emoji::Batch::maxRequest];
+    auto n = batch.encode(before);
+    for (int failure=0; failure<4; ++failure) assert(!queued.finish(queued.next,0));
+    assert(queued.next == 74000);
+    if (i == 1) {
+      assert(!queued.finish(74000,404) && queued.unsupported);
+      queued.reconnect(76000);
+      assert(!queued.unsupported && queued.next == 76000);
+    }
+    assert(batch.encode(after)==n && !memcmp(before,after,n));
     for (size_t j=0;j<batch.count;++j) saved.push_back(batch.keys[j]);
+    assert(queued.finish(queued.next,200) && !batch.count);
   }
   assert(saved.size()==12);
   scan.resume(h,[](const emoji::Key&) {assert(false); return false;});
