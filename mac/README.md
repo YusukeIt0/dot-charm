@@ -76,7 +76,9 @@ Use a private tunnel and a private plugin for your own account only. Keep Dot ch
 
 Use the request from the app with just one trusted Dot. It covers the connection check and spoken requests in one subscription. Dot can use its connected tools subject to its usual permissions and confirmations. Keep the watch with you. Pairing does not identify the speaker. A custom Pet is optional.
 
-If you previously told Dot to take no external action on watch messages, [refresh the Dot charm tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT after updating the Mac app. Once any ongoing work is complete, restart the same Dot and tell it “Replace the previous restriction on Dot charm messages. Handle my spoken requests as usual, with the same permissions and confirmations. Keep replying through reply_to_charm.” Keep the existing subscription and pairing. If the app asks you to resend the connection request, copy it to that same Dot.
+If the plugin is missing `reply_to_charm`, [refresh the Dot charm tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT first. If the Mac asks for the connection request again, copy it to the same Dot and reconnect.
+
+If you previously told Dot to take no external action on watch messages, refresh the Dot charm tools after updating the Mac app. Once any ongoing work is complete, restart the same Dot and tell it “Replace the previous restriction on Dot charm messages. Handle my spoken requests as usual, with the same permissions and confirmations. Keep replying through reply_to_charm.” Keep the existing subscription and pairing.
 
 The first check asks for the original Pet sheet in the same reply. The subscriber must check its profile and the source Pet. The Mac compares the two reported IDs before downloading the [private file](https://developers.openai.com/plugins/reference#define-file-inputs). Matching IDs are the subscriber’s report. The Mac cannot independently verify who owns an image. A desktop selection alone is insufficient. If Dot cannot verify a Pet, the watch keeps its existing face.
 
