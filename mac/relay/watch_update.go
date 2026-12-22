@@ -163,6 +163,12 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 		if next != u.pending || u.ticket != ticket {
 			u.received = true
 			switch state {
+			case "ready":
+				// A capable watch stops checking in during an install. The
+				// same offer with a fresh ticket means the command was dropped.
+				if u.fast && next == u.pending && ticket != 0 && ticket != u.ticket {
+					u.finish("watchFailed")
+				}
 			case "recovered", "failed":
 				u.finish("watchFailed")
 			case "busy":

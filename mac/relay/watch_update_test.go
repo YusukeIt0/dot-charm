@@ -305,3 +305,37 @@ func TestWatchDeliveryDeadline(t *testing.T) {
 		})
 	}
 }
+
+func TestDiscardedWatchCommand(t *testing.T) {
+	var u watchUpdate
+	now := time.Now()
+	report := func(ticket string) string {
+		t.Helper()
+		r := httptest.NewRequest("GET", "/v1/pet", nil)
+		r.Header.Set("X-Charm-Build", "3")
+		r.Header.Set("X-Charm-Offer", "4")
+		r.Header.Set("X-Charm-State", "ready")
+		r.Header.Set("X-Charm-Ticket", ticket)
+		w := httptest.NewRecorder()
+		u.report(w, r, now)
+		return w.Header().Get("X-Charm-Install")
+	}
+	report("101")
+	u.display(event{}, 4, now)
+	if report("101") != "4" {
+		t.Fatal("initial delivery")
+	}
+	now = now.Add(time.Second)
+	if report("102") != "" {
+		t.Fatal("automatic delivery to a new ticket")
+	}
+	if got := u.display(event{}, 0, now); got.WatchUpdate != "watchFailed" || got.Offer != 4 {
+		t.Fatal("missing immediate retry")
+	}
+	if report("102") != "" {
+		t.Fatal("retried without a new click")
+	}
+	if u.display(event{}, 4, now).WatchUpdate != "watchConnecting" || report("102") != "4" {
+		t.Fatal("new confirmation not delivered")
+	}
+}
