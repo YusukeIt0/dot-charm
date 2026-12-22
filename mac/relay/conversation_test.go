@@ -260,3 +260,141 @@ func TestVoiceDisconnect(t *testing.T) {
 		t.Fatal("accepted old upload")
 	}
 }
+
+// Lose the first upload response after the Mac accepted it. The next TLS
+// handshake stalls. Recovery must read the accepted job, not send audio again.
+func TestRecoveryAfterLostResponse(t *testing.T) {
+	pair, _ := enrollment(t, "watch.example.ts.net")
+	cfg, err := pair.TLS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := tls.X509KeyPair(pair.Client, pair.ClientKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := os.MkdirTemp("", "talk-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	s := &petService{source: images(filepath.Join(dir, "s"))}
+	dot, err := net.Listen("unix", string(s.source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dot.Close()
+	var uploads, recognized, answered atomic.Int32
+	s.voice.recognize = func(context.Context, []byte) (string, error) { recognized.Add(1); return "question", nil }
+	s.setCapabilities(2)
+	defer s.setCapabilities(0)
+	go func() {
+		for {
+			c, e := dot.Accept()
+			if e != nil {
+				return
+			}
+			c.SetDeadline(time.Now().Add(3 * time.Second))
+			var op [1]byte
+			if _, e = io.ReadFull(c, op[:]); e == nil && op[0] == 'T' {
+				c.Write([]byte{1})
+				var q string
+				if json.NewDecoder(c).Decode(&q) == nil && q == "question" {
+					answered.Add(1)
+					json.NewEncoder(c).Encode("answer")
+				}
+			}
+			c.Close()
+		}
+	}()
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "PUT" && uploads.Add(1) == 1 {
+			rec := httptest.NewRecorder()
+			s.ServeHTTP(rec, r)
+			if rec.Code != 202 {
+				t.Error("upload not accepted")
+			}
+			conn, _, e := w.(http.Hijacker).Hijack()
+			if e != nil {
+				t.Error(e)
+				return
+			}
+			conn.Close()
+			return
+		}
+		s.ServeHTTP(w, r)
+	}))
+	server.TLS = cfg
+	server.StartTLS()
+	defer server.Close()
+	tr := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: cfg.ClientCAs, ServerName: pair.Host, Certificates: []tls.Certificate{cert}, MaxVersion: tls.VersionTLS12}}
+	client := &http.Client{Transport: tr, Timeout: 3 * time.Second}
+	defer client.CloseIdleConnections()
+	path := "/v1/voice/0123456789abcdef0123456789abcdef"
+	request := func(method, route string, want int) {
+		t.Helper()
+		var data []byte
+		if method == "PUT" {
+			data = make([]byte, 6400)
+		}
+		req, e := http.NewRequest(method, server.URL+route, bytes.NewReader(data))
+		if e != nil {
+			t.Fatal(e)
+		}
+		req.Header.Set("Content-Type", "application/octet-stream")
+		if method == "GET" {
+			req.Header.Set("X-Charm-Wait", "transcript")
+		}
+		res, e := client.Do(req)
+		if e != nil {
+			if want == 0 {
+				return
+			}
+			t.Fatal(e)
+		}
+		defer res.Body.Close()
+		body, e := io.ReadAll(res.Body)
+		if e == nil && want == 200 && res.StatusCode == 202 && string(body) == "question" {
+			follow, e := http.NewRequest("GET", server.URL+route, nil)
+			if e != nil {
+				t.Fatal(e)
+			}
+			follow.Header.Set("X-Charm-Wait", "reply")
+			res, e = client.Do(follow)
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer res.Body.Close()
+			body, e = io.ReadAll(res.Body)
+			if e != nil {
+				t.Fatal(e)
+			}
+		}
+		if e != nil || res.StatusCode != want || want == 200 && string(body) != "question\x00answer" {
+			t.Fatal("unexpected recovery response", res.StatusCode)
+		}
+	}
+	request("GET", "/v1/pet", 204)
+	request("PUT", path, 0)
+	stalled := tr.Clone()
+	stalled.TLSHandshakeTimeout = 50 * time.Millisecond
+	stalled.DialContext = func(context.Context, string, string) (net.Conn, error) {
+		a, b := net.Pipe()
+		t.Cleanup(func() { b.Close() })
+		return a, nil
+	}
+	client.Transport = stalled
+	request("GET", path, 0)
+	client.Transport = tr
+	request("GET", "/v1/pet", 204)
+	request("GET", path, 200)
+	if uploads.Load() != 1 || recognized.Load() != 1 || answered.Load() != 1 {
+		t.Fatal("replayed audio or reply")
+	}
+	path = "/v1/voice/0123456789abcdef0123456789abcdee"
+	request("PUT", path, 202)
+	request("GET", path, 200)
+	if uploads.Load() != 2 || recognized.Load() != 2 || answered.Load() != 2 {
+		t.Fatal("new turn unavailable")
+	}
+}

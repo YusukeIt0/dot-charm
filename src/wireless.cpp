@@ -195,7 +195,9 @@ void leave() { if (status == Recovered) status = Idle; }
 int progress() { return percent; }
 bool working() { auto s = state(); return s == Checking || s == Installing || s == Restart; }
 uint32_t offer() { return status == Available ? advertised.load() : 0; }
-void remote(uint32_t version) { if (version && version == offer()) requested.receive(version, millis()); }
+void remote(uint32_t version, uint32_t remaining) {
+  if (version && version == offer()) requested.receive(version, millis(), remaining);
+}
 void check(bool online, bool busy) {
   if (!enabled || working()) return;
   nextCheck = millis() + 12u * 3600u * 1000u;

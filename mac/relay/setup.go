@@ -36,14 +36,38 @@ func browserLink(raw string) bool {
 }
 
 type setup struct {
-	lastQuery    time.Time
-	permission   event
-	waitingSince time.Time
+	ready, readFailed bool
+	lastQuery         time.Time
+	permission        event
+	waitingSince      time.Time
 }
 
 func (s *setup) inspect(ctx context.Context, node localNode, now time.Time) event {
+	// Bound both reads by the existing poll deadline. Only retry an
+	// inconclusive local read while connected. Never reuse a permission.
+	first := ctx
+	if s.ready {
+		var cancel context.CancelFunc
+		first, cancel = context.WithTimeout(ctx, 4*time.Second)
+		defer cancel()
+	}
+	e := s.inspectOnce(first, node, now)
+	if s.ready && s.readFailed && ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+		case <-time.After(200 * time.Millisecond):
+			e = s.inspectOnce(ctx, node, now)
+		}
+	}
+	s.ready = e.State == "ready"
+	return e
+}
+
+func (s *setup) inspectOnce(ctx context.Context, node localNode, now time.Time) event {
+	s.readFailed = false
 	st, err := node.StatusWithoutPeers(ctx)
 	if err != nil || st == nil {
+		s.readFailed = true
 		s.lastQuery = time.Time{}
 		return event{State: "offline"}
 	}
@@ -53,6 +77,7 @@ func (s *setup) inspect(ctx context.Context, node localNode, now time.Time) even
 	case "Starting", "NeedsMachineAuth", "Running":
 		lock, err := node.TailnetLockStatus(ctx)
 		if err != nil || lock == nil {
+			s.readFailed = true
 			s.lastQuery = time.Time{}
 			return event{State: "unknown"}
 		}
@@ -158,7 +183,7 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 			return nil
 		case <-refresh:
 			failed = false
-			s = setup{}
+			s = setup{ready: s.ready}
 			last = event{}
 		case <-time.After(delay):
 		}

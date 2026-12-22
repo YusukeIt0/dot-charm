@@ -1119,6 +1119,7 @@ void loop() {
     }
     if (ui.screen == Screen::Level) {
       level = 0;
+      validTiming = false;
       voice::start(connected());
     }
   }

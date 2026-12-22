@@ -59,10 +59,14 @@ inline BootAction startup(bool pending, bool healthy) {
 // Only the main loop handles delivery and starts an install. Expire a request
 // rather than interrupt an active session or apply it to another release.
 struct Request {
-  uint32_t version = 0, since = 0;
-  void receive(uint32_t build, uint32_t now) { version = build; since = now; }
+  uint32_t version = 0, since = 0, lifetime = 0;
+  void receive(uint32_t build, uint32_t now, uint32_t remaining = 60000) {
+    version = build;
+    since = now;
+    lifetime = remaining < 60000 ? remaining : 60000;
+  }
   bool consume(uint32_t offer, uint32_t now, bool idle) {
-    if (offer != version || now - since >= 60000) version = 0;
+    if (offer != version || now - since >= lifetime) version = 0;
     if (!idle || !version) return false;
     version = 0;
     return true;
@@ -107,7 +111,7 @@ void check(bool online, bool busy);
 void install(bool online, bool busy);
 void poll(bool online, bool busy, bool atHome);
 uint32_t offer();
-void remote(uint32_t version);
+void remote(uint32_t version, uint32_t remaining);
 void leave();
 #endif
 }
