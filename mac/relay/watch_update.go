@@ -14,7 +14,7 @@ type watchUpdate struct {
 	offer, pending                 uint32
 	seen, started, shown, deadline time.Time
 	ticket, offeredTicket, spent   uint64
-	sent, received, fast           bool
+	sent, received, fast, woke     bool
 	result, state                  string
 	wake                           chan struct{}
 }
@@ -54,7 +54,7 @@ func (u *watchUpdate) finish(result string) {
 }
 
 func (u *watchUpdate) timeout() {
-	if u.sent {
+	if u.sent || u.woke {
 		u.finish("watchUnconfirmed")
 	} else {
 		u.finish("watchOffline")
@@ -83,7 +83,15 @@ func (u *watchUpdate) listen(w http.ResponseWriter, r *http.Request) {
 		case <-wake:
 		}
 	}
-	if u.waiting(version, time.Now()) {
+	// A matched wait proves contact, not delivery. A recording or a pending
+	// reply may still keep the watch from asking for the command in time.
+	u.mu.Lock()
+	matched := u.pending == version && !u.received && time.Now().Before(u.deadline) && r.Context().Err() == nil
+	if matched {
+		u.woke = true
+	}
+	u.mu.Unlock()
+	if matched {
 		w.WriteHeader(http.StatusOK)
 	} else {
 		w.WriteHeader(http.StatusNoContent)
@@ -252,6 +260,7 @@ func (u *watchUpdate) display(e event, request uint32, now time.Time) event {
 				u.ticket, u.deadline = u.offeredTicket, now.Add(deliveryWindow)
 			}
 			u.pending, u.sent, u.received, u.result = request, false, false, "watchConnecting"
+			u.woke = false
 			if u.wake != nil {
 				close(u.wake)
 				u.wake = nil

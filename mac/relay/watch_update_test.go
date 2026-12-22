@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -396,5 +397,38 @@ func TestWatchCommandLostPastDeadline(t *testing.T) {
 				t.Fatal("retry blocked")
 			}
 		})
+	}
+}
+
+func TestWatchWakeWithoutDelivery(t *testing.T) {
+	var u watchUpdate
+	start := time.Now()
+	offer := httptest.NewRequest("GET", "/v1/pet", nil)
+	offer.Header.Set("X-Charm-Build", "3")
+	offer.Header.Set("X-Charm-Offer", "4")
+	offer.Header.Set("X-Charm-State", "ready")
+	offer.Header.Set("X-Charm-Ticket", "81")
+	u.report(httptest.NewRecorder(), offer, start)
+	u.display(event{}, 4, start)
+	wait := httptest.NewRequest("GET", "/v1/watch", nil)
+	wait.Header.Set("X-Charm-Offer", "4")
+	w := httptest.NewRecorder()
+	u.listen(w, wait)
+	if w.Code != http.StatusOK || w.Header().Get("X-Charm-Install") != "" {
+		t.Fatal("expected wake only")
+	}
+	now := start.Add(deliveryWindow)
+	if got := u.display(event{}, 0, now); got.WatchUpdate != "watchUnconfirmed" || got.Offer != 4 {
+		t.Fatalf("contact without delivery: %+v", got)
+	}
+	late := httptest.NewRecorder()
+	u.report(late, offer, now)
+	if late.Header().Get("X-Charm-Install") != "" {
+		t.Fatal("expired wake authorized an install")
+	}
+	// A retry must not inherit contact from the previous confirmation.
+	u.display(event{}, 4, now)
+	if got := u.display(event{}, 0, now.Add(deliveryWindow)); got.WatchUpdate != "watchOffline" {
+		t.Fatalf("no contact: %+v", got)
 	}
 }
