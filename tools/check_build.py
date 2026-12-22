@@ -6,6 +6,7 @@ from struct import unpack_from
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = 0x8000
 FONT = 0x10000
+EMOJI = 0x850000
 HISTORY = 0x9a0000
 APP = 0xa10000
 LAYOUT = [
@@ -31,7 +32,7 @@ def check_build(root=ROOT, *, installer=False, build_root=None):
         magic, kind, subtype, start, size, name, flags = unpack_from("<HBBII16sI", table, i * 32)
         if magic != 0x50aa or flags or (kind, subtype, start, size, name.rstrip(b"\0")) != expected:
             raise ValueError(f"Unexpected partition {i}")
-    if not (0 < len(app) <= LAYOUT[4][3] and app[0] == 0xe9 and 16 < len(font) <= LAYOUT[0][3]):
+    if not (0 < len(app) <= LAYOUT[4][3] and app[0] == 0xe9 and 16 < len(font) <= EMOJI - FONT):
         raise ValueError("Invalid application or font size")
     if sha256(font[16:]).digest()[:16] != font[:16] or font[:16] not in app:
         raise ValueError("Font does not match firmware. Clean and rebuild.")

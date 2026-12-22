@@ -182,7 +182,7 @@ func TestRefuseUnsafeWrites(t *testing.T) {
 	if len(dev.writes) != 0 || h.pending() {
 		t.Fatal("unexpected write")
 	}
-	for _, b := range []block{{settingsAt, []byte{1}}, {historyAt, []byte{2}}, {fontAt, make([]byte, historyAt-fontAt+1)}} {
+	for _, b := range []block{{settingsAt, []byte{1}}, {historyAt, []byte{2}}, {fontAt, make([]byte, emojiAt-fontAt+1)}} {
 		if h.save(dev.flash, plan{writes: []block{b}}) == nil {
 			t.Fatal("unprotected settings or history")
 		}

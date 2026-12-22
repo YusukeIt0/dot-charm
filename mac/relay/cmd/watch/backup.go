@@ -28,7 +28,7 @@ func allowed(addr, size int) bool {
 	case appAt:
 		return size <= appSize
 	case fontAt:
-		return size <= historyAt-fontAt
+		return size <= emojiAt-fontAt
 	case selectorAt:
 		return size == selectorSize
 	case tableAt:

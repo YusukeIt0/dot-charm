@@ -75,6 +75,10 @@ func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
+	if r.RequestURI == "/v1/emoji" {
+		serveEmoji(w, r)
+		return
+	}
 	if r.RequestURI == "/v1/inbox" {
 		s.inbox(w, r)
 		return
