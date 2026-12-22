@@ -218,8 +218,9 @@ func (p *publication) start(ln net.Listener, flags byte) {
 	p.service.setCapabilities(flags)
 	server := &http.Server{Handler: p.service, ReadHeaderTimeout: 8 * time.Second, ReadTimeout: 65 * time.Second, WriteTimeout: 90 * time.Second, MaxHeaderBytes: 4096,
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}}
-	// Allow a preconnected watch to finish a recording (up to 30 seconds).
-	server.IdleTimeout = 40 * time.Second
+	// A paired watch can reuse one connection between five-minute Pet checks.
+	// Allow a small margin for the next HEAD without extending active requests.
+	server.IdleTimeout = 5*time.Minute + 10*time.Second
 	done := make(chan struct{})
 	p.server, p.done = server, done
 	go func() { defer close(done); _ = server.Serve(ln) }()

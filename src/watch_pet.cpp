@@ -213,7 +213,8 @@ void poll(uint32_t now, bool online, bool pause, bool home) {
 #endif
     if (r.state == 2 || r.state == 3) failures = 0;
     else if (failures < 5) failures++;
-    nextCheck = now + (r.install ? 500u : r.state == 3 ? 300000u : r.state == 2 ? 1500u : (2000u << failures));
+    nextCheck = now + (r.install ? 500u : r.state == 3 ? watchnet::petIntervalMs :
+                       r.state == 2 ? 1500u : (2000u << failures));
   }
 #ifdef CHARM_WIRELESS
   static wireless::Announce notice;
