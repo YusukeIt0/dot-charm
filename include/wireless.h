@@ -51,6 +51,9 @@ inline bool enoughPower(int percent, bool charging) {
   return percent >= 0 && percent <= 100 && (percent >= 35 || (charging && percent >= 15));
 }
 enum State : uint8_t { Idle, Checking, Available, Current, Charging, Busy, Failed, Installing, Restart, Recovered, Updated };
+inline bool retryScreen(State s, bool fromMac, bool onUpdate, bool idle) {
+  return fromMac && onUpdate && idle && (s == Failed || s == Charging);
+}
 enum BootAction { Continue, Confirm, RollBack };
 inline BootAction startup(bool pending, bool healthy) {
   return !pending ? Continue : healthy ? Confirm : RollBack;
@@ -119,7 +122,8 @@ int progress();
 bool working();
 void check(bool online, bool busy);
 void install(bool online, bool busy);
-void poll(bool online, bool busy, bool atHome);
+bool canRetry(bool onUpdate, bool idle);
+void poll(bool online, bool busy, bool atHome, bool retry);
 uint32_t runningBuild();
 uint32_t offer();
 void remote(uint32_t version, uint32_t remaining, uint64_t ticket);

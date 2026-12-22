@@ -1116,14 +1116,17 @@ void loop() {
   const bool wasInverted = orientation.inverted;
   updateOrientation(now);
   handleInput(now);
-  const bool atHome = ui.screen == Screen::Home && !ui.buttonHeld && !ui.yellowPending &&
-                      !ui.waitForRelease && !M5.Touch.getCount();
+  const bool idle = !ui.buttonHeld && !ui.yellowPending && !ui.waitForRelease && !M5.Touch.getCount();
+  const bool atHome = ui.screen == Screen::Home && idle;
+  bool canInstall = atHome;
 #ifdef CHARM_WIRELESS
   if (before.screen == Screen::Update && ui.screen != Screen::Update) wireless::leave();
   if (ui.screen == Screen::Update && before.screen != Screen::Update &&
       wireless::state() != wireless::Available && wireless::state() != wireless::Recovered)
     wireless::check(connected(), updateBusy());
-  wireless::poll(connected(), updateBusy(), atHome);
+  const bool retry = wireless::canRetry(ui.screen == Screen::Update, idle);
+  canInstall = atHome || retry;
+  wireless::poll(connected(), updateBusy(), atHome, retry);
   if (wireless::state() == wireless::Installing) ui.screen = Screen::Update;
 #endif
   const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasPressed() &&
@@ -1167,7 +1170,7 @@ void loop() {
 #ifdef CHARM_WIRELESS
                  wireless::working() ||
 #endif
-                 voice::active(voice::state()) || ui.screen == Screen::Level, atHome);
+                 voice::active(voice::state()) || ui.screen == Screen::Level, canInstall);
   const auto previousVoice = voice::state();
   if (voice::poll()) {
     if (voice::state() == voice::Waiting) waitingSince = now;

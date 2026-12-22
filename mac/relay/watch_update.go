@@ -157,6 +157,18 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 	switch {
 	case build == u.pending && u.sent:
 		u.finish("watchUpdated")
+	case u.sent && u.fast && !u.received && ticket != 0 && ticket == u.ticket &&
+		next == u.pending && !now.Before(u.deadline):
+		// The ticket survives only when the install response was lost.
+		// Never replay it after expiry, even if this is a retry of a failed install.
+		switch state {
+		case "charge":
+			u.finish("watchCharge")
+		case "busy":
+			u.finish("watchBusy")
+		default:
+			u.finish("watchFailed")
+		}
 	case u.expired(now):
 		u.timeout()
 	case u.sent:

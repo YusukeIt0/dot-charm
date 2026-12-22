@@ -261,6 +261,7 @@ void remote(uint32_t version, uint32_t remaining, uint64_t ticket) {
 }
 void check(bool online, bool busy) {
   if (!enabled || working()) return;
+  installTicket = 0;
   nextCheck = millis() + 12u * 3600u * 1000u;
   if (!online || time(nullptr) < 1704067200) status = Failed;
   else if (busy) status = Busy;
@@ -280,9 +281,12 @@ static void startInstall(bool online, bool busy, uint64_t ticket) {
 void install(bool online, bool busy) {
   if (status == Available) startInstall(online, busy, 0);
 }
-void poll(bool online, bool busy, bool atHome) {
+bool canRetry(bool onUpdate, bool idle) {
+  return retryScreen(state(), installTicket != 0, onUpdate, idle);
+}
+void poll(bool online, bool busy, bool atHome, bool retry) {
   if (!enabled) return;
-  if (requested.consume(offer(), millis(), atHome && online && !busy)) startInstall(true, false, requestTicket);
+  if (requested.consume(offer(), millis(), (atHome || retry) && online && !busy)) startInstall(true, false, requestTicket);
   if (status == Restart) {
     static const uint32_t ready = millis();
     if (millis() - ready >= 1400) ESP.restart();

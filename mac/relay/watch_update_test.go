@@ -339,3 +339,49 @@ func TestDiscardedWatchCommand(t *testing.T) {
 		t.Fatal("new confirmation not delivered")
 	}
 }
+
+func TestWatchCommandLostPastDeadline(t *testing.T) {
+	for _, state := range []string{"ready", "failed", "charge"} {
+		t.Run(state, func(t *testing.T) {
+			var u watchUpdate
+			now := time.Now()
+			report := func(state string) string {
+				t.Helper()
+				r := httptest.NewRequest("GET", "/v1/pet", nil)
+				r.Header.Set("X-Charm-Build", "3")
+				r.Header.Set("X-Charm-Offer", "4")
+				r.Header.Set("X-Charm-State", state)
+				r.Header.Set("X-Charm-Ticket", "200")
+				w := httptest.NewRecorder()
+				u.report(w, r, now)
+				return w.Header().Get("X-Charm-Install")
+			}
+			report("ready")
+			u.display(event{}, 4, now)
+			if report("ready") != "4" {
+				t.Fatal("delivery")
+			}
+			now = now.Add(deliveryWindow + time.Second)
+			if report(state) != "" {
+				t.Fatal("expired response replayed")
+			}
+			want := "watchFailed"
+			if state == "charge" {
+				want = "watchCharge"
+			}
+			if e := u.display(event{}, 0, now); e.WatchUpdate != want || e.Offer != 4 {
+				t.Fatalf("status %v", e)
+			}
+			if state == "charge" {
+				state = "ready"
+			}
+			if report(state) != "" {
+				t.Fatal("new consent missing")
+			}
+			u.display(event{}, 4, now)
+			if report(state) != "4" {
+				t.Fatal("retry blocked")
+			}
+		})
+	}
+}

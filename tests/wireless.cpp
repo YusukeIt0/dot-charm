@@ -36,6 +36,12 @@ int main() {
   assert(!firstRecovery(notes) && !firstRecovery(notes) && notes.writes == 1);
   newTrial(notes);
   assert(firstRecovery(notes) && !firstRecovery(notes) && notes.writes == 3);
+  assert(retryScreen(Failed, true, true, true));
+  assert(retryScreen(Charging, true, true, true));
+  assert(!retryScreen(Failed, false, true, true));
+  assert(!retryScreen(Charging, true, true, false));
+  assert(!retryScreen(Failed, true, false, true));
+  assert(!retryScreen(Available, true, true, true));
   Request request;
   request.receive(2, 10);
   assert(!request.consume(2, 20, false));
