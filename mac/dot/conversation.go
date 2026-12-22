@@ -123,7 +123,7 @@ func (b *bridge) ask(session, text string) (*question, error) {
 		"data": object{"request_id": q.id, "include_pet": false, "message": text}}
 	// Do not hold the state lock during network I/O. A reply can arrive
 	// before the webhook acknowledgement, or the owner can disconnect.
-	if err = b.deliver(&dest, id, payload, "", 1); err != nil {
+	if err = b.deliver(&dest, id, payload, "", q); err != nil {
 		outcome := b.update(func(s *state) error {
 			if b.chat.session != session {
 				return rejected
