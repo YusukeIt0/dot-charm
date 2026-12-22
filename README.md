@@ -180,6 +180,8 @@ python tools/check_build.py && python -m esptool --chip esp32s3 --port "$PORT" -
 
 For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. Verify `charm: history=ready` after migration and another restart. In the conversation view, `voice_display_ms` measures the time from button release through the first draw with the recognized question. Starting a new recording clears the previous timing. The USB console reports the operation, last network phase, HTTP status (zero if unavailable) and elapsed milliseconds. The phases distinguish connection setup, a reported TLS handshake or certificate error, request headers, audio upload, waiting for the response and completion. A timeout without a TLS error does not identify which relay failed. The report also includes the elapsed milliseconds to start and finish writing audio and a count of displayed turns. It omits SSIDs, credentials, audio and conversation content.
 
+For a C152 cold-start check, disconnect USB, power off, then turn the watch on and check that the clock is visible. Reconnect without resetting. The periodic `charm: reset=` line reports the ESP reset reason, whether the display expander responded (`ioe_ready`) and time spent waiting (`ioe_wait_ms`). The watch stops starting new probes after two seconds and hands the bus back to M5Unified. A ready report alone cannot confirm a lit panel.
+
 ## License
 
 Copyright 2026 YusukeIt0
