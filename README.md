@@ -41,7 +41,7 @@ The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplif
 
 ## Conversation history
 
-A small mint dot on the clock means a message arrived. Press blue to read it. A follow-up quotes the original question. A new message from Dot appears on its own. Receiving either leaves the microphone and the green light off.
+A steady mint ring around the clock means you have unread messages. Press blue to read them. The ring disappears when you reach the latest message. A follow-up quotes the original question. A new message from Dot appears on its own. Receiving either leaves the microphone and the green light off.
 
 Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. A new watch starts empty.
 

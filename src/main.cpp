@@ -966,7 +966,7 @@ void draw(uint32_t now) {
     case Screen::Home: {
       companion(311, 290, pose);
       drawStatus(now);
-      if (unread) frame.fillCircle(center + 100, 258, 7, mint);
+      if (unread) frame.fillArc(center, center, 225, 223, 0, 360, mint);
       tm local = {};
       clockSet = device::localTime(local);
       if (clockSet) {
