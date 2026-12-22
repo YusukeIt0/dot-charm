@@ -50,14 +50,28 @@ inline bool safeSlot(uint32_t active, uint32_t target, uint32_t capacity) {
 inline bool enoughPower(int percent, bool charging) {
   return percent >= 0 && percent <= 100 && (percent >= 35 || (charging && percent >= 15));
 }
-enum State : uint8_t { Idle, Checking, Available, Current, Charging, Busy, Failed, Installing, Restart, Recovered };
+enum State : uint8_t { Idle, Checking, Available, Current, Charging, Busy, Failed, Installing, Restart, Recovered, Updated };
+inline bool retryScreen(State s, bool fromMac, bool onUpdate, bool idle) {
+  return fromMac && onUpdate && idle && (s == Failed || s == Charging);
+}
 enum BootAction { Continue, Confirm, RollBack };
 inline BootAction startup(bool pending, bool healthy) {
   return !pending ? Continue : healthy ? Confirm : RollBack;
 }
 
-// Only the main loop handles delivery and starts an install. Expire a request
-// rather than interrupt an active session or apply it to another release.
+// The bootloader keeps the rejected slot marked invalid across restarts.
+// Record one notice per trial without touching any user preference.
+template<class Store>
+bool firstRecovery(Store& notes) {
+  return !notes.getBool("reported", false) && notes.putBool("reported", true);
+}
+
+template<class Store>
+void newTrial(Store& notes) {
+  if (notes.getBool("reported", false)) notes.remove("reported");
+}
+
+// Never defer a command until after the wearer finishes using the watch.
 struct Request {
   uint32_t version = 0, since = 0, lifetime = 0;
   void receive(uint32_t build, uint32_t now, uint32_t remaining = 60000) {
@@ -65,12 +79,25 @@ struct Request {
     since = now;
     lifetime = remaining < 60000 ? remaining : 60000;
   }
+  bool pending() const { return version != 0; }
   bool consume(uint32_t offer, uint32_t now, bool idle) {
-    if (offer != version || now - since >= lifetime) version = 0;
-    if (!idle || !version) return false;
+    const bool start = idle && version && offer == version && now - since < lifetime;
     version = 0;
-    return true;
+    return start;
   }
+};
+
+// While an offer exists, keep retry delays short enough for another
+// delivery attempt. A successful paired request immediately clears backoff.
+struct ListenSchedule {
+  uint32_t next = 0;
+  unsigned errors = 0;
+  void reset(uint32_t now) { errors = 0; next = now; }
+  void failed(uint32_t now) {
+    if (errors < 3) ++errors;
+    next = now + (1000u << errors);
+  }
+  bool due(uint32_t now) const { return int32_t(now - next) >= 0; }
 };
 
 struct Announce {
@@ -109,9 +136,13 @@ int progress();
 bool working();
 void check(bool online, bool busy);
 void install(bool online, bool busy);
-void poll(bool online, bool busy, bool atHome);
+bool canRetry(bool onUpdate, bool idle);
+void poll(bool online, bool busy, bool atHome, bool retry);
+uint32_t runningBuild();
 uint32_t offer();
-void remote(uint32_t version, uint32_t remaining);
+bool remote(uint32_t version, uint32_t remaining, uint64_t ticket);
+const char* contact(bool home);
+int message(const char* stage, uint32_t version, uint64_t ticket);
 void leave();
 #endif
 }

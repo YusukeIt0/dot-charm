@@ -174,6 +174,10 @@ func observe(ctx context.Context, node localNode, refresh <-chan struct{}, out *
 		delay := 2 * time.Second
 		if next.State == "ready" {
 			delay = 4 * time.Second
+			switch next.WatchUpdate {
+			case "watchConnecting", "watchUpdating", "watchRestarting":
+				delay = time.Second
+			}
 		}
 		if next.State == "offline" {
 			delay = 15 * time.Second

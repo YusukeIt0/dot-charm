@@ -680,44 +680,75 @@ void drawUpdate() {
   using namespace wireless;
   const auto& text = wireless::copy[ui.language];
   auto s = state();
-  displayedOffer = s == Available ? offer() : 0;
+  const bool offline = !connected() && s != Updated && s != Recovered && s != Current;
+  displayedOffer = s == Available && !offline ? offer() : 0;
   if (s == Installing || s == Restart) {
-    char value[8];
-    snprintf(value, sizeof(value), "%d%%", progress());
+    const bool restart = s == Restart;
+    const int done = progress();
     frame.fillArc(center, 160, 78, 69, 0, 360, gray);
-    if (progress()) frame.fillArc(center, 160, 78, 69, 0, 3.6f * progress(), 0x335f);
-    textLine(value, center, 160, 36);
-    textLine(text.installing, center, 285, 30);
+    if (restart) {
+      frame.fillArc(center, 160, 78, 69, 270, 558, 0x335f);
+      frame.fillArc(center, 160, 27, 22, 310, 590, TFT_WHITE);
+      frame.fillSmoothRoundRect(center - 3, 130, 6, 33, 3, TFT_WHITE);
+    } else {
+      char value[8];
+      snprintf(value, sizeof(value), "%d%%", done);
+      if (done) frame.fillArc(center, 160, 78, 69, 270, 270 + 3.6f * done, 0x335f);
+      textLine(value, center, 160, 36);
+    }
+    textLine(restart ? text.restarting : text.installing, center, 285, 30);
     textLine(text.power, center, 330, 21, pale);
     return;
   }
-  frame.drawCircle(center, 105, 29, 0x335f);
-  settingsIcon(Screen::Update, center, 105);
-  textLine(text.title, center, 176, 29);
-  const char* detail = s == Available ? text.found : s == Current ? text.current :
-    s == Checking ? text.check : s == Charging ? text.charge : s == Busy ? text.busy :
-    s == Recovered ? text.recovered : !connected() ? labels[ui.language][Offline].text : text.error;
-  textLine(detail, center, 224, 22, pale, TFT_BLACK, 398);
-  if (s == Recovered) textLine(text.kept, center, 278, 20, pale);
-  else if (s != Checking && s != Current) {
-    frame.fillSmoothRoundRect(83, 267, 300, 58, 29, 0x335f);
-    textLine(s == Available ? text.action : text.retry, center, 296, 25, TFT_WHITE, 0x335f, 268);
+
+  constexpr uint16_t accent = 0x335f;
+  const bool success = s == Updated || s == Current;
+  const bool close = success || s == Recovered;
+  const bool problem = !success && (offline || s == Charging || s == Failed || s == Recovered || s == Busy);
+  if (success) {
+    frame.fillArc(center, 141, 40, 35, 0, 360, mint);
+    frame.drawWideLine(center-17, 141, center-5, 153, 6, mint);
+    frame.drawWideLine(center-5, 153, center+17, 128, 6, mint);
+    textLine(s == Updated ? text.updated : text.current, center, 232, 32);
+  } else {
+    frame.fillArc(center, 108, 32, 28, 0, 360, accent);
+    if (problem) {
+      frame.fillSmoothRoundRect(center-2, 92, 5, 20, 2, accent);
+      frame.fillSmoothCircle(center, 122, 3, accent);
+    } else settingsIcon(Screen::Update, center, 108);
+    const char* title = offline ? text.offline : s == Recovered ? text.recovered :
+      s == Charging ? text.charge : s == Failed ? text.error : s == Busy ? text.busy : text.title;
+    const char* detail = offline ? text.network : s == Recovered ? text.kept :
+      s == Charging ? text.chargeHint : s == Failed ? text.errorHint :
+      s == Available ? text.found : s == Checking ? text.check : "";
+    textLine(title, center, 177, 29, TFT_WHITE, TFT_BLACK, 395);
+    textLine(detail, center, 224, 22, pale, TFT_BLACK, 390);
   }
-  label(Back, center, 372, mint);
+  if (s != Checking || offline) {
+    const auto bg = close ? gray : accent;
+    const int y = success ? 325 : 298;
+    const char* action = close ? text.close : offline ? text.wifi : s == Available ? text.action : text.retry;
+    frame.fillSmoothRoundRect(83, y - 30, 300, 60, 30, bg);
+    textLine(action, center, y, 25, TFT_WHITE, bg, 268);
+  }
+  if (!close) label(Back, center, 372, mint);
 }
 #endif
 
 void tapPanel(int x, int y) {
 #ifdef CHARM_WIRELESS
   if (ui.screen == Screen::Update) {
-    auto s = wireless::state();
+    const auto s = wireless::state();
     if (s == wireless::Installing || s == wireless::Restart) return;
-    if (abs(x - center) < 112 && abs(y - 372) < 30) ui.screen = Screen::Settings;
-    else if (abs(x - center) < 150 && abs(y - 296) < 29) {
-      if (s == wireless::Available) {
-        if (pressedOffer && pressedOffer == wireless::offer()) wireless::install(connected(), updateBusy());
-      }
-      else if (s != wireless::Current && s != wireless::Recovered) wireless::check(connected(), updateBusy());
+    if (s == wireless::Updated || s == wireless::Current || s == wireless::Recovered) {
+      if (abs(x - center) < 150 && abs(y - (s == wireless::Recovered ? 298 : 325)) < 30)
+        ui.screen = s == wireless::Current ? Screen::Settings : Screen::Home;
+    } else if (abs(x - center) < 112 && abs(y - 372) < 30) ui.screen = Screen::Settings;
+    else if (abs(x - center) < 150 && abs(y - 298) < 30) {
+      if (!connected()) ui.screen = Screen::WiFi;
+      else if (s == wireless::Available) {
+        if (pressedOffer && pressedOffer == wireless::offer()) wireless::install(true, updateBusy());
+      } else if (s != wireless::Checking) wireless::check(true, updateBusy());
     }
     return;
   }
@@ -1063,6 +1094,10 @@ void setup() {
 #ifdef CHARM_WIRELESS
   wireless::booted(validProfile && persistent && device::history() && M5.Touch.isEnabled() &&
                    (watchpet::paired() || !wireless::profile.credentials.host[0]));
+  if (wireless::state() == wireless::Updated || wireless::state() == wireless::Recovered) {
+    ui.screen = Screen::Update;
+    redraw = true;
+  }
 #endif
 }
 
@@ -1081,13 +1116,17 @@ void loop() {
   const bool wasInverted = orientation.inverted;
   updateOrientation(now);
   handleInput(now);
+  const bool idle = !ui.buttonHeld && !ui.yellowPending && !ui.waitForRelease && !M5.Touch.getCount();
+  const bool atHome = ui.screen == Screen::Home && idle;
+  bool canInstall = atHome;
 #ifdef CHARM_WIRELESS
   if (before.screen == Screen::Update && ui.screen != Screen::Update) wireless::leave();
   if (ui.screen == Screen::Update && before.screen != Screen::Update &&
       wireless::state() != wireless::Available && wireless::state() != wireless::Recovered)
     wireless::check(connected(), updateBusy());
-  wireless::poll(connected(), updateBusy(), ui.screen == Screen::Home && !ui.buttonHeld &&
-                  !ui.yellowPending && !M5.Touch.getCount());
+  const bool retry = wireless::canRetry(ui.screen == Screen::Update, idle);
+  canInstall = atHome || retry;
+  wireless::poll(connected(), updateBusy(), atHome, retry);
   if (wireless::state() == wireless::Installing) ui.screen = Screen::Update;
 #endif
   const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasPressed() &&
@@ -1131,7 +1170,7 @@ void loop() {
 #ifdef CHARM_WIRELESS
                  wireless::working() ||
 #endif
-                 voice::active(voice::state()) || ui.screen == Screen::Level);
+                 voice::active(voice::state()) || ui.screen == Screen::Level, canInstall);
   const auto previousVoice = voice::state();
   if (voice::poll()) {
     if (voice::state() == voice::Waiting) waitingSince = now;

@@ -42,7 +42,13 @@ enum PetDelivery: String, Decodable {
 
 enum WatchContact: String, Decodable { case unknown, recent, silent }
 
-enum WatchUpdate: String, Decodable { case watchUpdating, watchUpdated, watchUnconfirmed }
+enum WatchUpdate: String, Decodable, CaseIterable {
+    case watchConnecting, watchUpdating, watchRestarting, watchUpdated, watchUnconfirmed
+    case watchOffline, watchBusy, watchCharge, watchFailed, watchCurrent
+
+    var active: Bool { self == .watchConnecting || self == .watchUpdating || self == .watchRestarting }
+    var retry: Bool { self == .watchOffline || self == .watchFailed }
+}
 
 struct Update: Decodable {
     var offer: UInt32?
@@ -151,7 +157,7 @@ final class Connection: ObservableObject {
         guard build > 0, stage == .ready, watchContact == .recent, watchOffer == build,
               let input, process?.isRunning == true else { return }
         watchOffer = nil
-        watchUpdate = .watchUpdating
+        watchUpdate = .watchConnecting
         do { try input.fileHandleForWriting.write(contentsOf: Data("install-watch \(build)\n".utf8)) }
         catch { watchUpdate = .watchUnconfirmed }
     }
@@ -205,7 +211,8 @@ final class Connection: ObservableObject {
         }
         watchContact = update.state == .ready ? update.watch ?? .unknown : .unknown
         watchOffer = watchContact == .recent ? update.offer : nil
-        watchUpdate = update.state == .ready && (watchContact == .recent || update.watchUpdate == .watchUpdating) ? update.watchUpdate : nil
+        let keepResult = update.watchUpdate.map { $0.active || $0 == .watchUnconfirmed || $0 == .watchOffline } ?? false
+        watchUpdate = update.state == .ready && (watchContact == .recent || keepResult) ? update.watchUpdate : nil
         percent = max(0, min(100, update.percent ?? 0))
         petDelivery = update.state == .ready ? update.pet : nil
         if stage != update.state { waitingForBrowser = false }

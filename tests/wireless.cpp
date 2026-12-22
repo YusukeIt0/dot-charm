@@ -22,9 +22,31 @@ int main() {
   using namespace wireless;
   assert(startup(false, false) == Continue && startup(false, true) == Continue);
   assert(startup(true, false) == RollBack && startup(true, true) == Confirm);
+  struct Notes {
+    bool reported = false;
+    unsigned writes = 0;
+    bool getBool(const char*, bool) { return reported; }
+    size_t putBool(const char*, bool value) { reported = value; ++writes; return 1; }
+    void remove(const char*) { reported = false; ++writes; }
+  } notes;
+  newTrial(notes);
+  assert(notes.writes == 0);
+  assert(firstRecovery(notes));
+  // Two restarts with the same invalid slot both open the clock.
+  assert(!firstRecovery(notes) && !firstRecovery(notes) && notes.writes == 1);
+  newTrial(notes);
+  assert(firstRecovery(notes) && !firstRecovery(notes) && notes.writes == 3);
+  assert(retryScreen(Failed, true, true, true));
+  assert(retryScreen(Charging, true, true, true));
+  assert(!retryScreen(Failed, false, true, true));
+  assert(!retryScreen(Charging, true, true, false));
+  assert(!retryScreen(Failed, true, false, true));
+  assert(!retryScreen(Available, true, true, true));
   Request request;
   request.receive(2, 10);
   assert(!request.consume(2, 20, false));
+  assert(!request.consume(2, 3500, true));
+  request.receive(2, 3400);
   assert(request.consume(2, 3500, true));
   assert(!request.consume(2, 3501, true));
   request.receive(2, 5000);
@@ -38,6 +60,26 @@ int main() {
   request.receive(2, 0xffffff00, 512);
   assert(request.consume(2, 0, true));
   assert(!request.consume(2, 1, true));
+  ListenSchedule listener;
+  uint32_t now = 0xfffff000;
+  for (int i = 0; i < 5; ++i) {
+    listener.failed(now);
+    assert(!listener.due(now) && listener.due(now + 8000));
+    now += 8000;
+  }
+  now -= 7900;
+  assert(!listener.due(now));
+  listener.reset(now); // Successful paired contact, then immediate approval.
+  assert(listener.due(now));
+  listener.failed(now);
+  assert(listener.due(now + 2000));
+  // An install response and wake can arrive during the same poll.
+  request.receive(4, now, 19000);
+  const bool wake = true;
+  const bool startFetch = !request.pending() && wake;
+  assert(!startFetch);
+  assert(request.consume(4, now + 1, !startFetch));
+  assert(!request.pending() && !request.consume(4, now + 2, true));
   Announce notice;
   unsigned calls = 0, due = 300;
   for (unsigned t = 0; t < 3600; ++t) {
