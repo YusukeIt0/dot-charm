@@ -68,6 +68,46 @@ func TestWatchQuestion(t *testing.T) {
 	}
 }
 
+func TestConcurrentRepliesAcceptOneAnswer(t *testing.T) {
+	f := fake(t)
+	f.subscribe()
+	f.expect("check-pet", "awaiting_reply")
+	if f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}) != nil {
+		t.Fatal("confirmation")
+	}
+	q, err := f.ask(f.chat.session, "Test question")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			<-start
+			results <- f.respond(answer{ID: q.id, Text: "OK"})
+		}()
+	}
+	close(start)
+	counts := make(map[error]int)
+	for range 2 {
+		select {
+		case err := <-results:
+			counts[err]++
+		case <-time.After(4 * time.Second):
+			t.Fatal("reply blocked")
+		}
+	}
+	if counts[nil] != 1 || counts[rejected] != 1 {
+		t.Fatal("expected one success and one rejection", counts)
+	}
+	if len(q.result) != 1 || <-q.result != "OK" {
+		t.Fatal("expected exactly one accepted answer")
+	}
+	if next, err := f.ask(f.chat.session, "Test question"); err != nil || next.id == q.id {
+		t.Fatal("expected a new question", err)
+	}
+}
+
 func TestSpokenRoundTrip(t *testing.T) {
 	f := fake(t)
 	f.now = time.Now

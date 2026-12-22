@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -25,8 +26,9 @@ type bridge struct {
 	http *http.Client
 	now  func() time.Time
 
-	// Access only under the same lock as the subscription. Keep only the
-	// converted pixels, in memory for this helper and this subscriber.
+	// update holds mu for in-memory state and the directory flock for
+	// subscription changes shared with other processes, in that order.
+	mu       sync.Mutex
 	owner    string
 	atlas    []byte
 	chat     conversation
@@ -55,6 +57,8 @@ func randomID() string { return rand.Text() + rand.Text() }
 
 // Keep one atomic, owner-only record per Mac user and private tunnel.
 func (b *bridge) update(change func(*state) error) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if e := os.MkdirAll(b.dir, 0700); e != nil {
 		return rejected
 	}
