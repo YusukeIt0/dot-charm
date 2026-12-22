@@ -166,6 +166,7 @@ void fetch(void*) {
 
 bool fetching() { return busy; }
 bool paired() { return replies != nullptr; }
+const uint8_t* identity() { return paired() ? owner : nullptr; }
 unsigned status() { return lastStatus; }
 const uint16_t* pixels() { return reinterpret_cast<const uint16_t*>(current.data); }
 

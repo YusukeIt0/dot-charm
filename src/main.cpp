@@ -10,6 +10,8 @@
 #include "conversation.h"
 #include "watch_history.h"
 #include "watch_inbox.h"
+#include "watch_emoji.h"
+#include "emoji_cache.h"
 #include "watch_pet.h"
 #include "wireless.h"
 #ifdef CHARM_WIRELESS
@@ -105,10 +107,20 @@ bool startTypeface() {
 }
 
 enum class Alignment { Center, Left, Right, Key };
+bool paintEmoji(const char* text, size_t bytes, int x, int y, int px, uint16_t bg) {
+  auto pixels = emoji::lookup(text, bytes);
+  if (!pixels) return false;
+  emoji::paint(pixels, px, bg, [&](int c, int r, uint16_t color) {
+    frame.drawPixel(x+c, y+r, color);
+  });
+  return true;
+}
+
 void textLine(const char *text, int x, int y, int pixels = 30, uint16_t fg = TFT_WHITE,
-              uint16_t bg = TFT_BLACK, int limit = 340, int locale = -1, Alignment align = Alignment::Center) {
+              uint16_t bg = TFT_BLACK, int limit = 340, int locale = -1, Alignment align = Alignment::Center,
+              bool conversation = false) {
   if (locale < 0) locale = ui.language;
-  auto line = typeface.measure(text, locale, pixels, limit);
+  auto line = typeface.measure(text, locale, pixels, limit, conversation);
   uint16_t shades[16];
   for (int i = 1; i < 16; ++i) shades[i] = mix565(fg, bg, i);
   if (align == Alignment::Key) y = charm::Typeface::keyCenterY(line, y);
@@ -118,7 +130,7 @@ void textLine(const char *text, int x, int y, int pixels = 30, uint16_t fg = TFT
   if (right) x -= (line.width + 1) / 2;
   typeface.paint(text, locale, line, x, y, [&](int col, int row, int level) {
     if (col >= left && col < left + limit) frame.drawPixel(col, row, shades[level]);
-  });
+  }, conversation ? paintEmoji : nullptr, bg);
 }
 
 void label(int index, int x, int y, uint16_t fg = TFT_WHITE, uint16_t bg = TFT_BLACK,
@@ -338,13 +350,16 @@ void drawConversation(uint32_t now) {
       const char* p = b.quote;
       while (*p && *p != '\n' && *p != '\r' && p - b.quote < 90) {
         const char* end = p;
-        charm::nextChar(end);
+        const size_t n = Typeface::emojiBytes(p);
+        if (n) end += n;
+        else charm::nextChar(end);
+        if (end - b.quote > 90) break;
         memcpy(excerpt, b.quote, end - b.quote);
-        if (typeface.measure(excerpt, ui.language, 19, 0).width > 216) break;
+        if (typeface.measure(excerpt, ui.language, 19, 0, true).width > 216) break;
         p = end;
       }
       strcpy(excerpt + (p - b.quote), *p ? "…" : "");
-      textLine(excerpt, x+25, y+23, 19, pale, bg, 240, ui.language, Alignment::Left);
+      textLine(excerpt, x+25, y+23, 19, pale, bg, 240, ui.language, Alignment::Left, true);
       y += 32;
     }
     int first = std::max(0, (chatTop - y - 10) / chat->pitch);
@@ -354,7 +369,7 @@ void drawConversation(uint32_t now) {
       char line[Conversation::lineBytes + 1];
       chat->line(b, j, line);
       textLine(line, x + 16, cy, chat->pixels, answer ? TFT_WHITE : ink, bg,
-               b.width - 32, ui.language, Alignment::Left);
+               b.width - 32, ui.language, Alignment::Left, true);
     }
   }
   frame.clearClipRect();
@@ -1145,6 +1160,7 @@ void setup() {
   }
   device::begin(persistent ? &prefs : nullptr);
   watchpet::begin();
+  emoji::begin();
   // Mount once before the first clock frame, including after an update.
   if (const auto* history = device::history())
     unread = history->newestUnread(persistent ? prefs.getUInt("readThrough", 0) : 0);
@@ -1256,6 +1272,7 @@ void loop() {
     if (ui.screen == Screen::Conversation) openConversation(true);
     redraw = true;
   }
+  if (emoji::poll(now, connected(), pauseInbox || voice::active(voice::state()))) redraw = true;
   watchlight::set(voice::lightFor(voice::state(), voice::isRecording()));
   if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());
   // A full transfer stalls input polling. Static menus only need a frame

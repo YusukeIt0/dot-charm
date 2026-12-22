@@ -141,19 +141,36 @@ struct Conversation {
       int advance = 0;
       while (*p) {
         const char* end = p;
-        uint32_t cp = nextChar(end);
-        if (cp == '\n') { p = end; break; }
-        const char* after = end;
-        unsigned variant = *after ? selector(nextChar(after)) : 0;
-        if (variant) end = after;
-        unsigned id = font.lookup(cp, locale, variant);
-        Glyph glyph;
-        if (!font.load(id ? id : font.lookup(0x25a1, locale), glyph)) return false;
-        if (end - start > lineBytes || (advance + glyph.advance) * pixels > textWidth * int(em)) {
-          if (space && cp < 128) p = space;
+        const size_t emoji = Typeface::emojiBytes(p);
+        uint32_t cp = 0;
+        int step = em;
+        if (emoji) {
+          end += emoji;
+          // Some inputs attach VS16 even to an emoji-default character.
+          // Keep that selector in the original line but out of the image key.
+          const char* after = end;
+          if (*after && nextChar(after) == 0xfe0f) end = after;
+        } else {
+          cp = nextChar(end);
+          if (cp == '\n') { p = end; break; }
+          if (selector(cp)) {
+            if (end - start > lineBytes) break;
+            p = end;
+            continue;
+          }
+          const char* after = end;
+          unsigned variant = *after ? selector(nextChar(after)) : 0;
+          if (variant) end = after;
+          unsigned id = font.lookup(cp, locale, variant);
+          Glyph glyph;
+          if (!font.load(id ? id : font.lookup(0x25a1, locale), glyph)) return false;
+          step = glyph.advance;
+        }
+        if (end - start > lineBytes || (advance + step) * pixels > textWidth * int(em)) {
+          if (space && !emoji && cp < 128) p = space;
           break;
         }
-        advance += glyph.advance;
+        advance += step;
         p = end;
         if (cp == ' ') space = p;
       }

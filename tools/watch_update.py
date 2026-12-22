@@ -14,6 +14,8 @@ TABLE = "434ddb245ea9e513539e7733fffd545cf35cf9e34e6c5739ff6f8014a17bdb4e"
 def verify(folder, runtime):
     app = (folder / "firmware.bin").read_bytes()
     font = (runtime / "font.bin").read_bytes()
+    if len(font) > 0x850000 - 0x10000:
+        raise ValueError("Font overlaps emoji storage")
     atlas = (runtime / "atlas.bin").read_bytes()
     if sha256((folder / "bootloader.bin").read_bytes()).hexdigest() != LOADER or \
             sha256((folder / "partitions.bin").read_bytes()).hexdigest() != TABLE:

@@ -108,6 +108,12 @@ For an independent message authorized for this watch, use only the `connection_i
 
 The watch must check in once during the current connection. Then the Mac queues up to 32 pending messages in memory for up to 30 minutes, including while the watch is offline. The same connection retains up to 256 message receipts for 30 minutes and rejects new sends at capacity. Reconnecting Dot, quitting the app or ending the subscription clears pending messages. Mac acceptance does not confirm that anyone saw the message. The watch acknowledges after saving and recognizes a repeated delivery from its local history.
 
+## Emoji in messages
+
+Build the network helper on macOS with cgo enabled. The paired watch requests missing emoji via a separate authenticated `POST /v1/emoji`. Voice and inbox responses keep their original byte format. Older clients can exchange text. A watch stops asking an unsupported Mac until reconnect.
+
+A batch has at most eight distinct UTF-8 sequences. Each request entry is a one-byte length and the sequence, with no surrounding text. The response echoes each entry in order followed by a one-byte flag. Zero means the Mac could not render a single matching color glyph. One is followed by a 34 × 34 tile of premultiplied little-endian RGB565 and one alpha byte per pixel. No emoji artwork or conversations are logged or written to disk by this endpoint.
+
 ## Update Pet
 
 Change the Pet in your connected Dot first. In the Mac app choose **Settings → Update Pet → Update Pet**. Cancel leaves the watch alone. Keep the Mac running and the watch on Wi-Fi. You can go back home while the watch is offline. Open **Update Pet** again to check progress.

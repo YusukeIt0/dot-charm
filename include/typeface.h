@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <cstring>
 #include "charm_font.h"
+#include "emoji_sequence.h"
 
 namespace charm {
 // Read a scalar without consuming a following valid character on malformed input.
@@ -95,16 +96,26 @@ class Typeface {
     return ptr + sizeof(info);
   }
 
-  Line measure(const char *text, unsigned locale, int size, int limit) {
+  // Used by wrapping, measuring and painting. Emoji occupy one em even
+  // while offline, so fetching an image cannot move the scroll position.
+  static size_t emojiBytes(const char* p) {
+    return charmEmojiLength(p, CHARM_EMOJI_BYTES + 3);
+  }
+  using EmojiPainter = bool (*)(const char*, size_t, int, int, int, uint16_t);
+
+  Line measure(const char *text, unsigned locale, int size, int limit, bool inlineEmoji = false) {
     int left = 0, top = 0, right = 0, bottom = 0;
-    bool empty = true;
-    visit(text, locale, [&](int x, const Glyph &g, const uint8_t *) {
+    bool empty = true, firstText = true;
+    visit(text, locale, inlineEmoji, [&](int x, const Glyph &g, const uint8_t *, const char* emoji, size_t) {
       if (!g.width || !g.height) return;
       int l = x + g.left, t = -g.top;
       left = empty ? l : std::min(left, l);
-      top = empty ? t : std::min(top, t);
       right = std::max(right, l + g.width);
-      bottom = empty ? t + g.height : std::max(bottom, t + g.height);
+      if (!emoji) {
+        top = firstText ? t : std::min(top, t);
+        bottom = firstText ? t + g.height : std::max(bottom, t + g.height);
+        firstText = false;
+      }
       empty = false;
     });
     Line line;
@@ -125,14 +136,28 @@ class Typeface {
 
   // Place an ink-centered line. Use the same advances for measuring and painting.
   template<class Pixel>
-  void paint(const char *text, unsigned locale, Line line, int cx, int cy, Pixel pixel) {
-    visit(text, locale, [&](int x, const Glyph &g, const uint8_t *alpha) {
+  void paint(const char *text, unsigned locale, Line line, int cx, int cy, Pixel pixel,
+             EmojiPainter draw = nullptr, uint16_t background = 0) {
+    visit(text, locale, draw != nullptr, [&](int x, Glyph g, const uint8_t *alpha,
+                                             const char* emoji, size_t bytes) {
+      if (emoji) {
+        int left = cx - line.width / 2 + scaled(x - line.left, line.size);
+        if (draw(emoji, bytes, left, cy - line.size / 2, line.size, background)) return;
+        // Preserve readable keycap digits and symbols offline. Even when
+        // only a square is available, the complete sequence keeps one cell.
+        const char* base = emoji;
+        const unsigned id = lookup(nextChar(base), locale);
+        alpha = load(id ? id : lookup(0x25a1, locale), g);
+        if (!alpha) return;
+        g.left = (int(em) - g.width) / 2;
+      }
       if (!g.width || !g.height) return;
       const int x0 = x + g.left - line.left, y0 = -g.top - line.top;
       int dx = scaled(x0, line.size), dy = scaled(y0, line.size);
-      int w = std::max(1, scaled(x0 + g.width, line.size) - dx);
-      int h = std::max(1, scaled(y0 + g.height, line.size) - dy);
-      const int startX = cx - line.width / 2 + dx, startY = cy - line.height / 2 + dy;
+      int w = std::max(1, emoji ? scaled(g.width, line.size) : scaled(x0 + g.width, line.size) - dx);
+      int h = std::max(1, emoji ? scaled(g.height, line.size) : scaled(y0 + g.height, line.size) - dy);
+      const int startX = cx - line.width / 2 + dx;
+      const int startY = emoji ? cy - h / 2 : cy - line.height / 2 + dy;
       // Interpolate the four coverage levels when rendering another size.
       for (int row = 0; row < h; ++row) {
         int v = std::max(0, (2 * row + 1) * g.height * 8 / h - 8);
@@ -180,9 +205,18 @@ class Typeface {
     return 0;
   }
   template<class Visitor>
-  void visit(const char *text, unsigned locale, Visitor fn) {
+  void visit(const char *text, unsigned locale, bool inlineEmoji, Visitor fn) {
     int x = 0;
     while (*text) {
+      if (inlineEmoji) {
+        const size_t bytes = emojiBytes(text);
+        if (bytes) {
+          fn(x, Glyph{em, em, 0, 0, em}, nullptr, text, bytes);
+          x += em;
+          text += bytes;
+          continue;
+        }
+      }
       uint32_t cp = nextChar(text);
       if (selector(cp)) continue;
       const char *ahead = text;
@@ -193,7 +227,7 @@ class Typeface {
       Glyph g;
       const uint8_t *alpha = load(id, g);
       if (!alpha) continue;
-      fn(x, g, alpha);
+      fn(x, g, alpha, nullptr, 0);
       x += g.advance;
     }
   }

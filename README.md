@@ -51,6 +51,12 @@ A dedicated 192 KiB partition stores question and reply pairs, messages from Dot
 
 The history is local to this watch. Anyone holding an unlocked watch can read it. Automatic removal of older exchanges does not guarantee physical erasure of flash cells.
 
+### Color emoji
+
+The watch saves the original text first. When it needs an emoji, it asks the paired Mac for that sequence alone. The Mac uses its system emoji face. No extra font or account is required. Update both apps for color. Either update order preserves the text. Reconnect the watch after updating an older Mac if an image is still missing.
+
+A cached emoji can be read offline. A square marks a missing or unsupported image. Support depends on the Mac's system version. The watch keeps up to 320 distinct images for the current pairing in separate flash space. If every slot is needed by saved messages, additional images use temporary memory and may need the Mac again after a restart. The watch keeps the conversation and does not fetch the surrounding text.
+
 ## Wi-Fi
 
 Open Settings → Wi-Fi. The list shows known networks in range first, followed by up to 36 other names from the passive scan. The current connection is green. Out-of-range entries appear in gray at the end. Use the arrows to move three names at a time or **Rescan** to refresh the list.
@@ -140,7 +146,7 @@ pio run -e stopwatch
 python tools/check_build.py
 ```
 
-The build converts every glyph to a 34 px, four-level coverage mask. Each group of 32 glyphs is compressed independently. The watch caches decoded groups in PSRAM and scales them for labels, keys, the clock and other text. All locales share the same file. The build derives regional glyph substitutions and variation sequences from the source font. The renderer maps one Unicode scalar at a time, with support for variation selectors. It does not perform general complex-script shaping. Unsupported characters display as an outline square without changing the source text.
+The build converts every glyph to a 34 px, four-level coverage mask. Each group of 32 glyphs is compressed independently. The watch caches decoded groups in PSRAM and scales them for labels, keys, the clock and other text. All locales share the same file. The build derives regional glyph substitutions and variation sequences from the source font. Outside recognized emoji sequences in conversations, the renderer maps one Unicode scalar at a time, with support for variation selectors. It does not perform general complex-script shaping. Unsupported characters display as an outline square without changing the source text.
 
 The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet can be 1536 × 1872 or 1536 × 2288. Both formats use eight columns of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
 
@@ -174,6 +180,8 @@ Inspect the specific board, flash capacity, security state, existing table and c
 
 The two Pet cache slots occupy 0xe00000 through 0xffffff. The USB installer checks that this area is unused before adding the partition. The device downloads a new image into the inactive slot and verifies it before marking it complete. Use the Mac installer for a paired watch. A standalone build has no pairing credentials.
 
+The last 336 sectors of the typeface partition, `[0x850000, 0x9a0000)`, are reserved for pairing-specific emoji. The Noto file must end before that region. The cache ignores unknown, incomplete, corrupt or foreign sectors. A full cache never evicts an image used by retained history. Changing pairing prevents reuse of old images and may reduce available capacity.
+
 The table reserves `0x9a0000` through `0x9cffff` for history in the unused tail of the former font area. The application and settings offsets are unchanged. Verify the installed table and the old and new font sizes before switching. Stop if the old font overlaps this range, if its contents cannot be accounted for or if any existing settings cannot be retained. Keep the preceding table with the previous application for rollback. When the installed font already matches, only the application and table need replacement, in that order. Verify both before restarting. Never erase the settings or a previously initialized history partition.
 
 For subsequent updates on a watch **already migrated to this exact layout**, verify the connected device and its current table first. With esptool 5 and the correct serial port in `PORT`, install both payloads in a single operation. This leaves the table, bootloader and settings intact. Do not use this command for an original watch or a previous layout.
@@ -193,3 +201,5 @@ Copyright 2026 YusukeIt0
 Dot charm's original code and documentation are licensed under the [Apache License, Version 2.0](LICENSE).
 
 Third-party libraries and data retain their own licenses. Noto Sans CJK and the compressed font generated by the build are covered by the [SIL Open Font License 1.1](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE). If you distribute a firmware image, check the licenses of its dependencies and make sure you have permission to share any custom artwork it contains.
+
+The emoji matcher uses [Unicode 17 emoji data](https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt) under the [Unicode License](mac/Resources/Unicode-LICENSE.txt). Regenerate the lookup table with `python tools/emoji_table.py /path/to/emoji-test.txt > include/emoji_table.h` using the pinned input. The product contains no system emoji font or pre-rendered emoji collection.

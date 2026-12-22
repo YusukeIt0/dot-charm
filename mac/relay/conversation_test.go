@@ -13,6 +13,7 @@ import (
 	"net/http/httptrace"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -36,6 +37,13 @@ func watchDialogue(t *testing.T, compact bool) {
 		t.Fatal(e)
 	}
 	defer ln.Close()
+	answer := "何をしよう？"
+	if compact {
+		// At the byte limit, the reply must retain the original framing for
+		// watches with or without a separate emoji client.
+		const prefix = "日中 any 🇯🇵👩‍💻👍🏽"
+		answer = prefix + strings.Repeat("x", 16384-len(prefix))
+	}
 	var calls atomic.Int32
 	s.voice.recognize = func(_ context.Context, b []byte) (string, error) {
 		if len(b) != 32000 {
@@ -61,7 +69,7 @@ func watchDialogue(t *testing.T, compact bool) {
 			return
 		}
 		<-permit
-		json.NewEncoder(c).Encode("何をしよう？")
+		json.NewEncoder(c).Encode(answer)
 	}()
 	request := func(method, tag string, size int, paired bool) (int, string) {
 		contentType := "application/octet-stream"
@@ -121,7 +129,7 @@ func watchDialogue(t *testing.T, compact bool) {
 	}
 	wait(202, "こんにちは")
 	close(permit)
-	wait(200, "こんにちは\x00何をしよう？")
+	wait(200, "こんにちは\x00"+answer)
 	if calls.Load() != 1 {
 		t.Fatal("duplicate")
 	}
