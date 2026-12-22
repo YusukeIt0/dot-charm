@@ -126,7 +126,7 @@ func TestInboxValidationAndSession(t *testing.T) {
 	if _, e := f.collect(firstWatch, "", 0); e == nil {
 		t.Fatal("disconnected read")
 	}
-	if f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}) != nil {
+	if _, err := f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}); err != nil {
 		t.Fatal("reconnect")
 	}
 	if body, e := f.collect([32]byte{8}, "", 0); e != nil || body != "" {

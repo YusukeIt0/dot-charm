@@ -23,7 +23,7 @@ var messageID = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 func sendCatalog() object {
 	return object{"name": sendTool,
-		"description": "Send a permitted follow-up or an independent message to the paired watch. For a follow-up within 30 minutes of reply_to_charm include that question's request_id. Only for an independent message use connection_id from the current successful connection check instead. Never replace a rejected answer with a new message. Respect sharing permissions and the intended destination. No commands, credentials or duplicate notifications. Generate a fresh lowercase UUID message_id per message. Retry only with identical fields. Acceptance means queued on the Mac.",
+		"description": "Send a permitted follow-up or an independent message to the paired watch. For a follow-up within 30 minutes of reply_to_charm include that question's request_id. For an independent message use connection_id from the current successful check. If missing after a restart, use request_charm_connection once and wait for confirmation before sending. Never replace a rejected answer with a new message. Respect sharing permissions and the intended destination. No commands, credentials or duplicate notifications. Generate a fresh lowercase UUID message_id per message. Retry only with identical fields. Acceptance means queued on the Mac.",
 		"inputSchema": schema(object{
 			"message_id":    object{"type": "string", "format": "uuid"},
 			"request_id":    object{"type": "string", "minLength": 1},
