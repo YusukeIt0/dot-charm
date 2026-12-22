@@ -143,16 +143,19 @@ class Typeface {
       if (emoji) {
         int left = cx - line.width / 2 + scaled(x - line.left, line.size);
         if (draw(emoji, bytes, left, cy - line.size / 2, line.size, background)) return;
-        // One placeholder for the complete sequence, including joined families.
-        alpha = load(lookup(0x25a1, locale), g);
+        // Preserve readable keycap digits and symbols offline. Even when
+        // only a square is available, the complete sequence keeps one cell.
+        const char* base = emoji;
+        const unsigned id = lookup(nextChar(base), locale);
+        alpha = load(id ? id : lookup(0x25a1, locale), g);
         if (!alpha) return;
         g.left = (int(em) - g.width) / 2;
       }
       if (!g.width || !g.height) return;
       const int x0 = x + g.left - line.left, y0 = -g.top - line.top;
       int dx = scaled(x0, line.size), dy = scaled(y0, line.size);
-      int w = std::max(1, scaled(x0 + g.width, line.size) - dx);
-      int h = std::max(1, scaled(y0 + g.height, line.size) - dy);
+      int w = std::max(1, emoji ? scaled(g.width, line.size) : scaled(x0 + g.width, line.size) - dx);
+      int h = std::max(1, emoji ? scaled(g.height, line.size) : scaled(y0 + g.height, line.size) - dy);
       const int startX = cx - line.width / 2 + dx;
       const int startY = emoji ? cy - h / 2 : cy - line.height / 2 + dy;
       // Interpolate the four coverage levels when rendering another size.

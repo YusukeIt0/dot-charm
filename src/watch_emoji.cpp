@@ -1,5 +1,5 @@
 #include "watch_emoji.h"
-#include "emoji_cache.h"
+#include "emoji_scan.h"
 #include "typeface.h"
 #include "watch_history.h"
 #include "watch_pet.h"
@@ -85,7 +85,8 @@ struct State {
   Batch pending;
   Transfer transfer;
   QueueHandle_t ready;
-  uint32_t next, sequence;
+  uint32_t next;
+  Scan scan;
   unsigned failures;
   bool busy, wasOnline, unsupported, stale;
 
@@ -110,31 +111,6 @@ struct State {
     pending.add(key);
     return nullptr;
   }
-  void scan(const char* text, bool protect) {
-    while (*text) {
-      size_t length = charm::Typeface::emojiBytes(text);
-      if (!length) { charm::nextChar(text); continue; }
-      Key key = {};
-      key.length = length;
-      memcpy(key.text,text,length);
-      if (protect) index.pin(key);
-      else find(key, false);
-      text += length;
-    }
-  }
-  void history(const charm::History& h, bool protect) {
-    if (protect) index.unpin();
-    for (size_t off = 0; off < h.bytes();) {
-      auto t = h.at(off);
-      if (protect || t.header.sequence > sequence) {
-        if (t.header.example == charm::inboxTag) scan(t.question+charm::prefixBytes, protect);
-        else if (!t.header.example) scan(t.question, protect);
-        if (!t.header.example || t.header.example == charm::inboxTag) scan(t.answer, protect);
-      }
-      off += t.bytes();
-    }
-    if (!protect) sequence = h.latestSequence();
-  }
   bool finish(uint32_t now, const charm::History& h) {
     busy = false;
     auto& req = transfer.request;
@@ -157,7 +133,11 @@ struct State {
       if (writable) {
         size_t free = 0;
         for (auto& e : index.entries) if (e.kind == Index::Free) ++free;
-        if (free < req.count || index.count + req.count > capacity) history(h,true);
+        if (free < req.count || index.count + req.count > capacity) {
+          index.unpin();
+          Scan all = {};
+          all.resume(h, [&](const Key& k) { index.pin(k); return true; });
+        }
       }
       for (size_t i=0; i<req.count; ++i) {
         const Key& k = req.keys[i];
@@ -195,7 +175,7 @@ void begin() {
   s->ready = xQueueCreate(1,sizeof(uint8_t));
   if (!s->ready) { free(s); return; }
   s->writable = s->flash.locate() && s->index.open(s->flash,owner);
-  if (device::history()) s->sequence = device::history()->latestSequence();
+  if (device::history()) s->scan.complete = device::history()->latestSequence();
   state = s;
 }
 
@@ -221,9 +201,14 @@ bool poll(uint32_t now, bool online, bool paused) {
   if (paused) return false;
   uint8_t done;
   if (s.busy && xQueueReceive(s.ready, &done, 0) == pdTRUE) return s.finish(now,*h);
-  if (s.sequence != h->latestSequence()) s.history(*h,false);
-  if (!online || s.busy || s.unsupported || !s.pending.count ||
+  if (!online || s.busy || s.unsupported ||
       int32_t(now-s.next) < 0 || time(nullptr) < 1704067200) return false;
+  s.scan.resume(*h, [&](const Key& key) {
+    if (s.pending.count == batchSize) return false;
+    s.find(key, false);
+    return true;
+  });
+  if (!s.pending.count) return false;
   s.transfer.request = s.pending;
   s.stale = false;
   if (xTaskCreate(fetch, "charm-emoji", 16384, nullptr, 1, nullptr) == pdPASS) {

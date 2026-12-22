@@ -146,6 +146,21 @@ static bool tile(const char* s,size_t n,int,int,int px,uint16_t) {
   return true;
 }
 
+static bool offline(const char*,size_t,int,int,int,uint16_t) { return false; }
+
+static std::vector<int> mask(Typeface& f, const char* s, bool emoji, int size) {
+  auto line = f.measure(s,0,size,0,emoji);
+  if (emoji) assert(line.width == size);
+  std::vector<int> pixels;
+  int origin = 0;
+  f.paint(s,0,line,0,0,[&](int x,int y,int v) {
+    if (pixels.empty()) origin=y*128+x;
+    pixels.push_back((y*128+x-origin)*16+v);
+  },emoji ? offline : nullptr);
+  assert(!pixels.empty());
+  return pixels;
+}
+
 static void layout() {
   std::ifstream file(".runtime/font.bin", std::ios::binary);
   std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), {});
@@ -155,6 +170,12 @@ static void layout() {
     uLongf len=cap;
     return uncompress(out,&len,in,n)==Z_OK?size_t(len):size_t(0);
   }));
+  for (int px : {26,30,34}) {
+    for (const auto& pair : {std::make_pair("1️⃣","1"),std::make_pair("©️","©"),
+                             std::make_pair("☀️","☀"),std::make_pair("👨‍👩‍👧‍👦","□")}) {
+      assert(mask(f,pair.first,true,px)==mask(f,pair.second,false,px));
+    }
+  }
   for (auto loc:{0,4,1}) for (int size=0;size<3;++size) for (auto s:examples) {
     std::string pre;
     for (int i=0;i<23;++i) {

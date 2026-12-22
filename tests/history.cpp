@@ -1,5 +1,6 @@
 #include "dialogues.h"
 #include "conversation.h"
+#include "emoji_scan.h"
 #include "voice_copy.h"
 #include <cassert>
 #include <cstdio>
@@ -188,7 +189,31 @@ void inboxHistory(Typeface& font) {
   assert(receive(independent) == Admission::Retry);
 }
 
+void idleEmojiBatches() {
+  MemoryStore store;
+  History h;
+  assert(h.restore(store));
+  assert(h.append(store,"😊","☀️🐰👍❤️🎉🍣🥺🇯🇵👍🏽👩‍💻👨‍👩‍👧‍👦😊",42));
+  emoji::Scan scan = {};
+  std::vector<emoji::Key> saved;
+  for (unsigned i=0;i<2;++i) {
+    emoji::Batch batch = {};
+    scan.resume(h,[&](const emoji::Key& k) {
+      if (batch.count == emoji::batchSize) return false;
+      for (auto& previous : saved) if (previous.same(k)) return true;
+      assert(batch.add(k));
+      return true;
+    });
+    assert(batch.count == (i == 0 ? 8 : 4));
+    assert(scan.complete == (i == 0 ? 0 : h.latestSequence()));
+    for (size_t j=0;j<batch.count;++j) saved.push_back(batch.keys[j]);
+  }
+  assert(saved.size()==12);
+  scan.resume(h,[](const emoji::Key&) {assert(false); return false;});
+}
+
 void layout() {
+  idleEmojiBatches();
   std::ifstream file(".runtime/font.bin", std::ios::binary);
   std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), {});
   std::vector<uint8_t> cache(Typeface::cacheBytes);
