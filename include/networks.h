@@ -95,14 +95,33 @@ struct AccessPoint {
   bool open = false, supported = false, visible = false;
 };
 
+// Connected scans can take longer than the Arduino polling timeout. Only
+// inspect the cached records after the driver's completion event.
+constexpr int scanPending = -1, scanFailed = -2;
+// Called only when there is no active scan. Allow a stopped scan's final
+// event to drain, but do not require one after the radio has been shut down.
+inline bool canStartScan(int reported, uint32_t now, uint32_t stoppedAt) {
+  return reported != scanPending || now - stoppedAt >= 1000u;
+}
+
+template<class ReadCount>
+int scanCount(int reported, uint32_t elapsed, ReadCount read) {
+  if (reported == scanPending) return elapsed < 10000 ? scanPending : scanFailed;
+  if (reported < 0) return scanFailed;
+  int count = read();
+  return count == reported ? count : scanFailed;
+}
+
 // Keep a slot for every known SSID even in a crowded scan. The menu has no
 // credentials. Resolve selections by name, never by a changing history index.
 struct NetworkScan {
   static constexpr int otherLimit = 36;
   AccessPoint rows[networkLimit + otherLimit];
   int count = 0, known = 0, cursor = 0;
+  bool failed = false;
 
   void start(const NetworkHistory& history) {
+    failed = false;
     cursor = 0;
     count = known = history.count();
     for (int i = 0; i < known; ++i) {

@@ -138,6 +138,31 @@ void boundaries() {
   assert(history.restore(storage.bytes, storage.length) && history.count() == 0);
 }
 
+void scanTiming() {
+  int reads = 0;
+  auto available = [&] { ++reads; return 13; };
+  assert(scanCount(scanPending, 4404, available) == scanPending);
+  assert(scanCount(scanPending, 5194, available) == scanPending);
+  assert(scanCount(scanPending, 10000, available) == scanFailed);
+  assert(scanCount(scanFailed, 3100, available) == scanFailed);
+  assert(reads == 0);
+  assert(scanCount(13, 5195, available) == 13 && reads == 1);
+  assert(scanCount(0, 3515, [] { return 0; }) == 0);
+  assert(scanCount(13, 3515, [] { return 0; }) == scanFailed);
+  assert(scanCount(13, 3515, [] { return -1; }) == scanFailed);
+
+  // A timed-out scan can lose its final event when Wi-Fi powers down.
+  // A manual retry and the background reconnect must both recover.
+  const uint32_t stoppedAt = 10000;
+  assert(!canStartScan(scanPending, 10001, stoppedAt));
+  assert(canStartScan(0, 10001, stoppedAt));
+  assert(canStartScan(scanFailed, 10001, stoppedAt));
+  assert(canStartScan(scanPending, 11000, stoppedAt));
+  assert(canStartScan(scanPending, 60000, stoppedAt));
+  assert(!canStartScan(scanPending, 0, UINT32_MAX - 500));
+  assert(canStartScan(scanPending, 500, UINT32_MAX - 500));
+}
+
 void selection() {
   NetworkHistory history;
   Storage storage;
@@ -175,5 +200,6 @@ int main() {
   migration();
   invalidStorage();
   boundaries();
+  scanTiming();
   selection();
 }

@@ -51,6 +51,8 @@ The history is local to this watch. Anyone holding an unlocked watch can read it
 
 Open Settings → Wi-Fi. The list shows known networks in range first, followed by up to 36 other names from the passive scan. The current connection is green. Out-of-range entries appear in gray at the end. Use the arrows to move three names at a time or **Rescan** to refresh the list.
 
+You can rescan while connected. If **Scan failed** appears, the watch still lists your saved networks. Tap **Rescan** to try again.
+
 Select a known network and tap **Join** to switch without retyping its password. Use **Password** to enter a replacement if the old one stops working. To remove one entry, select it, tap **Forget** and confirm. This also works out of range. Removing a different network leaves the current connection alone.
 
 Joining a new open network requires an explicit **Join** tap. For personal WPA2/WPA3 networks, enter 8–63 printable ASCII characters. Touch a letter to preview it at the top of the screen. Slide across the seven-column keyboard to correct the selection, then lift to enter the highlighted character. Slide out of the character grid before releasing to cancel. The left arrow at the top returns to network selection.

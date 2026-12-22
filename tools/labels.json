@@ -15,7 +15,7 @@
     "マイクを確認",
     "検索中…",
     "見つかりません",
-    "表示のみ",
+    "検索失敗",
     "戻る",
     "時刻未設定"
   ],
@@ -35,7 +35,7 @@
     "Mic unavailable",
     "Scanning…",
     "No networks",
-    "Scan only",
+    "Scan failed",
     "Back",
     "Time not set"
   ],
@@ -55,7 +55,7 @@
     "마이크 확인",
     "검색 중…",
     "네트워크 없음",
-    "검색만 가능",
+    "검색 실패",
     "뒤로",
     "시간 미설정"
   ],
@@ -75,7 +75,7 @@
     "請檢查麥克風",
     "搜尋中…",
     "找不到網路",
-    "僅供檢視",
+    "搜尋失敗",
     "返回",
     "尚未設定時間"
   ],
@@ -95,7 +95,7 @@
     "请检查麦克风",
     "搜索中…",
     "未找到网络",
-    "仅供查看",
+    "搜索失败",
     "返回",
     "时间未设置"
   ],
@@ -115,7 +115,7 @@
     "Micro indisponible",
     "Recherche…",
     "Aucun réseau",
-    "Lecture seule",
+    "Échec du scan",
     "Retour",
     "Heure non réglée"
   ],
@@ -135,7 +135,7 @@
     "Kein Mikrofon",
     "Suche…",
     "Kein Netzwerk",
-    "Nur Anzeige",
+    "Suche fehlgeschlagen",
     "Zurück",
     "Uhrzeit fehlt"
   ],
@@ -155,7 +155,7 @@
     "Microfono assente",
     "Ricerca…",
     "Nessuna rete",
-    "Sola lettura",
+    "Ricerca fallita",
     "Indietro",
     "Ora non impostata"
   ],
@@ -175,7 +175,7 @@
     "Sin micrófono",
     "Buscando…",
     "No hay redes",
-    "Solo lectura",
+    "Búsqueda fallida",
     "Atrás",
     "Hora sin ajustar"
   ]

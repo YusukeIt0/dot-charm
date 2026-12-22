@@ -3,6 +3,7 @@
 #include "interface.h"
 #include <M5Unified.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <esp_http_client.h>
 #include <esp_sntp.h>
 #include <cJSON.h>
@@ -29,6 +30,8 @@ charm::Network pending;
 charm::NetworkHistory history;
 bool synced = false, scanning = false, showScan = false, tryingSaved = false;
 std::atomic<bool> freshAddress{false};
+std::atomic<int> scanEvent{0};
+uint32_t scanStoppedAt = 0;
 uint32_t joinStart = 0, lastAttempt = 0, lastSync = 0, syncStart = 0, scanStart = 0;
 bool waitingTime = false, waitingZone = false, zoneError = false;
 uint32_t generation = 0;
@@ -205,15 +208,33 @@ void startScan(bool reconnecting) {
   if (reconnecting) lastAttempt = scanStart;
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
-  scanning = WiFi.scanNetworks(true, false, true, 220) == WIFI_SCAN_RUNNING;
   networks.start(history);
+  // The pinned Arduino wrapper leaves home_chan_dwell_time uninitialized.
+  // Keep the passive scan and explicitly return to the connected AP for 30 ms.
+  wifi_scan_config_t config = {};
+  config.scan_type = WIFI_SCAN_TYPE_PASSIVE;
+  config.scan_time.passive = 220;
+  config.home_chan_dwell_time = 30;
+  if (charm::canStartScan(scanEvent.load(), millis(), scanStoppedAt)) {
+    WiFi.scanDelete();
+    scanEvent.store(charm::scanPending);
+    scanning = esp_wifi_scan_start(&config, false) == ESP_OK;
+    if (!scanning) scanEvent.store(charm::scanFailed);
+  }
   found = scanning ? scanningList : networks.count;
+  networks.failed = !scanning;
   if (!scanning) tryingSaved = false;
 }
 
 void finishScan(uint32_t now) {
-  int count = WiFi.scanComplete();
-  if (count == WIFI_SCAN_RUNNING && now - scanStart < 10000) return;
+  const int reported = scanEvent.load();
+  int count = charm::scanCount(reported, now - scanStart, [] { return WiFi.scanComplete(); });
+  if (count == charm::scanPending) return;
+  if (reported == charm::scanPending) {
+    esp_wifi_scan_stop();
+    scanStoppedAt = millis();
+  }
+  networks.failed = count == charm::scanFailed;
   scanning = false;
   for (int i = 0; i < count; ++i) {
     String name = WiFi.SSID(i);
@@ -223,9 +244,11 @@ void finishScan(uint32_t now) {
                      mode == WIFI_AUTH_WPA3_PSK || mode == WIFI_AUTH_WPA2_WPA3_PSK;
     networks.add(name.c_str(), open, supported);
   }
-  WiFi.scanDelete();
+  if (reported != charm::scanPending) WiFi.scanDelete();
   networks.finish();
   found = networks.count;
+  if (showScan && Serial) Serial.printf("charm: scan_ms=%lu results=%d\n",
+      static_cast<unsigned long>(now - scanStart), count);
   if (tryingSaved && showScan) {
     // The user opened the list during a background scan. Hand over the
     // results without racing a manual choice, then resume on exit.
@@ -240,6 +263,11 @@ void begin(Preferences* storage) {
   prefs = storage;
   esp_log_level_set("wifi", ESP_LOG_NONE);
   WiFi.persistent(false);
+  // Arduino has populated the WiFi.SSID cache before calling this listener.
+  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
+    const auto& result = info.wifi_scan_done;
+    scanEvent.store(result.status ? charm::scanFailed : int(result.number));
+  }, ARDUINO_EVENT_WIFI_SCAN_DONE);
   WiFi.onEvent([](arduino_event_id_t) { freshAddress.store(true); }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
   zoneResults = xQueueCreate(1, sizeof(ZoneResult));
   timeResults = xQueueCreate(1, sizeof(time_t));
