@@ -124,11 +124,20 @@ int main() {
   memcpy(bytes+60,bytes+35,20);
   assert(!imageMatches(bytes,sizeof(bytes),marker,build+1));
   static_assert(sizeof(wireless::copy)/sizeof(wireless::copy[0])==9,"locales");
-  for (int i=0;i<5;++i) {
+  assert(charm::SettingsMenu::count(0) == 3 && charm::SettingsMenu::count(1) == 3);
+  for (int row = 0; row < 3; ++row) {
     charm::Interface ui;
-    ui.screen=charm::Screen::Settings;
-    ui.tap(200,charm::SettingsMenu::rowY(i));
-    assert(ui.screen==charm::SettingsMenu::target(i));
-    if (i==4) assert(ui.screen==charm::Screen::Update);
+    ui.screen = charm::Screen::Settings;
+    int y = charm::SettingsMenu::rowY(row);
+    assert(ui.navigateOnPress(200, y));
+    ui.tap(200, y);
+    assert(ui.screen == charm::SettingsMenu::target(0, row) && ui.vibration);
+    if (row == 2) assert(ui.screen == charm::Screen::Update);
+    ui.screen = charm::Screen::Settings;
+    ui.tap(306, 354);
+    assert(ui.navigateOnPress(200, y) == (row != 2));
+    ui.tap(200, y);
+    assert(ui.screen == charm::SettingsMenu::target(1, row));
+    assert(ui.vibration == (row != 2));
   }
 }

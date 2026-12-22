@@ -2,6 +2,11 @@
 #include "typeface.h"
 
 namespace charm {
+constexpr const char* vibrationTitle[] = {
+  "新着のバイブ", "Vibration", "새 메시지 진동", "新訊息震動", "新消息振动",
+  "Vibreur", "Vibration", "Vibrazione", "Vibración"
+};
+
 // Compact values for the date and time row, in tools/prepare.py locale order.
 inline const char* clockMode(unsigned locale, bool automatic) {
   static const char* const modes[][2] = {
@@ -14,6 +19,7 @@ inline const char* clockMode(unsigned locale, bool automatic) {
 
 struct SettingsText {
   static constexpr int left = 120, right = 358, gap = 12;
+  static constexpr int switchX = 348, switchLabelWidth = switchX - 36 - gap - left;
   static constexpr int available = right - left - gap;
   static constexpr int titlePx = 26, valuePx = 24;
   int titleSize = titlePx, valueSize = valuePx, titleWidth, valueWidth;

@@ -20,7 +20,7 @@
 #include "update_copy.h"
 #endif
 #include "watch_voice.h"
-#include "watch_light.h"
+#include "watch_feedback.h"
 #include "watch_transport.h"
 #include "voice_copy.h"
 #include <new>
@@ -62,6 +62,7 @@ charm::Interface ui;
 M5Canvas frame(&M5.Display);
 Preferences prefs;
 bool persistent = false;
+bool vibrationSaveFailed = false;
 bool clockSet = false;
 constexpr uint16_t mint = 0x7f79, pale = 0xe73c, ink = 0x0944, gray = 0x2945;
 constexpr int center = 233;
@@ -212,6 +213,15 @@ void settingsIcon(Screen target, int x, int y) {
     stroke(-6, 0, 0, 6);
     stroke(6, 0, 0, 6);
     stroke(-10, 11, 10, 11);
+  } else if (target == Screen::Settings) {
+    frame.fillRoundRect(x - 6, y - 10, 12, 21, 3, TFT_WHITE);
+    frame.fillRoundRect(x - 4, y - 8, 8, 17, 2, gray);
+    for (int side : {-1, 1}) {
+      stroke(9*side, -6, 10*side, 0);
+      stroke(10*side, 0, 9*side, 6);
+      stroke(13*side, -9, 15*side, 0);
+      stroke(15*side, 0, 13*side, 9);
+    }
   } else if (target == Screen::Size) {
     auto letter = [&](int left, int w, int h) {
       stroke(left, 9, left + w / 2, 9 - h);
@@ -234,18 +244,16 @@ void settingsIcon(Screen target, int x, int y) {
   }
 }
 
+void drawSwitch(int x, int y, bool enabled) {
+  frame.fillRoundRect(x - 36, y - 20, 72, 40, 20, enabled ? mint : 0x632d);
+  frame.fillCircle(x + (enabled ? 16 : -16), y, 16, TFT_WHITE);
+}
+
 void drawSettings(int pose) {
   using Menu = charm::SettingsMenu;
   using Text = charm::SettingsText;
-#ifdef CHARM_WIRELESS
-  companion(48, 71, pose);
-  label(Settings, center, 100);
-  const auto* updateTitle = wireless::copy[ui.language].title;
-#else
-  companion(63, 102, pose);
-  label(Settings, center, 126);
-  const auto* updateTitle = "";
-#endif
+  companion(53, 82, pose);
+  label(vibrationSaveFailed ? SaveFailed : Settings, center, 102);
   const auto& copy = labels[ui.language];
   char ssid[36];
   const char* network = copy[device::link == device::Link::Joining ? Joining : Offline].text;
@@ -253,26 +261,46 @@ void drawSettings(int pose) {
     charm::networkSummary(ssid, device::activeName.c_str(), typeface, ui.language);
     network = *ssid ? ssid : copy[Connected].text;
   }
-  const char* titles[] = {"Wi-Fi", copy[Language].text, copy[TextSize].text, copy[DateTime].text, updateTitle};
-  const char* values[] = {network, copy[Native].text, copy[Small + ui.size].text,
-                          charm::clockMode(ui.language, device::automatic), ""};
-  for (int row = 0; row < Menu::count; ++row) {
+  const auto page = ui.settingsPage;
+  for (int row = 0; row < Menu::count(page); ++row) {
     const int y = Menu::rowY(row);
     const int radius = Menu::pitch / 2 - 5;
     frame.fillSmoothRoundRect(Menu::left, y - radius, Menu::width, 2*radius+1, radius, gray);
-    settingsIcon(Menu::target(row), 95, y);
-    Text fit(typeface, ui.language, titles[row], values[row]);
+    const auto target = Menu::target(page, row);
+    settingsIcon(target, 95, y);
+    const char *title, *value;
+    switch (target) {
+      case Screen::WiFi: title = "Wi-Fi"; value = network; break;
+      case Screen::Clock:
+        title = copy[DateTime].text;
+        value = charm::clockMode(ui.language, device::automatic);
+        break;
+#ifdef CHARM_WIRELESS
+      case Screen::Update: title = wireless::copy[ui.language].title; value = ""; break;
+#endif
+      case Screen::Language: title = copy[Language].text; value = copy[Native].text; break;
+      case Screen::Size: title = copy[TextSize].text; value = copy[Small + ui.size].text; break;
+      case Screen::Settings:
+        textLine(charm::vibrationTitle[ui.language], Text::left, y, Text::titlePx, TFT_WHITE,
+                 gray, Text::switchLabelWidth, -1, Alignment::Left);
+        drawSwitch(Text::switchX, y, ui.vibration);
+        continue;
+      default: continue;
+    }
+    Text fit(typeface, ui.language, title, value);
     // Allow for rounding when textLine converts the measured width back to pixels.
-    textLine(titles[row], Text::left, y, fit.titleSize, TFT_WHITE, gray,
+    textLine(title, Text::left, y, fit.titleSize, TFT_WHITE, gray,
              fit.titleWidth + 1, -1, Alignment::Left);
-    textLine(values[row], Text::right, y, fit.valueSize, pale, gray,
+    textLine(value, Text::right, y, fit.valueSize, pale, gray,
              fit.valueWidth + 1, -1, Alignment::Right);
     frame.drawWideLine(376, y - 5, 381, y, 0.8f, pale);
     frame.drawWideLine(381, y, 376, y + 5, 0.8f, pale);
   }
   const auto& speech = voice::copy[ui.language];
-  textLine(speech.input, center, 408, 17, pale, TFT_BLACK, 205);
-  textLine("Whisper small", center, 430, 18, TFT_WHITE, TFT_BLACK, 182);
+  textLine(page ? "<" : ">", page ? 160 : 306, Menu::pagerY);
+  textLine(page ? "2/2" : "1/2", center, Menu::pagerY, 26, pale);
+  textLine(speech.input, center, 405, 17, pale, TFT_BLACK, 205);
+  textLine("Whisper small", center, 428, 18, TFT_WHITE, TFT_BLACK, 182);
 }
 
 void item(int y, int index, bool selected = false, int locale = -1) {
@@ -642,8 +670,7 @@ void clockField(int y, int caption, const char *value) {
 void drawClock() {
   label(clockError < 0 ? DateTime : clockError, center, 57);
   clockField(125, Automatic, nullptr);
-  frame.fillRoundRect(306, 105, 72, 40, 20, device::automatic ? mint : 0x632d);
-  frame.fillCircle(device::automatic ? 358 : 326, 125, 16, TFT_WHITE);
+  drawSwitch(342, 125, device::automatic);
   tm local = {};
   bool valid = device::localTime(local);
   char clock[12] = "--:--", date[20] = "----/--/--";
@@ -1204,7 +1231,7 @@ void setup() {
   prepareDisplayBus();
   M5.begin(config);
   M5.Mic.end();
-  watchlight::begin();
+  feedback::begin();
   M5.Display.setBrightness(140);
   frame.setPsram(true);
   frame.setColorDepth(16);
@@ -1234,6 +1261,7 @@ void setup() {
       alignment = stored;
     ui.language = prefs.getUChar("language", ui.language) % 9;
     ui.size = prefs.getUChar("size", 1) % 3;
+    ui.loadVibration(prefs);
   }
   device::begin(persistent ? &prefs : nullptr);
   watchpet::begin();
@@ -1267,6 +1295,10 @@ void loop() {
   const bool wasInverted = orientation.inverted;
   updateOrientation(now);
   handleInput(now);
+  if (before.screen != ui.screen || before.settingsPage != ui.settingsPage)
+    vibrationSaveFailed = false;
+  if (ui.vibration != before.vibration)
+    vibrationSaveFailed = !ui.saveVibration(persistent ? &prefs : nullptr, before.vibration);
   const bool idle = !ui.buttonHeld && !ui.yellowPending && !ui.waitForRelease && !M5.Touch.getCount();
   const bool atHome = ui.screen == Screen::Home && idle;
   bool canInstall = atHome;
@@ -1280,6 +1312,8 @@ void loop() {
   wireless::poll(connected(), updateBusy(), atHome, retry);
   if (wireless::state() == wireless::Installing) ui.screen = Screen::Update;
 #endif
+  const bool allowVibration = ui.vibration && !ui.buttonHeld && ui.screen != Screen::Update;
+  if (!allowVibration) feedback::vibration(false);
   const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasPressed() &&
                           (ui.screen == Screen::Settings || before.screen == Screen::Settings);
   if (before.screen == Screen::Level && ui.screen != Screen::Level) {
@@ -1347,6 +1381,7 @@ void loop() {
       ui.screen == Screen::Level || ui.screen == Screen::Update ||
       device::sync == device::Sync::Busy || watchpet::fetching();
   if (inbox::poll(connected(), pauseInbox)) {
+    if (allowVibration) feedback::vibration(true);
     unread = device::history()->latestSequence();
     if (ui.screen == Screen::Conversation) openConversation(true);
     redraw = true;
@@ -1357,13 +1392,14 @@ void loop() {
     redraw = true;
   }
   if (emoji::poll(now, connected(), pauseImages)) redraw = true;
-  watchlight::set(voice::lightFor(voice::state(), voice::isRecording()));
+  feedback::setLight(voice::lightFor(voice::state(), voice::isRecording()));
   if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());
   // A full transfer stalls input polling. Static menus only need a frame
   // when their content or orientation changes.
   const bool staticMenu = ui.screen == Screen::Settings || ui.screen == Screen::Language ||
                           ui.screen == Screen::Size;
-  if (ui.screen != before.screen || ui.page != before.page || redraw || oldCount != device::found ||
+  if (ui.screen != before.screen || ui.page != before.page || ui.settingsPage != before.settingsPage ||
+      redraw || oldCount != device::found ||
       oldLink != device::link || oldSync != device::sync || oldPet != watchpet::pixels() ||
       (!staticMenu && now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u))) {
     draw(now);
