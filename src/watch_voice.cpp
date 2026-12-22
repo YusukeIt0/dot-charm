@@ -7,6 +7,7 @@
 #include "controls.h"
 #include <M5Unified.h>
 #include <atomic>
+#include <new>
 #include <esp_system.h>
 #include <esp_wifi.h>
 #include <time.h>
@@ -15,7 +16,15 @@ namespace voice {
 namespace {
 State stage = Idle;
 bool recording = false, queued = false, stored = false;
-int16_t* pcm = nullptr;
+// A cancelled transfer can finish shutting down after the next recording
+// starts. Its task owns its buffer through the last network write.
+struct Recording {
+  std::atomic<size_t> available{0};
+  std::atomic<bool> listening{false}, stopped{false};
+  bool prepare;
+  int16_t pcm[samples];
+};
+Recording* current = nullptr;
 Capture capture;
 uint32_t poweredAt = 0;
 std::atomic<int> peak{0};
@@ -42,24 +51,24 @@ void forget() {
   dispose(visible.text);
   visible.answer = nullptr;
 }
-void clearPCM() {
-  if (pcm) {
-    charm::clearBytes(pcm, samples * sizeof(int16_t));
-    free(pcm);
-    pcm = nullptr;
-  }
+void clearPCM(Recording* take) {
+  charm::clearBytes(take->pcm, sizeof(take->pcm));
+  take->~Recording();
+  free(take);
 }
 
 // M5Unified calls this on the capture task after releasing the completed
 // block. Queue the next block here, independently of display refresh.
 void captured(void*, void* data, size_t count) {
   if (!capturing.load()) return;
+  auto* pcm = current->pcm;
   if (data != pcm + capture.filled || !capture.complete(count)) {
     dropped = true;
     return;
   }
   if (capture.filled < samples && !M5.Mic.record(pcm + capture.filled, chunk, rate) && capturing.load()) dropped = true;
   if (!capture.filled) return;
+  current->available = capture.filled;
   if (capture.filled == chunk) primed = true;
   int value = 0;
   auto* block = static_cast<int16_t*>(data);
@@ -67,40 +76,7 @@ void captured(void*, void* data, size_t count) {
   peak = value;
 }
 
-// Reconnect once before writing any audio. Once writing starts only a GET
-// can be retried, even when the upload response is lost.
-int exchange(esp_http_client_handle_t& c, const char* path, watchnet::Headers& headers,
-             size_t length, bool shown, bool& uploaded,
-             char*& body, size_t& size, const uint8_t* packed = nullptr) {
-  for (int attempt = 0; ; ++attempt) {
-    headers.phase = "connect";
-    if (!c) c = watchnet::client(path, &headers);
-    if (!c || esp_http_client_set_method(c, length ? HTTP_METHOD_PUT : HTTP_METHOD_GET) != ESP_OK ||
-        esp_http_client_set_header(c, "X-Charm-Wait", shown ? "reply" : "transcript") != ESP_OK)
-      return 0;
-    if (length && esp_http_client_set_header(c, "Content-Type", packed ? "audio/x-charm-rice16-v1" : "application/octet-stream") != ESP_OK)
-      return 0;
-    if (esp_http_client_open(c, length) == ESP_OK) break;
-    if (!length || attempt) return 0;
-    headers.report("open", releasedAt, 0);
-    esp_http_client_cleanup(c);
-    c = nullptr;
-    delay(350);
-  }
-  if (length) {
-    headers.phase = "upload";
-    readyMs = millis() - releasedAt;
-    size_t sent = 0;
-    while (sent < length) {
-      int n = esp_http_client_write(c, (packed ? reinterpret_cast<const char*>(packed) : reinterpret_cast<const char*>(pcm)) + sent,
-                                    std::min<size_t>(4096, length - sent));
-      if (n <= 0) return 0;
-      sent += n;
-    }
-    uploadedMs = millis() - releasedAt;
-    uploaded = true;
-    clearPCM();
-  }
+int receive(esp_http_client_handle_t c, watchnet::Headers& headers, char*& body, size_t& size) {
   headers.phase = "response";
   int n = esp_http_client_fetch_headers(c);
   if (n < 0) return 0;
@@ -123,14 +99,119 @@ int exchange(esp_http_client_handle_t& c, const char* path, watchnet::Headers& h
   return status;
 }
 
+bool writeAll(esp_http_client_handle_t c, const uint8_t* data, size_t size) {
+  while (size) {
+    int n = esp_http_client_write(c, reinterpret_cast<const char*>(data), std::min<size_t>(4096, size));
+    if (n <= 0) return false;
+    data += n;
+    size -= n;
+  }
+  return true;
+}
+
+// Reconnect once before writing any audio. Once writing starts only a GET
+// can be retried, even when the upload response is lost.
+int exchange(esp_http_client_handle_t& c, const char* path, watchnet::Headers& headers,
+             size_t length, bool shown, bool& uploaded,
+             char*& body, size_t& size, const uint8_t* data = nullptr, bool compact = false) {
+  for (int attempt = 0; ; ++attempt) {
+    headers.phase = "connect";
+    if (!c) c = watchnet::client(path, &headers);
+    if (!c || esp_http_client_set_method(c, length ? HTTP_METHOD_PUT : HTTP_METHOD_GET) != ESP_OK ||
+        esp_http_client_set_header(c, "X-Charm-Wait", shown ? "reply" : "transcript") != ESP_OK)
+      return 0;
+    if (length && esp_http_client_set_header(c, "Content-Type", compact ? "audio/x-charm-rice16-v1" : "application/octet-stream") != ESP_OK)
+      return 0;
+    if (esp_http_client_open(c, length) == ESP_OK) break;
+    if (!length || attempt) return 0;
+    headers.report("open", releasedAt, 0);
+    esp_http_client_cleanup(c);
+    c = nullptr;
+    delay(350);
+  }
+  if (length) {
+    headers.phase = "upload";
+    readyMs = millis() - releasedAt;
+    if (!writeAll(c, data, length)) return 0;
+    uploadedMs = millis() - releasedAt;
+    uploaded = true;
+  }
+  return receive(c, headers, body, size);
+}
+
 void post(State state, char* text = nullptr, char* reply = nullptr) {
   Event event{state, text, reply};
   xQueueSend(events, &event, portMAX_DELAY);
 }
 
-// The recording is private until a send decision arrives. A cancelled worker
-// owns only its connection and must never read or clear the next recording.
-void transfer(void* prepare) {
+// The capture callback publishes only immutable, complete microphone blocks.
+// Keep one request open. A cancelled or truncated body never gets a trailer.
+bool overlap(esp_http_client_handle_t& c, watchnet::Headers& headers, Recording& take,
+             Decision& d, bool& uploaded) {
+  const TickType_t tick = pdMS_TO_TICKS(20);
+  while (!take.listening || take.available.load() < rate / 5) {
+    if (xQueueReceive(decision, &d, tick) == pdTRUE) return false;
+  }
+  if (xQueueReceive(decision, &d, 0) == pdTRUE) return false;
+
+  // The HEAD request left Content-Length: 0 on this persistent handle.
+  esp_http_client_delete_header(c, "Content-Length");
+  if (esp_http_client_set_method(c, HTTP_METHOD_PUT) != ESP_OK ||
+      esp_http_client_set_header(c, "Content-Type", "audio/x-charm-rice16-stream-v1") != ESP_OK ||
+      esp_http_client_set_header(c, "X-Charm-Wait", "transcript") != ESP_OK ||
+      esp_http_client_set_header(c, "Trailer", "X-Charm-Send") != ESP_OK ||
+      esp_http_client_open(c, -1) != ESP_OK) {
+    esp_http_client_cleanup(c);
+    c = nullptr;
+    xQueueReceive(decision, &d, portMAX_DELAY);
+    return false;  // No audio written. Use the existing release path.
+  }
+
+  headers.phase = "upload";
+  VoiceChunk frame;
+  bool decided = false;
+  size_t sent = 0, bytes = 0, early = 0;
+  while (true) {
+    if (!decided) decided = xQueueReceive(decision, &d, 0) == pdTRUE;
+    if (decided && !d.send) break;
+    const auto left = take.available.load() - sent;
+    if (decided && !left) {
+      const auto n = frame.commit(sent);
+      if (n && writeAll(c, frame.bytes, n)) {
+        uploadedMs = millis() - d.released;
+        uploaded = true;
+      }
+      break;
+    }
+    if (!decided && left < batch) {
+      decided = xQueueReceive(decision, &d, tick) == pdTRUE;
+      continue;
+    }
+    const auto count = std::min(left, batch);
+    const auto n = frame.encode(take.pcm + sent, count);
+    if (!n || !writeAll(c, frame.bytes, n)) break;
+    sent += count;
+    bytes += n - 7;
+    if (!decided && !take.stopped) early = bytes;
+  }
+  charm::clearBytes(&frame, sizeof(frame));
+  if (!uploaded) {
+    esp_http_client_cleanup(c); // close without the terminating chunk
+    c = nullptr;
+  } else {
+    esp_http_client_delete_header(c, "Transfer-Encoding");
+    esp_http_client_delete_header(c, "Trailer");
+  }
+  if (!decided) xQueueReceive(decision, &d, portMAX_DELAY);
+  if (d.send) bodyBytes = bytes;
+  if (Serial) Serial.printf("charm: net=stream early_bytes=%u committed=%u cancelled=%u\n",
+                            unsigned(early), unsigned(uploaded), unsigned(!d.send));
+  return true; // Never replay a started body.
+}
+
+void transfer(void* arg) {
+  auto* take = static_cast<Recording*>(arg);
+  const bool prepare = take->prepare;
   char path[44] = "/v1/voice/";
   uint8_t random[16];
   esp_fill_random(random, sizeof(random));
@@ -141,7 +222,7 @@ void transfer(void* prepare) {
   const uint32_t started = millis();
   watchnet::Headers headers;
   auto client = watchnet::client(path, &headers);
-  bool send = true;
+  bool send = true, streaming = false, uploaded = false;
   if (prepare) {
     int code = 0;
     // Authenticate while the microphone warms up. No body or audio on HEAD.
@@ -157,26 +238,30 @@ void transfer(void* prepare) {
       headers.compact = false;
     }
     Decision d{};
-    xQueueReceive(decision, &d, portMAX_DELAY);
+    if (code == 204 && headers.stream)
+      streaming = overlap(client, headers, *take, d, uploaded);
+    else
+      xQueueReceive(decision, &d, portMAX_DELAY);
     send = d.send;
     if (send) releasedAt = d.released;
   }
   char* body = nullptr;
   size_t n = 0;
-  bool uploaded = false, shown = false;
+  bool shown = false;
   int code = 0;
-  if (send) {
-    // A positive HEAD on this connection is the only way to opt in.
-    // Never send a second PUT to fall back after a lost response.
-    const size_t raw = capture.filled * sizeof(int16_t);
+  if (send && !streaming) {
+    const auto count = take->available.load();
+    const size_t raw = count * sizeof(int16_t);
     auto* packed = prepare && headers.compact ? static_cast<uint8_t*>(ps_malloc(raw)) : nullptr;
-    size_t length = packed ? packVoice(pcm, capture.filled, packed, raw) : 0;
+    size_t length = packed ? packVoice(take->pcm, count, packed, raw) : 0;
     bodyBytes = length ? length : raw;
-    code = exchange(client, path, headers, bodyBytes.load(), false, uploaded, body, n, length ? packed : nullptr);
-    headers.report("voice", releasedAt, code);
+    const auto* data = length ? packed : reinterpret_cast<const uint8_t*>(take->pcm);
+    code = exchange(client, path, headers, bodyBytes.load(), false, uploaded, body, n, data, length != 0);
     if (packed) { charm::clearBytes(packed, raw); free(packed); }
-    if (!uploaded) clearPCM();
   }
+  clearPCM(take);
+  if (streaming && uploaded) code = receive(client, headers, body, n);
+  if (send) headers.report("voice", releasedAt, code);
   if (restore) esp_wifi_set_ps(previous);
   if (!send) {
     if (client) esp_http_client_cleanup(client);
@@ -214,8 +299,9 @@ void transfer(void* prepare) {
   vTaskDelete(nullptr);
 }
 bool launch(bool prepare) {
+  current->prepare = prepare;
   transportBusy = true;
-  if (xTaskCreate(transfer, "charm-voice", 16384, prepare ? decision : nullptr, 1, nullptr) == pdPASS)
+  if (xTaskCreate(transfer, "charm-voice", 16384, current, 1, nullptr) == pdPASS)
     return true;
   transportBusy = false;
   return false;
@@ -244,8 +330,9 @@ void start(bool online) {
   stage = Microphone;
   if (!events) events = xQueueCreate(2, sizeof(Event));
   if (!events) return;
-  pcm = static_cast<int16_t*>(ps_malloc(samples * sizeof(int16_t)));
-  if (!pcm) return;
+  void* storage = ps_malloc(sizeof(Recording));
+  if (!storage) return;
+  current = new (storage) Recording;
   capture = Capture{};
   primed = false;
   dropped = false;
@@ -253,10 +340,10 @@ void start(bool online) {
   M5.Mic.setBufferReleaseCallback(nullptr, captured);
   capturing = true;
   poweredAt = millis();
-  if (!M5.Mic.begin() || !M5.Mic.record(pcm, chunk, rate)) {
+  if (!M5.Mic.begin() || !M5.Mic.record(current->pcm, chunk, rate)) {
     capturing = false;
     M5.Mic.end();
-    clearPCM();
+    clearPCM(current);
     return;
   }
   recording = true;
@@ -268,6 +355,7 @@ void start(bool online) {
 void finish(bool send, bool timedOut) {
   if (!recording) return;
   const uint32_t released = millis();
+  current->stopped = true;
   capturing = false;
   M5.Mic.end();
   recording = false;
@@ -277,7 +365,7 @@ void finish(bool send, bool timedOut) {
     xQueueOverwrite(decision, &d);
   }
   if (!submit) {
-    clearPCM();
+    if (!preparingConnection) clearPCM(current);
     stage = timedOut ? Limit : !send ? Idle : dropped ? Microphone : NoSpeech;
     return;
   }
@@ -291,13 +379,14 @@ bool poll() {
     const auto next = microphoneState(millis() - poweredAt, primed, dropped);
     if (next == stage) return false;
     if (next == Microphone) finish(false, false);
+    else if (next == Idle) current->listening = true;
     stage = next;
     return true;
   }
   if (queued && !transportBusy && !watchpet::fetching()) {
     queued = false;
     if (!launch(false)) {
-      clearPCM();
+      clearPCM(current);
       stage = Unavailable;
       return true;
     }

@@ -73,6 +73,7 @@ func (s *speech) serve(w http.ResponseWriter, r *http.Request, source images) {
 	// Warm up mutual TLS during recording without submitting or reserving a turn.
 	if r.Method == "HEAD" && r.ContentLength == 0 {
 		w.Header().Set("X-Charm-Audio", voiceFormat)
+		w.Header().Set("X-Charm-Stream", streamFormat)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -80,7 +81,7 @@ func (s *speech) serve(w http.ResponseWriter, r *http.Request, source images) {
 		s.respond(w, r, id, generation)
 		return
 	}
-	if r.Method != "PUT" || len(r.Header.Values("Content-Type")) != 1 || len(r.TransferEncoding) != 0 {
+	if r.Method != "PUT" || len(r.Header.Values("Content-Type")) != 1 {
 		w.WriteHeader(400)
 		return
 	}
