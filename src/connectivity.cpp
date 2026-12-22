@@ -1,4 +1,5 @@
 #include "connectivity.h"
+#include "watch_transport.h"
 #include "zone.h"
 #include "interface.h"
 #include <M5Unified.h>
@@ -268,7 +269,11 @@ void begin(Preferences* storage) {
     const auto& result = info.wifi_scan_done;
     scanEvent.store(result.status ? charm::scanFailed : int(result.number));
   }, ARDUINO_EVENT_WIFI_SCAN_DONE);
-  WiFi.onEvent([](arduino_event_id_t) { freshAddress.store(true); }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
+  WiFi.onEvent([](arduino_event_id_t) {
+    watchnet::networkChanged();
+    freshAddress.store(true);
+  }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
+  WiFi.onEvent([](arduino_event_id_t) { watchnet::networkChanged(); }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   zoneResults = xQueueCreate(1, sizeof(ZoneResult));
   timeResults = xQueueCreate(1, sizeof(time_t));
   setenv("TZ", "UTC0", 1);
