@@ -85,12 +85,19 @@ struct Conversation {
   int count = 0, rows = 0, pixels = 0, pitch = 0, height = 0;
 
   bool build(const History& history, Typeface& font, int locale, int size,
-             const char* question = nullptr, const char* reply = nullptr) {
+             const char* question = nullptr, const char* reply = nullptr,
+             uint32_t pendingAfter = UINT32_MAX) {
     count = rows = height = 0;
     pixels = 26 + size * 4;
     pitch = pixels + 6;
     for (size_t i = 0; i < history.bytes();) {
       Turn t = history.at(i);
+      // Keep the pending question and dots above subsequently received rows,
+      // even if the transcript alone fills the screen.
+      if (question && !reply && t.header.sequence > pendingAfter) {
+        if (!add(question, font, locale, false) || !add(nullptr, font, locale, true)) return false;
+        question = nullptr;
+      }
       // Demo records are never user messages. Leave their flash bytes alone.
       if (t.header.example == inboxTag) {
         const char* context = t.question + prefixBytes;

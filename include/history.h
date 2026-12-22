@@ -81,6 +81,21 @@ class History {
     return t;
   }
 
+  uint32_t latestSequence() const { return ready ? latest : 0; }
+
+  // The journal itself is the source of unread messages. A power cut after
+  // committing a row needs no additional write to restore its indicator.
+  uint32_t newestUnread(uint32_t readThrough) const {
+    uint32_t result = 0;
+    for (size_t i = 0; i < bytes();) {
+      const auto t = at(i);
+      if (t.header.example == inboxTag && t.header.sequence > readThrough)
+        result = t.header.sequence;
+      i += t.bytes();
+    }
+    return result;
+  }
+
   template<class Store>
   bool restore(Store& store) {
     ready = false;

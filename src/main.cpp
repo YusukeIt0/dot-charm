@@ -272,7 +272,8 @@ void item(int y, int index, bool selected = false, int locale = -1) {
 
 charm::Conversation* chat = nullptr;
 charm::Scroll scroll;
-bool chatReady = false, unread = false;
+bool chatReady = false;
+uint32_t unread = 0, pendingAfter = UINT32_MAX;
 uint32_t waitingSince = 0;
 
 void openConversation(bool incoming = false) {
@@ -291,7 +292,7 @@ void openConversation(bool incoming = false) {
     }
   }
   chatReady = history && chat && chat->build(*history, typeface, ui.language, ui.size,
-                                             voice::question(), voice::answer());
+                                             voice::question(), voice::answer(), pendingAfter);
   scroll.layout(chatReady ? chat->height : 0, !incoming, removed);
 }
 
@@ -357,8 +358,7 @@ void drawConversation(uint32_t now) {
     }
   }
   frame.clearClipRect();
-  if (scroll.position == scroll.end()) unread = false;
-  if (unread) frame.fillCircle(center + 76, 58, 5, mint);
+  if (unread && scroll.position != scroll.end()) frame.fillCircle(center + 76, 58, 5, mint);
   if (state != voice::Idle && state != voice::Waiting)
     textLine(message, center, 411, 18, mint, TFT_BLACK, 249);
   if ((scroll.dragging || scroll.velocity) && scroll.end()) {
@@ -971,6 +971,13 @@ void draw(uint32_t now) {
   }
   // Transfer the driver's full aligned surface, including the panel margin.
   frame.pushSprite(0, 0);
+  if (unread && ui.screen == Screen::Conversation && chatReady && chat->count &&
+      scroll.position == scroll.end() && (!voice::active(voice::state()) || voice::question())) {
+    // Persist only when the owner has opened the latest messages. A failed
+    // write leaves the marker recoverable on reboot without rewriting per frame.
+    if (persistent) prefs.putUInt("readThrough", unread);
+    unread = 0;
+  }
 }
 
 int startX = 0, startY = 0;
@@ -1138,9 +1145,10 @@ void setup() {
   }
   device::begin(persistent ? &prefs : nullptr);
   watchpet::begin();
+  // Mount once before the first clock frame, including after an update.
+  if (const auto* history = device::history())
+    unread = history->newestUnread(persistent ? prefs.getUInt("readThrough", 0) : 0);
   draw(millis());
-  // Mount once at startup so a layout problem is visible during USB verification.
-  device::history();
 #ifdef CHARM_WIRELESS
   wireless::booted(validProfile && persistent && device::history() && M5.Touch.isEnabled() &&
                    (watchpet::paired() || !wireless::profile.credentials.host[0]));
@@ -1225,7 +1233,13 @@ void loop() {
   // A scheduled Pet fetch owns teardown and replacement of the shared slot.
   if (!watchpet::fetching()) watchnet::expire();
   if (voice::poll()) {
-    if (voice::state() == voice::Waiting) waitingSince = now;
+    if (voice::state() == voice::Waiting) {
+      waitingSince = now;
+      const auto* history = device::history();
+      pendingAfter = history ? history->latestSequence() : UINT32_MAX;
+    } else {
+      pendingAfter = UINT32_MAX;
+    }
     if (ui.screen == Screen::Level && previousVoice == voice::Preparing && voice::state() == voice::Idle) {
       // Use the same timestamp for the deadline and the first full ring.
       now = millis();
@@ -1234,11 +1248,11 @@ void loop() {
     if (ui.screen == Screen::Conversation) openConversation();
     redraw = true;
   }
-  const bool pauseInbox = voice::active(voice::state()) || ui.screen == Screen::Level ||
-      ui.screen == Screen::Update || device::sync == device::Sync::Busy ||
-      watchpet::fetching() || voice::isRecording();
+  const bool pauseInbox = charm::voiceBlocksInbox(voice::state(), voice::isRecording()) ||
+      ui.screen == Screen::Level || ui.screen == Screen::Update ||
+      device::sync == device::Sync::Busy || watchpet::fetching();
   if (inbox::poll(connected(), pauseInbox)) {
-    unread = true;
+    unread = device::history()->latestSequence();
     if (ui.screen == Screen::Conversation) openConversation(true);
     redraw = true;
   }

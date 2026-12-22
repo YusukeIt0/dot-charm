@@ -33,5 +33,11 @@ inline const char* unpackDelivery(char* data, size_t n) {
   return end + 1;
 }
 
+// Waiting already has a transcript. Its network request can remain open
+// while the independent inbox admits a follow-up to an earlier question.
+inline bool voiceBlocksInbox(voice::State state, bool recording) {
+  return recording || state == voice::Preparing || state == voice::Sending;
+}
+
 enum class Admission { Retry, Stored, Duplicate };
 }  // namespace charm
