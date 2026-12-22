@@ -89,7 +89,7 @@ jobs:
           settings: |
             {"disableAllHooks":true,"permissions":{"allow":["Read(./**)"],"deny":["Read(./.git/**)","Read(//proc/**)","Read(//dev/**)","Read(//tmp/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(~/.config/**)"]}}
           claude_args: >-
-            --model claude-opus-5-5 --max-turns 40 --tools Read --strict-mcp-config
+            --model claude-opus-5-6 --max-turns 40 --tools Read --strict-mcp-config
             --mcp-config '{"mcpServers":{}}'
             --json-schema '{"type":"object","additionalProperties":false,"required":["complete","summary","findings","next_steps","limitations"],"properties":{"complete":{"type":"boolean"},"summary":{"type":"string"},"findings":{"type":"array","maxItems":6,"items":{"type":"object","additionalProperties":false,"required":["severity","title","file","line","trigger","impact","fix","verification"],"properties":{"severity":{"type":"string","enum":["high","medium","low"]},"title":{"type":"string"},"file":{"type":"string"},"line":{"type":"integer","minimum":0},"trigger":{"type":"string"},"impact":{"type":"string"},"fix":{"type":"string"},"verification":{"type":"string"}}}},"next_steps":{"type":"string"},"limitations":{"type":"string"}}}'
           prompt: |

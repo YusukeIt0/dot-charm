@@ -109,7 +109,7 @@ When there are findings, the comment starts with severity counts. **High** cover
 
 All three levels require resolution before merging. An incomplete or failed review also blocks the merge check.
 
-The reviewer uses Claude Opus 5.5 through a separate Claude subscription token. Reviews consume subscription usage. There is no API key fallback. No credentials or review software are required on the watch or in the Mac app.
+Issue reviews, pull request reviews and manual re-reviews use Claude Opus 5.6 through a separate Claude subscription token. Reviews consume subscription usage. There is no API key fallback. No credentials or review software are required on the watch or in the Mac app.
 
 For maintainers, install the private `charmsweeper` GitHub App on this repository only with Issues and Pull requests read/write and no webhook. Use the Mac stopwatch icon from `mac/Icon.swift`. Set the Actions variable `CHARMSWEEPER_CLIENT_ID` and secrets `CHARMSWEEPER_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` using [subscription authentication](https://code.claude.com/docs/en/github-actions). Only the publisher requests a short-lived App token. It requests Pull requests write access only for PRs. The app needs no Contents write access. Keep all credentials out of comments, logs and the checkout.
 
