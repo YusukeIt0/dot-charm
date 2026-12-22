@@ -56,6 +56,18 @@ inline BootAction startup(bool pending, bool healthy) {
   return !pending ? Continue : healthy ? Confirm : RollBack;
 }
 
+// The bootloader keeps the rejected slot marked invalid across restarts.
+// Record one notice per trial without touching any user preference.
+template<class Store>
+bool firstRecovery(Store& notes) {
+  return !notes.getBool("reported", false) && notes.putBool("reported", true);
+}
+
+template<class Store>
+void newTrial(Store& notes) {
+  if (notes.getBool("reported", false)) notes.remove("reported");
+}
+
 // Never defer a command until after the wearer finishes using the watch.
 struct Request {
   uint32_t version = 0, since = 0, lifetime = 0;

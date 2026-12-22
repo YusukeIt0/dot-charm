@@ -22,6 +22,20 @@ int main() {
   using namespace wireless;
   assert(startup(false, false) == Continue && startup(false, true) == Continue);
   assert(startup(true, false) == RollBack && startup(true, true) == Confirm);
+  struct Notes {
+    bool reported = false;
+    unsigned writes = 0;
+    bool getBool(const char*, bool) { return reported; }
+    size_t putBool(const char*, bool value) { reported = value; ++writes; return 1; }
+    void remove(const char*) { reported = false; ++writes; }
+  } notes;
+  newTrial(notes);
+  assert(notes.writes == 0);
+  assert(firstRecovery(notes));
+  // Two restarts with the same invalid slot both open the clock.
+  assert(!firstRecovery(notes) && !firstRecovery(notes) && notes.writes == 1);
+  newTrial(notes);
+  assert(firstRecovery(notes) && !firstRecovery(notes) && notes.writes == 3);
   Request request;
   request.receive(2, 10);
   assert(!request.consume(2, 20, false));

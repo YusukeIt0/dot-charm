@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include "watch_transport.h"
 #include <M5Unified.h>
+#include <Preferences.h>
 #include <atomic>
 #include <esp_http_client.h>
 #include <esp_ota_ops.h>
@@ -125,7 +126,18 @@ State writeImage(uint8_t* data) {
     bool verify(uint8_t* bytes, size_t n) {
       return esp_partition_read(dest, 0, bytes, n) == ESP_OK && digest(bytes, n, selected.hash);
     }
-    bool select() { return esp_ota_set_boot_partition(dest) == ESP_OK; }
+    bool select() {
+      if (esp_ota_set_boot_partition(dest) != ESP_OK) return false;
+      // Rearm only after selecting a verified image, including retries of
+      // the same version in the same slot. Never erase the invalid image.
+      Preferences notes;
+      if (notes.begin("charm-ota", true)) {
+        const bool reported = notes.getBool("reported", false);
+        notes.end();
+        if (reported && notes.begin("charm-ota", false)) newTrial(notes);
+      }
+      return true;
+    }
   } slot{next, 0};
   auto result = stage(slot, data, n);
   if (result == Restart) percent = 100;
@@ -216,7 +228,10 @@ void booted(bool healthy) {
       break;
     case Continue:
       if (boot != ESP_OTA_IMG_VALID || !healthy) { status = Failed; return; }
-      if (esp_ota_get_last_invalid_partition()) status = Recovered;
+      if (esp_ota_get_last_invalid_partition()) {
+        Preferences notes;
+        if (notes.begin("charm-ota", false) && firstRecovery(notes)) status = Recovered;
+      }
       break;
   }
   enabled = true;
