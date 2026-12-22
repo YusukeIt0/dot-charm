@@ -18,6 +18,7 @@ struct Token {
 
 // Call on the display loop immediately after committing a new history row.
 void attach(const Token& token);
+bool pending(uint32_t sequence);
 bool poll(uint32_t now, bool online, bool pause);
 const uint16_t* lookup(uint32_t sequence, int& width, int& height);
 }

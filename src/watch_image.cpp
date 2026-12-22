@@ -58,6 +58,10 @@ void attach(const Token& token) {
   if (h) cache.add(h->latestSequence(), token, millis());
 }
 
+bool pending(uint32_t sequence) {
+  return cache.pending(sequence);
+}
+
 const uint16_t* lookup(uint32_t sequence, int& width, int& height) {
   const auto* frame = cache.find(sequence);
   if (!frame) return nullptr;

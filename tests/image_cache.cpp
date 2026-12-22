@@ -65,7 +65,8 @@ int main() {
   assert(!cache.next(start+999) && cache.next(start+1000));
   assert(!cache.finish(sent, start+1000, 0, frame(2,2,1)));
   assert(!cache.next(start+2999) && cache.next(start+3000));
-  assert(!cache.finish(sent, start+3000, 404, {}));
+  assert(cache.pending(5));
+  assert(cache.finish(sent, start+3000, 404, {}) && !cache.pending(5));
   assert(!cache.next(start+3000) && !cache.find(5));
   assert(!cache.prune(1, 3600000));
   for (unsigned i = 1; i <= 4; ++i) assert(cache.find(i));
@@ -78,16 +79,16 @@ int main() {
     cache.add(i, token(i), 0);
     assert(cache.finish(*cache.next(0), 0, 200, frame()));
   }
-  assert(!cache.finish(delayed, 1000, 200, frame()));
+  assert(cache.finish(delayed, 1000, 200, frame()) && !cache.pending(6));
   assert(!cache.find(6));
   for (unsigned i = 7; i <= 10; ++i) assert(cache.find(i));
   assert(cache.prune(8, 1000) && !cache.find(7));
   cache.add(11, token(11), 0);
   sent = *cache.next(0);
   for (unsigned i = 0; i < 5; ++i) assert(!cache.finish(sent, i*60000, 503, {}));
-  assert(!cache.finish(sent, 300000, 503, {}) && !cache.pending(11));
+  assert(cache.finish(sent, 300000, 503, {}) && !cache.pending(11));
   cache.add(12, token(12), 0);
-  assert(!cache.prune(8, 1800000) && !cache.pending(12));
+  assert(cache.prune(8, 1800000) && !cache.pending(12));
   cache.add(13, token(13), 0);
   sent = *cache.next(0);
   assert(cache.prune(0, 1) && cache.empty() && !cache.find(10) && !cache.pending(13));

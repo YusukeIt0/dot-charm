@@ -89,8 +89,10 @@ public:
       }
     }
     for (auto& r : queue) {
-      if (r.sequence && (!first || r.sequence < first || int32_t(now - r.expires) >= 0))
+      if (r.sequence && (!first || r.sequence < first || int32_t(now - r.expires) >= 0)) {
         r = Request{};
+        changed = true;
+      }
     }
     return changed;
   }
@@ -104,20 +106,18 @@ public:
   bool finish(const Request& sent, uint32_t now, int status, Picture picture) {
     for (auto& r : queue) {
       if (!r.sequence || r.sequence != sent.sequence || strcmp(r.token.value, sent.token.value)) continue;
-      bool changed = false;
       if (status == 200 && picture) {
         auto& item = oldest(saved);
         if (r.sequence > item.sequence) {
           item.sequence = r.sequence;
           item.picture = std::move(picture);
-          changed = true;
         }
       } else if ((status == 0 || status == 202 || status == 409 || status >= 500) && r.retries < 5) {
         r.next = now + (1000u << r.retries++);
         return false;
       }
       r = Request{};
-      return changed;
+      return true; // Replace the loading indicator or remove it on failure.
     }
     return false;
   }

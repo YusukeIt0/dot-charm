@@ -337,7 +337,10 @@ void openConversation(bool incoming = false) {
   chatReady = history && chat && chat->build(*history, typeface, ui.language, ui.size,
                                              voice::question(), voice::answer(), pendingAfter);
   if (chatReady) {
-    chat->placeImages(hasImage);
+    // Reserve the thumbnail space so the caption stays put when pixels arrive.
+    chat->placeImages([](uint32_t id) {
+      return hasImage(id) || (connected() && watchimage::pending(id));
+    });
     for (int i = 0; anchor && i < chat->count; ++i) {
       const auto& b = chat->bubbles[i];
       if (b.sequence == anchor && b.fromDot == answer) {
@@ -389,12 +392,16 @@ void drawConversation(uint32_t now) {
     }
     if (b.image) {
       const int cx = x + b.width / 2, cy = y + b.height - 10 - Conversation::thumb / 2;
-      drawImage(b.sequence, cx, cy, Conversation::thumb);
-      const int icon = Conversation::thumb / 2 - 21;
-      frame.fillCircle(cx+icon, cy+icon, 15, gray);
-      for (int dx : {-1, 1}) for (int dy : {-1, 1}) {
-        frame.fillRect(cx+icon+dx*6-1, cy+icon+dy*8-1, 4, 2, TFT_WHITE);
-        frame.fillRect(cx+icon+dx*8-1, cy+icon+dy*6-1, 2, 4, TFT_WHITE);
+      if (!drawImage(b.sequence, cx, cy, Conversation::thumb)) {
+        const int angle = (now / 210 % 6) * 60;
+        frame.fillArc(cx, cy, 16, 12, angle, angle + 250, mint);
+      } else {
+        const int icon = Conversation::thumb / 2 - 21;
+        frame.fillCircle(cx+icon, cy+icon, 15, gray);
+        for (int dx : {-1, 1}) for (int dy : {-1, 1}) {
+          frame.fillRect(cx+icon+dx*6-1, cy+icon+dy*8-1, 4, 2, TFT_WHITE);
+          frame.fillRect(cx+icon+dx*8-1, cy+icon+dy*6-1, 2, 4, TFT_WHITE);
+        }
       }
     }
     if (b.quote) {
@@ -1102,7 +1109,8 @@ void handleInput(uint32_t now) {
   if (ui.screen == Screen::Conversation) {
     auto target = [&]() -> uint32_t {
       if (enlarged) return enlarged;
-      return chatReady ? chat->imageAt(scroll, x, y) : 0;
+      const uint32_t id = chatReady ? chat->imageAt(scroll, x, y) : 0;
+      return id && hasImage(id) ? id : 0;
     };
     if (detail.wasPressed()) {
       imageTap.begin(scroll.velocity ? 0 : target(), x, y);
@@ -1344,7 +1352,7 @@ void loop() {
     redraw = true;
   }
   const bool pauseImages = pauseInbox || voice::active(voice::state());
-  if (watchimage::poll(now, connected(), pauseImages)) {
+  if (watchimage::poll(now, connected(), pauseImages) || oldLink != device::link) {
     if (ui.screen == Screen::Conversation) openConversation(true);
     redraw = true;
   }

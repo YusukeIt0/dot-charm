@@ -53,7 +53,7 @@ The history is local to this watch. Anyone holding an unlocked watch can read it
 
 ### Pictures in replies
 
-Ask Dot for a picture. Tap the small image under the reply to open it. Tap anywhere to return to the same place. You can still scroll by dragging over a picture. A picture can also arrive later with a follow-up.
+Ask Dot for a picture. A small ring spins below the reply while the picture loads. Tap the picture to open it. Tap anywhere to return to the same place. You can still scroll by dragging over a picture. A picture can also arrive later with a follow-up.
 
 The watch keeps up to four recently received pictures in memory while their messages remain in history. You can open them offline. A restart clears the pictures and keeps the text. Text also stays readable when a picture cannot load. Anyone with the watch can see the pictures while they are available.
 
