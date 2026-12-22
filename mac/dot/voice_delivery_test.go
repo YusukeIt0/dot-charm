@@ -53,7 +53,7 @@ func TestVoiceDeliveryBoundary(t *testing.T) {
 				t.Fatal("wrong event count", events.Load(), err)
 			}
 			if mode == "retry dial" {
-				if dials.Load() != 2 || f.respond(answer{q.id, "received"}) != nil || len(q.result) != 1 || <-q.result != "received" {
+				if dials.Load() != 2 || f.respond(answer{ID: q.id, Text: "received"}) != nil || len(q.result) != 1 || <-q.result != "received" {
 					t.Fatal("dial recovery")
 				}
 			} else if dials.Load() != 1 || len(q.result) != 1 || <-q.result != "Check status" {

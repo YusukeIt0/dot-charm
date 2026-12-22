@@ -94,6 +94,10 @@ The API key and ID stay together in the Mac’s Keychain. The app passes them to
 
 Keep the Mac app running. Messages appear in the same conversation as voice replies. The watch can receive messages while idle. This does not schedule Dot to speak or require Dot Link.
 
+A reply or a requested follow-up can include one private PNG, JPEG or WebP file. The Mac accepts the text first. It fetches the attachment independently and fits it within 320 × 320 pixels. The watch retrieves only the resized pixels over the paired connection. A failed image transfer never resends the question.
+
+The Mac limits each download to 8 MiB and 12 seconds, each side to 4,096 pixels and each image to 8,388,608 pixels. It processes up to two downloads at a time and keeps up to 32 resized images in memory for up to 30 minutes during the active connection. The watch keeps the [four most recent pictures](../README.md#pictures-in-replies) in memory. Dot charm does not save the images to disk. The original conversation and files may remain in ChatGPT.
+
 For longer tasks, Dot can ask a question or request approval. Answer by holding blue again. If a service needs approval elsewhere, follow Dot’s instructions there. Pairing alone never grants permission. Dot and the service handle consent, cancellation and status checks.
 
 If the watch is still waiting after three minutes, it can show a waiting message. Return to the clock. The reply can arrive in the conversation with the original question. If the outcome is unclear or a reply never arrives, ask “Check the status only. Don’t make another booking.” Losing the connection does not cancel an action.

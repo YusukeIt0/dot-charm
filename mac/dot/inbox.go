@@ -23,8 +23,10 @@ var messageID = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 func sendCatalog() object {
 	return object{"name": sendTool,
-		"description": "Send a permitted follow-up or an independent message to the paired watch. For a follow-up within 30 minutes of reply_to_charm include that question's request_id. For an independent message use connection_id from the current successful check. If missing after a restart, use request_charm_connection once and wait for confirmation before sending. Never replace a rejected answer with a new message. Respect sharing permissions and the intended destination. No commands, credentials or duplicate notifications. Generate a fresh lowercase UUID message_id per message. Retry only with identical fields. Acceptance means queued on the Mac.",
+		"description": "Send a permitted follow-up or an independent message to the paired watch. For a follow-up within 30 minutes of reply_to_charm include that question's request_id. For an independent message use connection_id from the current successful check. If missing after a restart, use request_charm_connection once and wait for confirmation before sending. Never replace a rejected answer with a new message. Respect sharing permissions and the intended destination. No commands, credentials or duplicate notifications. Generate a fresh lowercase UUID message_id per message. Retry only with identical fields. Acceptance means queued on the Mac. Only for a requested follow-up with request_id, you may attach one private PNG, JPEG or WebP as image. Include a useful caption in text. Never send a file link.",
+		"_meta":       object{"openai/fileParams": []string{"image"}},
 		"inputSchema": schema(object{
+			"image":         fileSchema(),
 			"message_id":    object{"type": "string", "format": "uuid"},
 			"request_id":    object{"type": "string", "minLength": 1},
 			"connection_id": object{"type": "string", "minLength": 1},
@@ -34,21 +36,45 @@ func sendCatalog() object {
 }
 
 type outbound struct {
-	ID         string `json:"message_id"`
-	Text       string `json:"text"`
-	Request    string `json:"request_id,omitempty"`
-	Connection string `json:"connection_id,omitempty"`
+	ID         string          `json:"message_id"`
+	Text       string          `json:"text"`
+	Request    string          `json:"request_id,omitempty"`
+	Connection string          `json:"connection_id,omitempty"`
+	Image      json.RawMessage `json:"image,omitempty"`
+}
+
+// A retry can renew the signed URL or rename the same attachment. Keep
+// only its stable identity in the receipt, leaving the original for attach.
+func (m outbound) receiptDigest() [32]byte {
+	if m.Image != nil {
+		var file struct {
+			ID string `json:"file_id"`
+		}
+		if json.Unmarshal(m.Image, &file) == nil && file.ID != "" {
+			m.Image, _ = json.Marshal(file)
+		}
+	}
+	raw, _ := json.Marshal(m)
+	return sha256.Sum256(raw)
 }
 
 // Check field presence as well as values. A blank or null request_id
 // must never downgrade a follow-up to an independent message.
 func decodeMessage(raw json.RawMessage) (outbound, bool) {
-	var args map[string]string
-	if json.Unmarshal(raw, &args) != nil || len(args) != 3 {
+	var args object
+	if json.Unmarshal(raw, &args) != nil {
 		return outbound{}, false
 	}
-	m := outbound{ID: args["message_id"], Text: args["text"], Request: args["request_id"], Connection: args["connection_id"]}
-	return m, m.ID != "" && m.Text != "" && (m.Request != "") != (m.Connection != "")
+	var m outbound
+	if image, ok := args["image"]; ok {
+		m.Image, _ = json.Marshal(image)
+		delete(args, "image")
+	}
+	m.ID, _ = args["message_id"].(string)
+	m.Text, _ = args["text"].(string)
+	m.Request, _ = args["request_id"].(string)
+	m.Connection, _ = args["connection_id"].(string)
+	return m, len(args) == 3 && m.ID != "" && m.Text != "" && (m.Request != "") != (m.Connection != "")
 }
 
 type origin struct {
@@ -74,6 +100,7 @@ type inbox struct {
 	queue      []delivery
 	seen       map[string]receipt
 	changed    chan struct{}
+	pictures   map[string]*picture
 }
 
 func (i *inbox) wake() {
@@ -84,6 +111,12 @@ func (i *inbox) wake() {
 }
 
 func (i *inbox) prune(now time.Time) {
+	for id, p := range i.pictures {
+		if !now.Before(p.until) {
+			p.cancel()
+			delete(i.pictures, id)
+		}
+	}
 	for id, o := range i.origins {
 		if !now.Before(o.until) {
 			delete(i.origins, id)
@@ -128,13 +161,12 @@ func (i *inbox) remember(q *question, now time.Time, awaitingFirst bool) bool {
 }
 
 func (b *bridge) send(m outbound) error {
-	if !messageID.MatchString(m.ID) || (m.Request == "") == (m.Connection == "") ||
+	if (m.Image != nil && m.Request == "") || !messageID.MatchString(m.ID) || (m.Request == "") == (m.Connection == "") ||
 		!utf8.ValidString(m.Text) || strings.TrimSpace(m.Text) == "" || strings.IndexByte(m.Text, 0) >= 0 ||
 		utf8.RuneCountInString(m.Text) > 4096 {
 		return rejected
 	}
-	raw, _ := json.Marshal(m)
-	sum := sha256.Sum256(raw)
+	sum := m.receiptDigest()
 	return b.update(func(s *state) error {
 		i := &b.chat.inbox
 		if b.chat.session == "" || i.watch == [32]byte{} {
@@ -163,14 +195,14 @@ func (b *bridge) send(m outbound) error {
 			i.seen = make(map[string]receipt)
 		}
 		until := b.now().Add(inboxTTL)
-		i.enqueue(m.Request, question, m.Text, until)
+		i.enqueue(m.Request, question, m.Text, until, b.attach(m.Image))
 		i.seen[m.ID] = receipt{sum, until}
 		return nil
 	})
 }
 
 // The bridge lock covers admission, token creation and the state transition.
-func (i *inbox) enqueue(request, question, text string, until time.Time) {
+func (i *inbox) enqueue(request, question, text string, until time.Time, prefix string) {
 	var parent [16]byte
 	if request != "" {
 		tag := sha256.Sum256([]byte(request))
@@ -179,7 +211,7 @@ func (i *inbox) enqueue(request, question, text string, until time.Time) {
 	// A new admission must never match a stale ACK.
 	key := sha256.Sum256([]byte(randomID()))
 	token := hex.EncodeToString(key[:16])
-	i.queue = append(i.queue, delivery{token, token + hex.EncodeToString(parent[:]) + question + "\x00" + text, until})
+	i.queue = append(i.queue, delivery{token, prefix + token + hex.EncodeToString(parent[:]) + question + "\x00" + text, until})
 	i.wake()
 }
 

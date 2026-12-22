@@ -46,13 +46,13 @@ func TestVoiceTimerHandoff(t *testing.T) {
 		if f.send(outbound{ID: message(21), Request: id, Text: "premature"}) == nil {
 			t.Fatal("follow-up before first answer")
 		}
-		if f.respond(answer{id, "done"}) != nil || f.respond(answer{id, "duplicate"}) == nil {
+		if f.respond(answer{ID: id, Text: "done"}) != nil || f.respond(answer{ID: id, Text: "duplicate"}) == nil {
 			t.Fatal("late answer")
 		}
 		if len(second.result) != 0 || f.chat.pending != second {
 			t.Fatal("answered the wrong request")
 		}
-		if f.respond(answer{second.id, "ordinary"}) != nil || <-second.result != "ordinary" {
+		if f.respond(answer{ID: second.id, Text: "ordinary"}) != nil || <-second.result != "ordinary" {
 			t.Fatal("new turn")
 		}
 		got, err := f.collect(firstWatch, "", 0)
@@ -92,7 +92,7 @@ func TestUncertainCallbackDoesNotRepeat(t *testing.T) {
 			t.Fatal("callback was repeated or unknown result not surfaced")
 		}
 		if accepted {
-			if f.respond(answer{f.requestID, "verified"}) != nil {
+			if f.respond(answer{ID: f.requestID, Text: "verified"}) != nil {
 				t.Fatal("lost valid reply")
 			}
 			got, _ := f.collect(firstWatch, "", 0)
@@ -126,27 +126,27 @@ func TestDeferredLimitsAndRevocation(t *testing.T) {
 				f.expect("disconnect", "unsubscribed")
 			case "full":
 				for range maxPending {
-					f.chat.inbox.enqueue("", "", "other", f.nowAt.Add(inboxTTL))
+					f.chat.inbox.enqueue("", "", "other", f.nowAt.Add(inboxTTL), "")
 				}
-				if f.respond(answer{q.id, "verified"}) == nil {
+				if f.respond(answer{ID: q.id, Text: "verified"}) == nil {
 					t.Fatal("queue full")
 				}
 				f.chat.inbox.pop()
-				if f.respond(answer{q.id, "verified"}) != nil || len(f.chat.inbox.queue) != maxPending {
+				if f.respond(answer{ID: q.id, Text: "verified"}) != nil || len(f.chat.inbox.queue) != maxPending {
 					t.Fatal("lost retry")
 				}
 				return
 			case "racing":
 				replies := make(chan error, 2)
 				for range 2 {
-					go func() { replies <- f.respond(answer{q.id, "verified"}) }()
+					go func() { replies <- f.respond(answer{ID: q.id, Text: "verified"}) }()
 				}
 				if (<-replies == nil) == (<-replies == nil) || len(f.chat.inbox.queue) != 1 {
 					t.Fatal("multiple replies")
 				}
 				return
 			}
-			if f.respond(answer{q.id, "stale"}) == nil || len(f.chat.inbox.queue) != 0 {
+			if f.respond(answer{ID: q.id, Text: "stale"}) == nil || len(f.chat.inbox.queue) != 0 {
 				t.Fatal("stale")
 			}
 		})

@@ -38,11 +38,14 @@ func watchDialogue(t *testing.T, compact bool) {
 	}
 	defer ln.Close()
 	answer := "何をしよう？"
+	var picture, prefixImage string
 	if compact {
 		// At the byte limit, the reply must retain the original framing for
 		// watches with or without a separate emoji client.
 		const prefix = "日中 any 🇯🇵👩‍💻👍🏽"
 		answer = prefix + strings.Repeat("x", 16384-len(prefix))
+		picture = strings.Repeat("f", 32)
+		prefixImage = "\x00" + picture
 	}
 	var calls atomic.Int32
 	s.voice.recognize = func(_ context.Context, b []byte) (string, error) {
@@ -69,7 +72,7 @@ func watchDialogue(t *testing.T, compact bool) {
 			return
 		}
 		<-permit
-		json.NewEncoder(c).Encode(answer)
+		json.NewEncoder(c).Encode(prefixImage + answer)
 	}()
 	request := func(method, tag string, size int, paired bool) (int, string) {
 		contentType := "application/octet-stream"
@@ -87,6 +90,13 @@ func watchDialogue(t *testing.T, compact bool) {
 		}
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
+		wantImage := ""
+		if w.Code == 200 {
+			wantImage = picture
+		}
+		if w.Header().Get(imageHeader) != wantImage {
+			t.Fatal("wrong image association")
+		}
 		return w.Code, w.Body.String()
 	}
 	id := "0123456789abcdef0123456789abcdef"
@@ -129,6 +139,7 @@ func watchDialogue(t *testing.T, compact bool) {
 	}
 	wait(202, "こんにちは")
 	close(permit)
+	wait(200, "こんにちは\x00"+answer)
 	wait(200, "こんにちは\x00"+answer)
 	if calls.Load() != 1 {
 		t.Fatal("duplicate")

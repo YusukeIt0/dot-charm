@@ -51,6 +51,14 @@ A dedicated 192 KiB partition stores question and reply pairs, messages from Dot
 
 The history is local to this watch. Anyone holding an unlocked watch can read it. Automatic removal of older exchanges does not guarantee physical erasure of flash cells.
 
+### Pictures in replies
+
+Ask Dot for a picture. A small ring spins below the reply while the picture loads. Tap the picture to open it. Tap anywhere to return to the same place. You can still scroll by dragging over a picture. A picture can also arrive later with a follow-up.
+
+The watch keeps up to four recently received pictures in memory while their messages remain in history. You can open them offline. A restart clears the pictures and keeps the text. Text also stays readable when a picture cannot load. Anyone with the watch can see the pictures while they are available.
+
+Update both the watch and Mac app for pictures. Older versions continue to show the text. If Dot still offers only text, refresh the [Dot charm tools](mac/README.md#connect-to-dot). ChatGPT may ask before sending a picture.
+
 ### Color emoji
 
 The watch saves the original text first. When it needs an emoji, it asks the paired Mac for that sequence alone. The Mac uses its system emoji face. No extra font or account is required. Update both apps for color. Either update order preserves the text. Reconnect the watch after updating an older Mac if an image is still missing.

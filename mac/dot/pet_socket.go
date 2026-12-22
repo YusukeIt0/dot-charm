@@ -61,6 +61,10 @@ func (b *bridge) servePet(c net.Conn) {
 		b.serveInbox(c, op[0] == 'A')
 		return
 	}
+	if op[0] == 'P' {
+		b.servePicture(c)
+		return
+	}
 	if op[0] == 'T' {
 		b.serveQuestion(c)
 		return

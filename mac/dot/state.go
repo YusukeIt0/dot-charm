@@ -29,6 +29,7 @@ type bridge struct {
 	// update holds mu for in-memory state and the directory flock for
 	// subscription changes shared with other processes, in that order.
 	mu       sync.Mutex
+	fetching int
 	owner    string
 	atlas    []byte
 	chat     conversation

@@ -31,6 +31,7 @@ type exchange struct {
 	id      string
 	code    int
 	body    string
+	image   string
 	cancel  context.CancelFunc
 	changed chan struct{}
 	expiry  *time.Timer
@@ -58,6 +59,12 @@ func (s *speech) enable(enabled bool) {
 	}
 }
 
+func (s *speech) session() (uint64, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.generation, s.enabled
+}
+
 func (s *speech) serve(w http.ResponseWriter, r *http.Request, source images) {
 	match := voiceRoute.FindStringSubmatch(r.RequestURI)
 	w.Header().Set("Cache-Control", "no-store")
@@ -66,9 +73,7 @@ func (s *speech) serve(w http.ResponseWriter, r *http.Request, source images) {
 		return
 	}
 	id := match[1]
-	s.mu.Lock()
-	generation, enabled := s.generation, s.enabled
-	s.mu.Unlock()
+	generation, enabled := s.session()
 	if !enabled {
 		w.WriteHeader(404)
 		return
@@ -178,10 +183,13 @@ func (s *speech) respond(w http.ResponseWriter, r *http.Request, id string, gene
 			return
 		}
 	}
-	code, body := job.code, job.body
+	code, body, image := job.code, job.body, job.image
 	s.mu.Unlock()
 	if code == 202 && wait == "reply" {
 		body = ""
+	}
+	if image != "" {
+		w.Header().Set(imageHeader, image)
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -190,12 +198,13 @@ func (s *speech) respond(w http.ResponseWriter, r *http.Request, id string, gene
 }
 
 func (s *speech) run(ctx context.Context, source images, job *exchange, pcm []byte) {
-	publish := func(code int, text string) {
+	publish := func(code int, text, image string) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.current == job {
 			job.code = code
 			job.body = text
+			job.image = image
 			close(job.changed)
 			job.changed = make(chan struct{})
 		}
@@ -205,7 +214,7 @@ func (s *speech) run(ctx context.Context, source images, job *exchange, pcm []by
 	defer func() {
 		clear(pcm)
 		if !ok {
-			publish(503, "")
+			publish(503, "", "")
 		}
 	}()
 	// Bind to the same local Dot connection before recognizing any speech.
@@ -232,20 +241,24 @@ func (s *speech) run(ctx context.Context, source images, job *exchange, pcm []by
 	question = strings.TrimSpace(question)
 	if !validText(question, 4096) {
 		ok = true
-		publish(422, "")
+		publish(422, "", "")
 		return
 	}
 	c.SetDeadline(time.Now().Add(200 * time.Second))
 	if err = json.NewEncoder(c).Encode(question); err != nil {
 		return
 	}
-	publish(202, question)
+	publish(202, question, "")
 	var response string
-	if json.NewDecoder(io.LimitReader(c, 128<<10)).Decode(&response) != nil || !validText(response, 16384) {
+	if json.NewDecoder(io.LimitReader(c, 128<<10)).Decode(&response) != nil {
+		return
+	}
+	response, image := splitImage(response)
+	if !validText(response, 16384) {
 		return
 	}
 	ok = true
-	publish(200, question+"\x00"+response)
+	publish(200, question+"\x00"+response, image)
 }
 
 func validText(t string, max int) bool {

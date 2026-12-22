@@ -278,6 +278,8 @@ esp_http_client_handle_t client(const char* path, Headers* response) {
         else if (error == ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT) headers.phase = "timeout";
       }
       if (e->event_id != HTTP_EVENT_ON_HEADER || !e->header_key || !e->header_value) return ESP_OK;
+      if (!strcasecmp(e->header_key, "X-Charm-Image"))
+        headers.image.header(e->header_value);
       if (!strcasecmp(e->header_key, "Connection") && !strcasecmp(e->header_value, "close"))
         headers.closing = true;
 #ifdef CHARM_WIRELESS

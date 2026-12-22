@@ -11,7 +11,7 @@ namespace {
 using namespace charm;
 std::atomic<bool> enabled{false};
 std::atomic<uint32_t> epoch{0};
-struct Envelope { char* data; size_t size; uint32_t network; };
+struct Envelope { char* data; size_t size; uint32_t network; watchimage::Token image; };
 QueueHandle_t incoming;
 QueueHandle_t results;
 
@@ -38,7 +38,7 @@ bool exchange(esp_http_client_handle_t c, watchnet::Headers& headers, char* ack)
     return true;
   }
   if (confirming || code != 200 || n < int(prefixBytes + 2) || n > int(maxDelivery)) return false;
-  Envelope m{static_cast<char*>(ps_malloc(n+1)), size_t(n), network};
+  Envelope m{static_cast<char*>(ps_malloc(n+1)), size_t(n), network, headers.image};
   if (!m.data) return false;
   bool saved = false;
   if (watchnet::readAll(c, reinterpret_cast<uint8_t*>(m.data), n) &&
@@ -108,6 +108,7 @@ bool poll(bool online, bool pause) {
   auto result = enabled && m.network == epoch.load() ?
       device::receiveMessage(m.data, m.size, uint32_t(time(nullptr))) : Admission::Retry;
   const bool saved = result != Admission::Retry;
+  if (result == Admission::Stored) watchimage::attach(m.image);
   xQueueSend(results, &saved, portMAX_DELAY);
   return result == Admission::Stored;
 }

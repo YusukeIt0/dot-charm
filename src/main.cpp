@@ -8,6 +8,8 @@
 #include "orientation.h"
 #include "settings_summary.h"
 #include "conversation.h"
+#include "image_view.h"
+#include "watch_image.h"
 #include "watch_history.h"
 #include "watch_inbox.h"
 #include "watch_emoji.h"
@@ -284,6 +286,24 @@ void item(int y, int index, bool selected = false, int locale = -1) {
 
 charm::Conversation* chat = nullptr;
 charm::Scroll scroll;
+charm::ImageTap imageTap;
+uint32_t enlarged = 0;
+
+bool hasImage(uint32_t sequence) {
+  int width, height;
+  return watchimage::lookup(sequence, width, height) != nullptr;
+}
+
+bool drawImage(uint32_t sequence, int cx, int cy, int side) {
+  int width, height;
+  const auto* pixels = watchimage::lookup(sequence, width, height);
+  if (!pixels) return false;
+  auto rect = charm::ImageRect::fit(width, height, side, cx, cy);
+  rect.paint<lgfx::rgb565_t>(pixels, width, height, [](int x, int y, int n, lgfx::rgb565_t* row) {
+    frame.pushImage(x, y, n, 1, row);
+  });
+  return true;
+}
 bool chatReady = false;
 uint32_t unread = 0, pendingAfter = UINT32_MAX;
 uint32_t waitingSince = 0;
@@ -295,17 +315,41 @@ void openConversation(bool incoming = false) {
     if (memory) chat = new (memory) charm::Conversation;
   }
   int removed = 0;
+  // Preserve the first visible row through eviction and late image arrivals.
+  uint32_t anchor = 0;
+  int oldTop = 0;
+  bool answer = false;
   if (incoming && chatReady && history && history->bytes()) {
     const auto first = history->at(0).header.sequence;
     for (int i = 0; i < chat->count; ++i) {
       const auto& bubble = chat->bubbles[i];
-      if (!bubble.sequence || bubble.sequence >= first) break;
+      if (!bubble.sequence) break;
+      if (bubble.sequence >= first) {
+        if (bubble.top + bubble.height <= scroll.position) continue;
+        anchor = bubble.sequence;
+        answer = bubble.fromDot;
+        oldTop = bubble.top;
+        break;
+      }
       removed = bubble.top + bubble.height + (bubble.fromDot ? 20 : 10);
     }
   }
   chatReady = history && chat && chat->build(*history, typeface, ui.language, ui.size,
                                              voice::question(), voice::answer(), pendingAfter);
-  scroll.layout(chatReady ? chat->height : 0, !incoming, removed);
+  if (chatReady) {
+    // Reserve the thumbnail space so the caption stays put when pixels arrive.
+    chat->placeImages([](uint32_t id) {
+      return hasImage(id) || (connected() && watchimage::pending(id));
+    });
+    for (int i = 0; anchor && i < chat->count; ++i) {
+      const auto& b = chat->bubbles[i];
+      if (b.sequence == anchor && b.fromDot == answer) {
+        removed = oldTop - b.top;
+        break;
+      }
+    }
+  }
+  scroll.layout(chatReady ? chat->height : 0, !incoming, removed, enlarged != 0);
 }
 
 void drawReplyDots(uint32_t now, int cx, int cy) {
@@ -316,6 +360,8 @@ void drawReplyDots(uint32_t now, int cx, int cy) {
 
 void drawConversation(uint32_t now) {
   using namespace charm;
+  if (enlarged && drawImage(enlarged, center, center, 320)) return;
+  enlarged = 0;
   const auto& copy = historyCopy[ui.language];
   auto state = voice::state();
   const auto* message = voice::copy[ui.language].state[state];
@@ -330,19 +376,33 @@ void drawConversation(uint32_t now) {
   const char* title = copy.title;
   textLine(title, center, 58, 19, mint, TFT_BLACK, 210);
   frame.setClipRect(0, chatTop, frame.width(), chatHeight);
-  int origin = chatTop + std::max(0, chatHeight - chat->height) - scroll.position;
+  int origin = chat->origin(scroll);
   for (int i = 0; i < chat->count; ++i) {
     const auto& b = chat->bubbles[i];
     int y = origin + b.top;
     if (y >= chatBottom) break;
     if (y + b.height <= chatTop) continue;
     const bool answer = b.fromDot;
-    int x = answer ? 70 : 396 - b.width;
+    int x = answer ? Conversation::answerX : 396 - b.width;
     uint16_t bg = answer ? gray : mint;
     frame.fillRoundRect(x, y, b.width, b.height, 21, bg);
     if (b.waiting()) {
       drawReplyDots(now, x + b.width / 2, y + b.height / 2);
       continue;
+    }
+    if (b.image) {
+      const int cx = x + b.width / 2, cy = y + b.height - 10 - Conversation::thumb / 2;
+      if (!drawImage(b.sequence, cx, cy, Conversation::thumb)) {
+        const int angle = (now / 210 % 6) * 60;
+        frame.fillArc(cx, cy, 16, 12, angle, angle + 250, mint);
+      } else {
+        const int icon = Conversation::thumb / 2 - 21;
+        frame.fillCircle(cx+icon, cy+icon, 15, gray);
+        for (int dx : {-1, 1}) for (int dy : {-1, 1}) {
+          frame.fillRect(cx+icon+dx*6-1, cy+icon+dy*8-1, 4, 2, TFT_WHITE);
+          frame.fillRect(cx+icon+dx*8-1, cy+icon+dy*6-1, 2, 4, TFT_WHITE);
+        }
+      }
     }
     if (b.quote) {
       frame.fillRoundRect(x+15, y+12, 3, 23, 1, mint);
@@ -986,7 +1046,7 @@ void draw(uint32_t now) {
   }
   // Transfer the driver's full aligned surface, including the panel margin.
   frame.pushSprite(0, 0);
-  if (unread && ui.screen == Screen::Conversation && chatReady && chat->count &&
+  if (unread && !enlarged && ui.screen == Screen::Conversation && chatReady && chat->count &&
       scroll.position == scroll.end() && (!voice::active(voice::state()) || voice::question())) {
     // Persist only when the owner has opened the latest messages. A failed
     // write leaves the marker recoverable on reboot without rewriting per frame.
@@ -1023,6 +1083,7 @@ void handleInput(uint32_t now) {
   if (ui.buttons(now, M5.BtnA.isPressed(), M5.BtnB.isPressed())) {
     touching = false;
     scroll.stop();
+    imageTap.target = 0;
     keyboard.cancel();
     return;
   }
@@ -1046,9 +1107,25 @@ void handleInput(uint32_t now) {
   const auto point = orientation.touch(alignment, detail.x, detail.y, frame.width(), frame.height());
   int x = point.x, y = point.y;
   if (ui.screen == Screen::Conversation) {
-    if (detail.wasPressed()) scroll.press(y, now);
-    else if (detail.isPressed()) scroll.move(y, now);
-    if (detail.wasReleased()) scroll.release(now);
+    auto target = [&]() -> uint32_t {
+      if (enlarged) return enlarged;
+      const uint32_t id = chatReady ? chat->imageAt(scroll, x, y) : 0;
+      return id && hasImage(id) ? id : 0;
+    };
+    if (detail.wasPressed()) {
+      imageTap.begin(scroll.velocity ? 0 : target(), x, y);
+      if (!enlarged) scroll.press(y, now);
+    } else if (detail.isPressed()) {
+      imageTap.move(x, y);
+      if (!enlarged && !imageTap.target) scroll.move(y, now);
+    }
+    if (detail.wasReleased()) {
+      const uint32_t id = target();
+      if (imageTap.end(id, x, y)) {
+        enlarged = enlarged ? 0 : id;
+        scroll.stop();
+      } else scroll.release(now);
+    }
     if (detail.isPressed() || detail.wasReleased() || scroll.tick(now)) redraw = true;
     return;
   }
@@ -1220,6 +1297,8 @@ void loop() {
     if (send || expired) ui.screen = Screen::Conversation;
   }
   if (ui.screen != before.screen) {
+    enlarged = 0;
+    imageTap.target = 0;
     if (ui.screen == Screen::Conversation) openConversation();
     if (before.screen == Screen::WiFi) device::leaveScan();
     if (before.screen == Screen::Password) {
@@ -1261,7 +1340,7 @@ void loop() {
       now = millis();
       ui.recordingSince = now;
     }
-    if (ui.screen == Screen::Conversation) openConversation();
+    if (ui.screen == Screen::Conversation) openConversation(enlarged != 0);
     redraw = true;
   }
   const bool pauseInbox = charm::voiceBlocksInbox(voice::state(), voice::isRecording()) ||
@@ -1272,7 +1351,12 @@ void loop() {
     if (ui.screen == Screen::Conversation) openConversation(true);
     redraw = true;
   }
-  if (emoji::poll(now, connected(), pauseInbox || voice::active(voice::state()))) redraw = true;
+  const bool pauseImages = pauseInbox || voice::active(voice::state());
+  if (watchimage::poll(now, connected(), pauseImages) || oldLink != device::link) {
+    if (ui.screen == Screen::Conversation) openConversation(true);
+    redraw = true;
+  }
+  if (emoji::poll(now, connected(), pauseImages)) redraw = true;
   watchlight::set(voice::lightFor(voice::state(), voice::isRecording()));
   if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());
   // A full transfer stalls input polling. Static menus only need a frame

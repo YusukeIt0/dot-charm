@@ -18,12 +18,16 @@ func schema(fields object, required ...string) object {
 	return s
 }
 
+func fileSchema() object {
+	str := object{"type": "string"}
+	return schema(object{"download_url": str, "file_id": str, "mime_type": str, "file_name": str}, "download_url", "file_id")
+}
+
 func catalog() object {
 	str := object{"type": "string"}
-	sheet := schema(object{"download_url": str, "file_id": str, "mime_type": str, "file_name": str}, "download_url", "file_id")
 	return object{"name": confirmTool,
 		"description": "Only for a check without message, reply once using request_id. Set accept_messages=true when the owner has asked you to answer watch messages with reply_to_charm. For include_pet=false use ok without a file. For include_pet=true use standard only for an explicitly verified standard avatar or unavailable if you cannot verify and attach the current dot profile's exact Pet. For pet, attach that original PNG or WebP sheet privately, supplying profile_pet_id from the current Dot profile and sheet_pet_id from the source Pet. Both IDs must match. Omit both IDs and sheet for all other results. Do not assume the active Work pet is the dot avatar. Never create a public share link.",
-		"inputSchema": schema(object{"request_id": str, "accept_messages": object{"type": "boolean"}, "result": object{"type": "string", "enum": []string{"ok", "standard", "unavailable", "pet"}}, "profile_pet_id": str, "sheet_pet_id": str, "sheet": sheet}, "request_id", "result"),
+		"inputSchema": schema(object{"request_id": str, "accept_messages": object{"type": "boolean"}, "result": object{"type": "string", "enum": []string{"ok", "standard", "unavailable", "pet"}}, "profile_pet_id": str, "sheet_pet_id": str, "sheet": fileSchema()}, "request_id", "result"),
 		"_meta":       object{"openai/fileParams": []string{"sheet"}},
 		"annotations": object{"readOnlyHint": false, "destructiveHint": false, "openWorldHint": true}}
 }

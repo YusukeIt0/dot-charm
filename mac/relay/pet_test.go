@@ -130,9 +130,11 @@ func TestPairedPetTransfer(t *testing.T) {
 		return &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, ServerName: host, Certificates: cs, MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS12}, DisableKeepAlives: true}}
 	}
 	for _, denied := range []*http.Client{client(), client(cert(other))} {
-		if resp, e := denied.Get(server.URL + "/v1/pet"); e == nil {
-			resp.Body.Close()
-			t.Fatal("foreign access")
+		for _, route := range []string{"/v1/pet", "/v1/image"} {
+			if resp, e := denied.Get(server.URL + route); e == nil {
+				resp.Body.Close()
+				t.Fatal("foreign access")
+			}
 		}
 	}
 	watch := client(cert(slot))

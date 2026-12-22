@@ -110,7 +110,7 @@ func TestDestinationDoesNotInterruptVoiceOrPet(t *testing.T) {
 		t.Fatal("interrupted work")
 	}
 	f.destinationTool(confirmTool, object{"request_id": petID, "result": "standard"}, true)
-	if f.respond(answer{q.id, "ordinary"}) != nil || <-q.result != "ordinary" || len(f.chat.inbox.queue) != 0 {
+	if f.respond(answer{ID: q.id, Text: "ordinary"}) != nil || <-q.result != "ordinary" || len(f.chat.inbox.queue) != 0 {
 		t.Fatal("voice result lost")
 	}
 }
