@@ -61,8 +61,21 @@ int main() {
   }
   assert(!route.cached(t));
   assert(q.answer(p.data(), p.size(), route, t));
+  // A refused connection or a certificate rejection on B must not pin B.
+  Route rejected = route;
+  assert(rejected.failedOpen(b, t + 100u, false));
+  assert(!rejected.avoid(a, t + 101u) && !rejected.cached(t + 101u));
+  Route both = route;
+  assert(both.failedOpen(b, t + 12000u, true));
+  assert(!both.avoid(a, t + 12001u) && both.avoid(b, t + 12001u));
+  assert(!both.cached(t + 12001u));
+  Route direct;
+  assert(!direct.failedOpen(a, t, false) && !direct.avoid(a, t));
   route.connected(b, t + 500u);
   assert(route.avoid(a, t + 500u));
+  rejected = route;
+  assert(rejected.failedOpen(b, t + 700u, false));
+  assert(!rejected.avoid(a, t + 701u) && !rejected.cached(t + 701u));
   assert(route.cached(t + 29999u) == b);
   assert(!route.cached(t + 30000u));
   p[p.size()-8] = 255;

@@ -29,6 +29,12 @@ struct Route {
     // Its success says nothing about the previously timed-out endpoint.
     if (address == failed || !avoid(failed, now)) *this = Route{};
   }
+  bool failedOpen(uint32_t address, uint32_t now, bool timedOut) {
+    if (timedOut) timeout(address, now);
+    else if (alternate && address == alternate) *this = Route{};
+    else return false;
+    return true;
+  }
 };
 
 // Ask the network's resolver for another direct A record only when the
