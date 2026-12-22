@@ -18,7 +18,10 @@ void retire(void*) {
 }
 }
 
-void networkChanged() { ++network; }
+void networkChanged() {
+  ++network;
+  forgetRoute();
+}
 
 // Run transport teardown off the display loop. Keep ownership through cleanup.
 void expire() {
