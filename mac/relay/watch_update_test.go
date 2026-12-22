@@ -113,3 +113,63 @@ func TestLostInstallResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateRecoveryWindows(t *testing.T) {
+	var u watchUpdate
+	start := time.Now()
+	at := func(sec int) time.Time { return start.Add(time.Duration(sec) * time.Second) }
+	report := func(sec int, build, ticket string, want int) {
+		t.Helper()
+		req := httptest.NewRequest("GET", "/v1/pet", nil)
+		req.Header.Set("X-Charm-Build", build)
+		req.Header.Set("X-Charm-Offer", "2")
+		req.Header.Set("X-Charm-Ticket", ticket)
+		w := httptest.NewRecorder()
+		u.report(w, req, at(sec))
+		if got := w.Header().Get("X-Charm-Install"); (got == "2") != (want > 0) || int(number(w.Header().Get("X-Charm-Remaining-Ms"))) != want*1000 {
+			t.Fatalf("incorrect delivery at %ds", sec)
+		}
+	}
+	approve := func(sec int) {
+		t.Helper()
+		if u.display(event{}, 2, at(sec)).WatchUpdate != "watchUpdating" {
+			t.Fatal("approval failed")
+		}
+	}
+	report(0, "1", "101", 0)
+	approve(0)
+	report(1, "1", "101", 359)
+	report(170, "1", "101", 190)
+	if u.display(event{}, 0, at(190)).WatchUpdate != "watchUpdating" {
+		t.Fatal("lost retry window")
+	}
+	report(240, "1", "101", 120)
+	report(362, "1", "101", 0)
+	if u.display(event{}, 0, at(390)).WatchUpdate != "watchUpdating" {
+		t.Fatal("lost confirmation window")
+	}
+	report(400, "2", "102", 0)
+	if u.display(event{}, 0, at(401)).WatchUpdate != "watchUpdated" {
+		t.Fatal("missing confirmation")
+	}
+
+	// No contact for more than three minutes. Retain the approval until
+	// its deadline, without relying on any earlier retries.
+	report(500, "1", "103", 0)
+	approve(500)
+	report(501, "1", "103", 359)
+	if u.display(event{}, 0, at(700)).WatchUpdate != "watchUpdating" {
+		t.Fatal("gave up before approval expiry")
+	}
+	report(740, "1", "103", 120)
+	// Receipt rotates the ticket. After the confirmation window, a fresh
+	// click can reach the watch even if its next check has a new ticket.
+	report(741, "1", "104", 0)
+	if got := u.display(event{}, 0, at(921)); got.WatchUpdate != "watchUnconfirmed" || got.Offer != 2 {
+		t.Fatal("cannot approve again")
+	}
+	approve(922)
+	report(1040, "1", "105", 242)
+	report(1041, "1", "106", 0)
+	report(1042, "1", "105", 0)
+}
