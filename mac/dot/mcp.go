@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"sync"
 )
 
 const confirmTool = "confirm_charm_connection"
@@ -41,7 +42,7 @@ type request struct {
 	Params  json.RawMessage
 }
 
-func (b *bridge) dispatch(req request) (object, int) {
+func (b *bridge) dispatch(req request, callbacks *sync.WaitGroup) (object, int) {
 	switch req.Method {
 	case "initialize":
 		var p struct{ ProtocolVersion string }
@@ -83,8 +84,8 @@ func (b *bridge) dispatch(req request) (object, int) {
 			return nil, -32602
 		}
 		if call.Name == recheckTool {
-			failed := b.requestDestination(call.Arguments) != nil
-			msg := "Check requested. Wait for the subscribed conversation to confirm it. No message was sent to the watch."
+			failed := b.requestDestination(call.Arguments, callbacks) != nil
+			msg := "Check queued on the Mac. Wait for the subscribed conversation to confirm it. No message was sent to the watch."
 			if failed {
 				msg = "Check unavailable or already requested. Do not repeat, change the destination or send an unconfirmed message."
 			}
@@ -139,6 +140,8 @@ func (b *bridge) serve(in io.Reader, out io.Writer) error {
 	scanner := bufio.NewScanner(in)
 	scanner.Buffer(make([]byte, 4096), 64<<10)
 	enc := json.NewEncoder(out)
+	var callbacks sync.WaitGroup
+	defer callbacks.Wait()
 	for scanner.Scan() {
 		var req request
 		var result object
@@ -152,7 +155,7 @@ func (b *bridge) serve(in io.Reader, out io.Writer) error {
 			req.ID = nil
 			code = -32600
 		} else {
-			result, code = b.dispatch(req)
+			result, code = b.dispatch(req, &callbacks)
 		}
 		res := object{"jsonrpc": "2.0", "id": req.ID}
 		if code == 0 {

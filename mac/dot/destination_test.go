@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -132,7 +133,7 @@ func TestDestinationRequiresLiveWatch(t *testing.T) {
 			f.collect(firstWatch, "", 0)
 			if mode == "revoked" {
 				f.code = http.StatusGone
-				f.destinationTool(recheckTool, object{}, false)
+				f.destinationTool(recheckTool, object{}, true) // Queued before revocation.
 				f.expect("status", "unsubscribed")
 				return
 			}
@@ -163,10 +164,13 @@ func TestConcurrentDestinationChecks(t *testing.T) {
 	f := inboxFixture(t)
 	f.collect(firstWatch, "", 0)
 	response := make(chan error, 2)
+	var callbacks sync.WaitGroup
 	for range 2 {
-		go func() { response <- f.requestDestination(nil) }()
+		go func() { response <- f.requestDestination(nil, &callbacks) }()
 	}
-	if (<-response == nil) == (<-response == nil) || f.events != 2 {
+	one, two := <-response, <-response
+	callbacks.Wait()
+	if (one == nil) == (two == nil) || f.events != 2 {
 		t.Fatal("repeated callback")
 	}
 	id := f.requestID
@@ -186,7 +190,7 @@ func TestDestinationDisconnectedDuringCallback(t *testing.T) {
 		f.expect("disconnect", "unsubscribed")
 		return response, err
 	})
-	f.destinationTool(recheckTool, object{}, false)
+	f.destinationTool(recheckTool, object{}, true) // Only local admission is known here.
 	f.destinationTool(confirmTool, proof(f.requestID), false)
 }
 

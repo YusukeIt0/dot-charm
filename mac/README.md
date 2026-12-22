@@ -102,7 +102,7 @@ Use `reply_to_charm` once per spoken question. For long tasks, send a short prog
 
 If Dot restarts and loses the destination for an authorized update, it can ask the Mac to confirm the same watch. Keep the Mac app running. No code, new subscription or pairing is needed.
 
-Dot calls `request_charm_connection` once without arguments. Only the subscribed conversation receives the fresh check. Respond through `confirm_charm_connection` with that check’s `request_id`, `result=ok` and `accept_messages=true` when already authorized. Use the returned connection only for this watch. The check expires after five minutes. Duplicate requests are blocked during the check and for 30 seconds after success. This does not initiate a message, grant new permissions, retry a rejected update or create a schedule.
+Dot calls `request_charm_connection` once without arguments. The Mac acknowledges the request immediately and delivers the check in the background so other replies can proceed. Only the subscribed conversation receives the fresh check. Respond through `confirm_charm_connection` with that check’s `request_id`, `result=ok` and `accept_messages=true` when already authorized. Use the returned connection only for this watch. The check expires after five minutes. Duplicate requests are blocked during the check and for 30 seconds after success. This does not initiate a message, grant new permissions, retry a rejected update or create a schedule.
 
 For an independent message authorized for this watch, use only the `connection_id` returned by the successful connection check. Include a new lowercase UUID `message_id` and plain `text` for each send. Retry with identical arguments. Keep permission checks for each source and destination.
 

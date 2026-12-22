@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"sync"
 	"time"
 )
 
@@ -21,7 +22,7 @@ type destinationCheck struct {
 	until time.Time
 }
 
-func (b *bridge) requestDestination(args json.RawMessage) error {
+func (b *bridge) requestDestination(args json.RawMessage, callbacks *sync.WaitGroup) error {
 	var params map[string]json.RawMessage
 	if len(args) > 0 && (json.Unmarshal(args, &params) != nil || params == nil || len(params) != 0) {
 		return rejected
@@ -49,21 +50,19 @@ func (b *bridge) requestDestination(args json.RawMessage) error {
 	eventID := "evt_" + randomID()
 	payload := object{"eventId": eventID, "name": eventName, "timestamp": b.now().UTC(), "cursor": nil,
 		"data": object{"request_id": challenge, "include_pet": false}}
-	// A confirmation may arrive before the webhook acknowledgement.
-	err := b.post(&dest, eventID, payload, "")
-	return b.update(func(s *state) error {
-		if b.chat.check != check || !b.now().Before(check.until) {
-			return rejected
+	// Return local admission immediately, even on a serial MCP connection.
+	// The callback carries its own response path through confirmTool.
+	callbacks.Go(func() {
+		if b.post(&dest, eventID, payload, "") != gone {
+			return
 		}
-		if err == gone {
-			*s = state{}
-			return gone
-		}
-		if check.id == "" {
+		// Revocation must not tear down a replacement session.
+		_ = b.update(func(s *state) error {
+			if b.chat.check == check && s.Subscription != nil && s.Subscription.ID == dest.ID {
+				*s = state{}
+			}
 			return nil
-		}
-		// On an ambiguous transport failure keep the challenge usable until
-		// expiry. Never replace the subscription or replay a pending update.
-		return err
+		})
 	})
+	return nil
 }
