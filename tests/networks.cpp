@@ -138,6 +138,20 @@ void boundaries() {
   assert(history.restore(storage.bytes, storage.length) && history.count() == 0);
 }
 
+void scanTiming() {
+  int reads = 0;
+  auto available = [&] { ++reads; return 13; };
+  assert(scanCount(scanPending, 4404, available) == scanPending);
+  assert(scanCount(scanPending, 5194, available) == scanPending);
+  assert(scanCount(scanPending, 10000, available) == scanFailed);
+  assert(scanCount(scanFailed, 3100, available) == scanFailed);
+  assert(reads == 0);
+  assert(scanCount(13, 5195, available) == 13 && reads == 1);
+  assert(scanCount(0, 3515, [] { return 0; }) == 0);
+  assert(scanCount(13, 3515, [] { return 0; }) == scanFailed);
+  assert(scanCount(13, 3515, [] { return -1; }) == scanFailed);
+}
+
 void selection() {
   NetworkHistory history;
   Storage storage;
@@ -175,5 +189,6 @@ int main() {
   migration();
   invalidStorage();
   boundaries();
+  scanTiming();
   selection();
 }

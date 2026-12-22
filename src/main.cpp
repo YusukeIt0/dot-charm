@@ -43,7 +43,7 @@ constexpr uint16_t mint = 0x7f79, pale = 0xe73c, ink = 0x0944, gray = 0x2945;
 constexpr int center = 233;
 enum Copy {
   Native, Settings, Language, TextSize, Small, Medium, Large, Example, Question, Answer,
-  MicTest, LocalOnly, MicError, Searching, Empty, ScanOnly, Back, TimeNotSet,
+  MicTest, LocalOnly, MicError, Searching, Empty, ScanFailed, Back, TimeNotSet,
   Question30, Answer30, Question34, Answer34, DateTime, Join, Joining, Connected, JoinFailed,
   Password, Forget, Offline, Rescan, ForgetPrompt, PickRegion, Unsupported, Reconnect,
   SaveFailed, Automatic, City, DateLabel, TimeLabel, Done, InvalidTime, ZoneUnset
@@ -380,10 +380,12 @@ bool online(const String& name) {
 }
 
 void drawWifi() {
-  textLine("Wi-Fi  2.4 GHz", center, 49);
+  if (device::found > 0 && device::networks.failed) label(ScanFailed, center, 49);
+  else textLine("Wi-Fi  2.4 GHz", center, 49);
   label(Rescan, center, 100, mint);
   if (device::found <= 0)
-    label(device::found == device::storageError ? SaveFailed : device::found < 0 ? Searching : Empty,
+    label(device::found == device::storageError ? SaveFailed : device::found < 0 ? Searching :
+          device::networks.failed ? ScanFailed : Empty,
           center, 218);
   for (int row = 0; row < 3; ++row) {
     int idx = listPage * 3 + row;
