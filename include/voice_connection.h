@@ -3,13 +3,15 @@
 #include <cstdint>
 
 namespace watchnet {
-// The Mac closes idle connections after 40 seconds. Never keep a socket
-// alive with background traffic. A Wi-Fi change invalidates it immediately.
+// Give the scheduled Pet task time to replace the shared connection before
+// background expiry can claim its slot. The Mac waits another five seconds.
+constexpr uint32_t petIntervalMs = 5u * 60u * 1000u;
+constexpr uint32_t idleLimitMs = petIntervalMs + 5000u;
 struct IdleWindow {
   uint32_t network = 0;
   uint32_t since = 0;
   bool valid(uint32_t now, uint32_t current) const {
-    return network == current && now - since < 30000u;
+    return network == current && now - since < idleLimitMs;
   }
 };
 

@@ -188,6 +188,9 @@ func voiceRoundTrip(t *testing.T, stream bool) {
 	}
 	p.start(tls.NewListener(ln, cfg), 2)
 	defer p.close()
+	if p.server.IdleTimeout <= 5*time.Minute+5*time.Second || p.server.IdleTimeout > 5*time.Minute+10*time.Second {
+		t.Fatalf("idle window must cover one Pet interval with a bounded margin: %s", p.server.IdleTimeout)
+	}
 	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{
 		RootCAs: cfg.ClientCAs, ServerName: pair.Host, Certificates: []tls.Certificate{cert}, MaxVersion: tls.VersionTLS12,
 	}}, Timeout: 4 * time.Second}

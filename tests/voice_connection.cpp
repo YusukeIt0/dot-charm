@@ -8,12 +8,16 @@ int main() {
   idle.network = 12;
   idle.since = 42;
   assert(idle.valid(42, 12));
-  assert(idle.valid(30041, 12));
-  assert(!idle.valid(30042, 12));
+  assert(idle.valid(40043, 12)); // beyond the previous Mac idle timeout
+  assert(idle.valid(idle.since + petIntervalMs, 12));
+  assert(idle.valid(305041, 12));
+  assert(!idle.valid(305042, 12));
+  assert(!idle.valid(idle.since + 310000u, 12)); // Mac closes at 310 s
   assert(!idle.valid(43, 13));
   idle.since = UINT32_MAX - 2000;
   assert(idle.valid(1000, 12));
-  assert(!idle.valid(27999, 12));
+  assert(idle.valid(302998, 12));
+  assert(!idle.valid(302999, 12));
 
   Slot slot;
   assert(slot.claim());
