@@ -332,6 +332,7 @@ uint32_t recordingMs() { return capture.filled / (rate / 1000); }
 uint32_t connectionMs() { return readyMs.load(); }
 uint32_t uploadMs() { return uploadedMs.load(); }
 State state() { return stage; }
+bool isRecording() { return recording; }
 bool saved() { return stored; }
 const char* question() { return visible.text; }
 const char* answer() { return visible.answer; }

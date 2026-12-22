@@ -2,6 +2,7 @@
 #include "voice.h"
 namespace voice {
 State state();
+bool isRecording();
 void start(bool online);
 int amplitude();
 uint32_t uploadBytes();

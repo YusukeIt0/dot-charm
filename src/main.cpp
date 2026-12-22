@@ -15,6 +15,7 @@
 #include "update_copy.h"
 #endif
 #include "watch_voice.h"
+#include "watch_light.h"
 #include "watch_transport.h"
 #include "voice_copy.h"
 #include <new>
@@ -1076,6 +1077,7 @@ void setup() {
   prepareDisplayBus();
   M5.begin(config);
   M5.Mic.end();
+  watchlight::begin();
   M5.Display.setBrightness(140);
   frame.setPsram(true);
   frame.setColorDepth(16);
@@ -1204,6 +1206,7 @@ void loop() {
     if (ui.screen == Screen::Conversation) openConversation();
     redraw = true;
   }
+  watchlight::set(voice::lightFor(voice::state(), voice::isRecording()));
   if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());
   // A full transfer stalls input polling. Static menus only need a frame
   // when their content or orientation changes.
