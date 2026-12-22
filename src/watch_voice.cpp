@@ -223,23 +223,34 @@ void transfer(void* arg) {
   const bool restore = esp_wifi_get_ps(&previous) == ESP_OK && previous != WIFI_PS_NONE &&
                        esp_wifi_set_ps(WIFI_PS_NONE) == ESP_OK;
   const uint32_t started = millis();
-  watchnet::Headers headers;
-  auto client = watchnet::client(path, &headers);
+  watchnet::Session local;
+  auto& session = watchnet::acquire(local, path, prepare);
+  auto& headers = session.headers;
+  auto& client = session.handle;
   bool send = true, streaming = false, uploaded = false;
   if (prepare) {
     int code = 0;
-    // Authenticate while the microphone warms up. No body or audio on HEAD.
-    if (client && esp_http_client_set_method(client, HTTP_METHOD_HEAD) == ESP_OK &&
-        esp_http_client_open(client, 0) == ESP_OK) {
-      headers.phase = "response";
-      if (esp_http_client_fetch_headers(client) == 0) code = esp_http_client_get_status_code(client);
-    }
-    if (client && code != 204) {
+    // Always validate the new turn with a body-free HEAD, even on a
+    // recently used socket. Only that probe has a short reuse timeout.
+    bool warm = session.reused;
+    for (;;) {
+      if (!client) break;
+      if (esp_http_client_set_method(client, HTTP_METHOD_HEAD) == ESP_OK &&
+          esp_http_client_open(client, 0) == ESP_OK) {
+        headers.phase = "response";
+        if (esp_http_client_fetch_headers(client) == 0) code = esp_http_client_get_status_code(client);
+      }
+      if (code == 204 && (!warm || esp_http_client_set_timeout_ms(client, 12000) == ESP_OK)) break;
       headers.report("prepare", started, code);
       esp_http_client_cleanup(client);
       client = nullptr;
-      headers.compact = false;
+      headers = watchnet::Headers{};
+      if (!watchnet::retryProbe(warm, code, take->stopped)) break;
+      warm = false;
+      client = watchnet::client(path, &headers);
     }
+    const uint32_t prepared = millis();
+    const uint32_t opened = headers.connectedAt ? headers.connectedAt - started : 0;
     Decision d{};
     if (code == 204 && headers.stream)
       streaming = overlap(client, headers, *take, d, uploaded);
@@ -247,6 +258,10 @@ void transfer(void* arg) {
       xQueueReceive(decision, &d, portMAX_DELAY);
     send = d.send;
     if (send) releasedAt = d.released;
+    const int32_t held = int32_t(d.released - started);
+    if (Serial) Serial.printf("charm: net=prepare reused=%u open_ms=%u head_ms=%u held_ms=%u status=%d\n",
+                              unsigned(warm && code == 204), unsigned(opened), unsigned(prepared - started),
+                              held > 0 ? unsigned(held) : 0u, code);
   }
   char* body = nullptr;
   size_t n = 0;
@@ -267,7 +282,7 @@ void transfer(void* arg) {
   if (send) headers.report("voice", releasedAt, code);
   if (restore) esp_wifi_set_ps(previous);
   if (!send) {
-    if (client) esp_http_client_cleanup(client);
+    watchnet::finish(session, false);
     transportBusy = false;
     vTaskDelete(nullptr);
     return;
@@ -291,10 +306,11 @@ void transfer(void* arg) {
     // Keep an endpoint that returns immediately without progress from spinning.
     if (code == 202 && (!body || shown) && millis() - requestAt < 300u) delay(350);
   }
-  if (client) esp_http_client_cleanup(client);
-  transportBusy = false;
   char* reply = nullptr;
-  if (code == 200 && split(body, n, reply)) post(Idle, body, reply);
+  const bool complete = code == 200 && split(body, n, reply);
+  watchnet::finish(session, complete);
+  transportBusy = false;
+  if (complete) post(Idle, body, reply);
   else {
     dispose(body);
     post(sendError(code));
@@ -343,16 +359,22 @@ void start(bool online) {
   M5.Mic.setBufferReleaseCallback(nullptr, captured);
   capturing = true;
   poweredAt = millis();
+  // Overlap the network probe with microphone startup. A short press
+  // never reaches this point. Audio still waits for Listening.
+  if (!decision) decision = xQueueCreate(1, sizeof(Decision));
+  preparingConnection = decision && !transportBusy && !watchpet::fetching() && launch(true);
   if (!M5.Mic.begin() || !M5.Mic.record(current->pcm, chunk, rate)) {
     capturing = false;
     M5.Mic.end();
-    clearPCM(current);
+    if (preparingConnection) {
+      current->stopped = true;
+      Decision d{false, millis()};
+      xQueueOverwrite(decision, &d);
+    } else clearPCM(current);
     return;
   }
   recording = true;
   stage = Preparing;
-  if (!decision) decision = xQueueCreate(1, sizeof(Decision));
-  preparingConnection = decision && !transportBusy && !watchpet::fetching() && launch(true);
 }
 
 void finish(bool send, bool timedOut) {

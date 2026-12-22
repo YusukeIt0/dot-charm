@@ -127,6 +127,10 @@ The watch opens a mutual TLS connection during microphone warm-up. When the pair
 
 If the connection is late, streaming is unavailable or a batch fails before the commit trailer, release sends one complete lossless `rice16-v1` or PCM recording. Both paths restore the same 16 kHz samples. Never send the recording again after attempting the trailer or starting a complete upload. Only the GET for that turn can be retried.
 
+After a completed Pet check or reply, the watch can reuse one authenticated connection for up to 30 seconds without sending keepalives. Wi-Fi changes invalidate it. Every question has a new ID and a fresh HEAD check. If a reused connection fails that check without a response during recording, the watch tries one fresh connection before writing any audio.
+
+The preparation report shows whether the retained handle passed the check (`reused`). From the start of preparation, `open_ms` measures time to the connection event (zero if absent), `head_ms` time to finish the probe and `held_ms` time to release.
+
 To compare builds on hardware, use the same short question, connection, watch and warm Mac. Record `audio_ms`, `upload_bytes` and `voice_display_ms` with the successful turn counter. For streaming, `early_bytes` counts payload written before release and `uploaded_ms` measures time from release through the final trailer. For complete uploads, subtract `ready_ms` from `uploaded_ms` for the write interval. Compare recordings of the same duration. Do not log audio or conversation contents.
 
 The build stages a local app in a new temporary directory and prints the path. It does not install, sign with a distribution identity or launch the app. Sign `charm-network`, `charm-watch`, `charm-dot` and `charm-speech` before signing the app. Preserve the vendor signature on the separate esptool executable. Third-party notices are bundled in the app resources.

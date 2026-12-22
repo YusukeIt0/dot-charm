@@ -14,6 +14,7 @@
 #include "update_copy.h"
 #endif
 #include "watch_voice.h"
+#include "watch_transport.h"
 #include "voice_copy.h"
 #include <new>
 #include "standby.h"
@@ -1172,6 +1173,7 @@ void loop() {
 #endif
                  voice::active(voice::state()) || ui.screen == Screen::Level, canInstall);
   const auto previousVoice = voice::state();
+  watchnet::expire();
   if (voice::poll()) {
     if (voice::state() == voice::Waiting) waitingSince = now;
     if (ui.screen == Screen::Level && previousVoice == voice::Preparing && voice::state() == voice::Idle)

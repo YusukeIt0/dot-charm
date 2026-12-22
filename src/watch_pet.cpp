@@ -105,8 +105,10 @@ bool commit(Result& r) {
 void fetch(void*) {
   Result r = {0, millis(), 0, {}, nullptr, current.slot == 0 ? 1 : 0, 1};
   int code = 0;
-  watchnet::Headers response;
-  auto c = watchnet::client("/v1/pet", &response);
+  watchnet::Session local;
+  auto& session = watchnet::acquire(local, "/v1/pet", false);
+  auto& response = session.headers;
+  auto c = session.handle;
 #ifdef CHARM_WIRELESS
   char version[16], offered[16], token[24];
   while (!ticket) esp_fill_random(&ticket, sizeof(ticket));
@@ -145,10 +147,10 @@ void fetch(void*) {
                    hash(r.data, bytes, sum) && !memcmp(sum, r.header.hash, 32);
       }
     }
-    esp_http_client_cleanup(c);
   }
   if (received || code == 204 || (code == 304 && current.data)) response.phase = "done";
   response.report("pet", r.started, code);
+  watchnet::finish(session, !r.install && (received || code == 204 || code == 304));
   if (received) {
     r.header.magic = format;
     r.header.generation = current.header.generation + 1;
@@ -255,7 +257,10 @@ esp_http_client_handle_t client(const char* path, Headers* response) {
     cfg.user_data = response;
     cfg.event_handler = [](esp_http_client_event_t* e) -> esp_err_t {
       auto& headers = *static_cast<Headers*>(e->user_data);
-      if (e->event_id == HTTP_EVENT_ON_CONNECTED) headers.phase = "headers";
+      if (e->event_id == HTTP_EVENT_ON_CONNECTED) {
+        headers.phase = "headers";
+        headers.connectedAt = millis();
+      }
       if (e->event_id == HTTP_EVENT_ERROR && e->data) {
         int detail = 0, flags = 0;
         const auto error = esp_tls_get_and_clear_last_error(
@@ -264,6 +269,8 @@ esp_http_client_handle_t client(const char* path, Headers* response) {
             error == ESP_ERR_MBEDTLS_X509_CRT_PARSE_FAILED) headers.phase = "tls";
       }
       if (e->event_id != HTTP_EVENT_ON_HEADER || !e->header_key || !e->header_value) return ESP_OK;
+      if (!strcasecmp(e->header_key, "Connection") && !strcasecmp(e->header_value, "close"))
+        headers.closing = true;
 #ifdef CHARM_WIRELESS
       if (!strcasecmp(e->header_key, "X-Charm-Install"))
         headers.install = strtoul(e->header_value, nullptr, 10);

@@ -1,5 +1,6 @@
 #pragma once
 #include <esp_http_client.h>
+#include "voice_connection.h"
 
 namespace watchnet {
 struct Headers {
@@ -8,7 +9,19 @@ struct Headers {
   void report(const char* operation, uint32_t start, int status) const;
   bool compact = false;
   bool stream = false;
+  bool closing = false;
+  uint32_t connectedAt = 0;
 };
+struct Session {
+  Headers headers;
+  esp_http_client_handle_t handle = nullptr;
+  IdleWindow idle;
+  bool reused = false;
+};
+Session& acquire(Session& local, const char* path, bool tryReuse);
+void finish(Session& session, bool keep);
+void networkChanged();
+void expire();
 esp_http_client_handle_t client(const char* path, Headers* response);
 bool readAll(esp_http_client_handle_t c, uint8_t* out, size_t n);
 }
