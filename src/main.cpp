@@ -3,6 +3,7 @@
 #include <Preferences.h>
 #include "connectivity.h"
 #include "clock_editor.h"
+#include "display_startup.h"
 #include "interface.h"
 #include "orientation.h"
 #include "settings_summary.h"
@@ -28,6 +29,22 @@ extern "C" const uint32_t charm_atlas_bytes;
 extern "C" const uint32_t charm_default_language;
 
 namespace {
+bool expanderReady = false;
+uint32_t expanderWaitMs = 0;
+
+void prepareDisplayBus() {
+  // StopWatch internal I2C. Probe M5IOE1 before board detection (m5stack/M5GFX#466).
+  constexpr int port = 1, sda = 47, scl = 48;
+  const uint32_t start = millis();
+  if (lgfx::i2c::init(port, sda, scl).has_value()) {
+    expanderReady = charm::waitForDisplayExpander(millis, [] {
+      return lgfx::i2c::readRegister8(port, 0x4f, 0x03, 100000).has_value();
+    }, delay);
+    lgfx::i2c::release(port);
+  }
+  expanderWaitMs = millis() - start;
+}
+
 #ifdef CHARM_WIRELESS
 bool petAvailable() { return wireless::fallback != nullptr; }
 const uint16_t* artwork() { return wireless::fallback; }
@@ -1056,6 +1073,7 @@ void setup() {
 #endif
   auto config = M5.config();
   config.internal_spk = false;
+  prepareDisplayBus();
   M5.begin(config);
   M5.Mic.end();
   M5.Display.setBrightness(140);
@@ -1215,6 +1233,8 @@ void loop() {
     lastDraw = now;
   }
   if (now - reported >= 2500) {
+    if (Serial) Serial.printf("charm: reset=%d ioe_ready=%d ioe_wait_ms=%lu\n",
+      int(esp_reset_reason()), expanderReady, static_cast<unsigned long>(expanderWaitMs));
     if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
     if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u paired=%d cache=%d fetch=%u voice=%u saved=%u imu=%d flip=%d\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
