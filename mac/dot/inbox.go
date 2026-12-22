@@ -43,6 +43,21 @@ type outbound struct {
 	Image      json.RawMessage `json:"image,omitempty"`
 }
 
+// A retry can renew the signed URL or rename the same attachment. Keep
+// only its stable identity in the receipt, leaving the original for attach.
+func (m outbound) receiptDigest() [32]byte {
+	if m.Image != nil {
+		var file struct {
+			ID string `json:"file_id"`
+		}
+		if json.Unmarshal(m.Image, &file) == nil && file.ID != "" {
+			m.Image, _ = json.Marshal(file)
+		}
+	}
+	raw, _ := json.Marshal(m)
+	return sha256.Sum256(raw)
+}
+
 // Check field presence as well as values. A blank or null request_id
 // must never downgrade a follow-up to an independent message.
 func decodeMessage(raw json.RawMessage) (outbound, bool) {
@@ -151,8 +166,7 @@ func (b *bridge) send(m outbound) error {
 		utf8.RuneCountInString(m.Text) > 4096 {
 		return rejected
 	}
-	raw, _ := json.Marshal(m)
-	sum := sha256.Sum256(raw)
+	sum := m.receiptDigest()
 	return b.update(func(s *state) error {
 		i := &b.chat.inbox
 		if b.chat.session == "" || i.watch == [32]byte{} {

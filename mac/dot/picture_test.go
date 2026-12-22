@@ -106,7 +106,13 @@ func TestPictureDelivery(t *testing.T) {
 		next := object{"request_id": q.id, "message_id": message(1), "text": "next", "image": fileInput()}
 		call(sendTool, next, true)
 		call(sendTool, next, true)
+		next["image"].(object)["download_url"] = "https://files.oaiusercontent.com/private-sample?sig=renewed"
+		call(sendTool, next, true)
+		next["image"].(object)["file_name"] = "renamed.png"
+		call(sendTool, next, true)
 		next["image"].(object)["file_id"] = "changed"
+		call(sendTool, next, false)
+		delete(next, "image")
 		call(sendTool, next, false)
 		call(sendTool, object{"connection_id": connection, "message_id": message(2), "text": "independent", "image": fileInput()}, false)
 		synctest.Wait()

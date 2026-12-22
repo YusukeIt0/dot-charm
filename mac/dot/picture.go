@@ -108,13 +108,37 @@ func pictureFrame(data []byte, mime string) []byte {
 	w, h := max(1, (side*c.Width+long/2)/long), max(1, (side*c.Height+long/2)/long)
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.BiLinear.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Src, nil)
+	// Apply EXIF while packing the scaled pixels. No full-size rotation buffer.
+	var orientation uint16 = 1
+	if kind == "jpeg" {
+		orientation = jpegOrientation(data)
+	}
+	transpose := orientation >= 5
+	if transpose {
+		w, h = h, w
+	}
+	flipX := orientation == 2 || orientation == 3 || orientation == 6 || orientation == 7
+	flipY := orientation == 3 || orientation == 4 || orientation == 7 || orientation == 8
 	out := make([]byte, 5, 5+2*w*h)
 	out[0] = 2
 	binary.BigEndian.PutUint16(out[1:], uint16(w))
 	binary.BigEndian.PutUint16(out[3:], uint16(h))
-	for p := dst.Pix; len(p) > 0; p = p[4:] {
-		value := uint16(p[0]>>3)<<11 | uint16(p[1]>>2)<<5 | uint16(p[2]>>3)
-		out = binary.LittleEndian.AppendUint16(out, value)
+	for y := range h {
+		for x := range w {
+			u, v := x, y
+			if flipX {
+				u = w - 1 - u
+			}
+			if flipY {
+				v = h - 1 - v
+			}
+			if transpose {
+				u, v = v, u
+			}
+			p := dst.Pix[dst.PixOffset(u, v):]
+			value := uint16(p[0]>>3)<<11 | uint16(p[1]>>2)<<5 | uint16(p[2]>>3)
+			out = binary.LittleEndian.AppendUint16(out, value)
+		}
 	}
 	return out
 }
