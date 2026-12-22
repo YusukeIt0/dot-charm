@@ -80,8 +80,6 @@ struct State {
   bool writable;
   Cell hot[40];
   size_t cursor;
-  Key negative[64];
-  size_t rejected;
   Requests requests;
   Transfer transfer;
   QueueHandle_t ready;
@@ -102,9 +100,7 @@ struct State {
       auto* data = index.load(flash, i);
       if (data) return remember(key, data);
     }
-    if (busy || requests.unsupported || requests.pending.count == batchSize) return nullptr;
-    for (const auto& k : negative) if (k.same(key)) return nullptr;
-    requests.pending.add(key);
+    if (!busy) requests.queue(key);
     return nullptr;
   }
   bool finish(uint32_t now, const charm::History& h) {
@@ -127,7 +123,7 @@ struct State {
         if (cell) {
           remember(k, cell);
           if (writable && h.available()) index.save(flash, k, cell);
-        } else negative[rejected++ % 64] = k;
+        } else requests.missing(k);
       }
     }
     memset(&transfer, 0, sizeof(transfer));

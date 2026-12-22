@@ -11,9 +11,22 @@ struct Requests {
   uint32_t next;
   unsigned failures;
   bool unsupported;
+  Key negative[64];
+  size_t rejected;
+
+  bool queue(const Key& key) {
+    if (unsupported) return false;
+    for (const auto& k : negative) if (k.same(key)) return false;
+    return pending.add(key);
+  }
+  void missing(const Key& key) {
+    negative[rejected++ % 64] = key;
+  }
 
   void reconnect(uint32_t now) {
     unsupported = false;
+    memset(negative, 0, sizeof(negative));
+    rejected = 0;
     next = now;
     failures = 0;
   }

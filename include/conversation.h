@@ -146,9 +146,18 @@ struct Conversation {
         int step = em;
         if (emoji) {
           end += emoji;
+          // Some inputs attach VS16 even to an emoji-default character.
+          // Keep that selector in the original line but out of the image key.
+          const char* after = end;
+          if (*after && nextChar(after) == 0xfe0f) end = after;
         } else {
           cp = nextChar(end);
           if (cp == '\n') { p = end; break; }
+          if (selector(cp)) {
+            if (end - start > lineBytes) break;
+            p = end;
+            continue;
+          }
           const char* after = end;
           unsigned variant = *after ? selector(nextChar(after)) : 0;
           if (variant) end = after;

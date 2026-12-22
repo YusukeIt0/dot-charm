@@ -1,5 +1,5 @@
 #include "conversation.h"
-#include "emoji_cache.h"
+#include "emoji_scan.h"
 #include <cassert>
 #include <cstdio>
 #include <fstream>
@@ -33,6 +33,20 @@ static void framing() {
     assert(charmEmojiLength(partial.text,partial.length) == partial.length);
     assert(charmEmojiLength(partial.text,partial.length-1) < partial.length);
   }
+  Requests q = {};
+  Key symbol = key("😊");
+  assert(q.queue(symbol));
+  const uint8_t* answer[batchSize];
+  uint8_t response[sizeof(Key)+1+imageBytes] = {};
+  auto encoded = q.pending.encode(response);
+  assert(q.pending.decode(response,encoded+1,answer) && !answer[0]);
+  q.missing(symbol);
+  assert(q.finish(0,200) && !q.queue(symbol));
+  q.reconnect(500);
+  assert(q.queue(symbol));
+  response[encoded]=1;
+  assert(q.pending.decode(response,encoded+1+imageBytes,answer) && answer[0] && q.finish(500,200));
+
   Batch request = {};
   assert(request.add(key("🇯🇵")) && !request.add(key("🇯🇵")) && request.add(key("👩‍💻")));
   uint8_t out[Batch::maxRequest];
@@ -174,6 +188,23 @@ static void layout() {
     for (const auto& pair : {std::make_pair("1️⃣","1"),std::make_pair("©️","©"),
                              std::make_pair("☀️","☀"),std::make_pair("👨‍👩‍👧‍👦","□")}) {
       assert(mask(f,pair.first,true,px)==mask(f,pair.second,false,px));
+    }
+  }
+  for (int size=0;size<3;++size) for (const auto& star : {"⭐","⚡"}) {
+    std::string prefix;
+    for (int i=0;i<13;++i) {
+      auto plain = prefix+star;
+      auto marked = plain+"\xef\xb8\x8f";
+      assert(Typeface::emojiBytes(marked.c_str()+prefix.size()) == strlen(star));
+      assert(chat.build(h,f,0,size,"Q",plain.c_str()));
+      auto b=chat.bubbles[1];
+      assert(chat.build(h,f,0,size,"Q",marked.c_str()));
+      auto withSelector=chat.bubbles[1];
+      assert(b.lines==withSelector.lines && b.width==withSelector.width);
+      char last[Conversation::lineBytes+1];
+      chat.line(withSelector,b.lines-1,last);
+      assert(strstr(last,(std::string(star)+"\xef\xb8\x8f").c_str()));
+      prefix+="字";
     }
   }
   for (auto loc:{0,4,1}) for (int size=0;size<3;++size) for (auto s:examples) {
