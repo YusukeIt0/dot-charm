@@ -46,8 +46,11 @@ void run(void*) {
     } else if (step.nextUs) {
       // Recompute from absolute time after a delayed edge. Never replay it.
       const int64_t remaining = now + step.nextUs - esp_timer_get_time();
-      if (esp_timer_start_once(timer, remaining > 200 ? remaining : 200) != ESP_OK)
-        timeout = 1;
+      // Bound the wait even when the timer service is busy. The RTOS
+      // timeout is a backup for the next edge, never an idle poll.
+      const uint32_t waitUs = remaining > 200 ? remaining : 200;
+      timeout = 1 + pdMS_TO_TICKS((waitUs + 999) / 1000);
+      if (esp_timer_start_once(timer, waitUs) != ESP_OK) timeout = 1;
     }
     ulTaskNotifyTake(pdTRUE, timeout);
     if (step.nextUs) esp_timer_stop(timer);
@@ -57,7 +60,9 @@ void run(void*) {
 
 void begin() {
   if (M5.getBoard() != m5::board_t::board_M5StopWatch) return;
-  if (xTaskCreate(run, "voice-light", 3072, nullptr, 2, &worker) != pdPASS) {
+  // Keep light timing on the application core, away from Wi-Fi startup.
+  if (xTaskCreatePinnedToCore(run, "voice-light", 3072, nullptr, 3, &worker,
+                              ARDUINO_RUNNING_CORE) != pdPASS) {
     worker = nullptr;
     M5.Power.M5pm1.setLedEnLevel(false);
   }
