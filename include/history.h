@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstring>
 #include <stdint.h>
+#include "inbox.h"
 
 namespace charm {
 // One NVS blob per exchange. The key orders turns independently of the RTC.
@@ -43,6 +44,8 @@ class History {
         h.answerBytes != n - sizeof(h) - h.questionBytes) return false;
     const uint8_t* q = data + used + sizeof(h);
     const uint8_t* a = q + h.questionBytes;
+    if (h.example == inboxTag && (!messageKey(reinterpret_cast<const char*>(q), h.questionBytes - 1) ||
+        h.answerBytes < 2 || h.answerBytes > voice::maxAnswer + 1)) return false;
     return memchr(q, 0, h.questionBytes) == a - 1 &&
            memchr(a, 0, h.answerBytes) == a + h.answerBytes - 1;
   }
@@ -78,6 +81,21 @@ class History {
     return t;
   }
 
+  uint32_t latestSequence() const { return ready ? latest : 0; }
+
+  // The journal itself is the source of unread messages. A power cut after
+  // committing a row needs no additional write to restore its indicator.
+  uint32_t newestUnread(uint32_t readThrough) const {
+    uint32_t result = 0;
+    for (size_t i = 0; i < bytes();) {
+      const auto t = at(i);
+      if (t.header.example == inboxTag && t.header.sequence > readThrough)
+        result = t.header.sequence;
+      i += t.bytes();
+    }
+    return result;
+  }
+
   template<class Store>
   bool restore(Store& store) {
     ready = false;
@@ -96,6 +114,20 @@ class History {
     // A reset between the committed append and eviction can leave one extra turn.
     ready = true;
     return trim(store);
+  }
+
+  template<class Store>
+  Admission receive(Store& store, char* data, size_t size, uint32_t utc) {
+    const char* answer = unpackDelivery(data, size);
+    if (!ready || !answer) return Admission::Retry;
+    for (size_t off = 0; off < used;) {
+      Turn t = at(off);
+      if (t.header.example == inboxTag && !memcmp(t.question, data, tokenBytes))
+        return !strcmp(t.question, data) && !strcmp(t.answer, answer) ?
+               Admission::Duplicate : Admission::Retry;
+      off += t.bytes();
+    }
+    return append(store, data, answer, utc, inboxTag) ? Admission::Stored : Admission::Retry;
   }
 
   template<class Store>

@@ -127,12 +127,74 @@ size_t inflateBlock(uint8_t* out, size_t capacity, const uint8_t* data, size_t s
   return uncompress(out, &n, data, size) == Z_OK ? n : 0;
 }
 
+void inboxHistory(Typeface& font) {
+  for (int code = voice::Idle; code <= voice::Unpaired; ++code) {
+    auto state = static_cast<voice::State>(code);
+    assert(voiceBlocksInbox(state, true));
+    assert(voiceBlocksInbox(state, false) == (state == voice::Sending || state == voice::Preparing));
+  }
+  MemoryStore store;
+  assert(history.restore(store));
+  assert(history.append(store,"first","answer",10));
+  const auto old = store.records;
+  assert(!history.newestUnread(0));
+  auto receive = [&](std::string bytes) {
+    const size_t n = bytes.size();
+    bytes += '\0';
+    return history.receive(store,&bytes[0],n,20);
+  };
+  auto independent = std::string(32,'a') + std::string(32,'0') + '\0' + "新着";
+  auto follow = std::string(32,'b') + std::string(32,'1') + "first" + '\0' + "続報";
+  assert(receive("") == Admission::Retry);
+  assert(receive(independent.substr(1)) == Admission::Retry);
+  assert(receive(independent + '\0') == Admission::Retry);
+  assert(receive(std::string(64,'a') + '\0' + "bad") == Admission::Retry);
+  assert(receive(std::string(64,'0') + "wrong" + '\0' + "bad") == Admission::Retry);
+  store.failWrite = true;
+  assert(receive(independent) == Admission::Retry);
+  assert(store.records == old);
+  store.failWrite = false;
+  assert(receive(independent) == Admission::Stored);
+  assert(history.restore(store)); // power cut between commit and ACK
+  const auto readThrough = history.newestUnread(0);
+  assert(readThrough == 2);
+  assert(receive(independent) == Admission::Duplicate);
+  assert(history.restore(store) && history.newestUnread(0) == readThrough);
+  assert(history.restore(store) && !history.newestUnread(readThrough));
+  assert(receive(independent+"!") == Admission::Retry);
+  assert(history.append(store,"second","second answer",21));
+  const uint32_t pendingAfter = history.latestSequence();
+  assert(receive(follow) == Admission::Stored);
+  assert(history.restore(store) && history.newestUnread(readThrough) == 4);
+  assert(history.restore(store) && !history.newestUnread(4));
+  assert(store.records.size() == 4 && old.at(1) == store.records.at(1));
+  assert(history.restore(store));
+  for (int size = 0; size <= 2; ++size) {
+    assert(chat.build(history,font,0,size,"pending"));
+    assert(chat.count == 8);
+    assert(!chat.bubbles[0].fromDot && chat.bubbles[1].fromDot);
+    assert(chat.bubbles[2].fromDot && !chat.bubbles[2].quote &&
+           !strcmp(chat.bubbles[2].text,"新着"));
+    assert(!chat.bubbles[3].fromDot && chat.bubbles[4].fromDot);
+    assert(chat.bubbles[5].fromDot && !strcmp(chat.bubbles[5].quote,"first"));
+    assert(!chat.bubbles[6].fromDot && chat.bubbles[7].waiting());
+    assert(chat.build(history,font,0,size,"pending",nullptr,pendingAfter));
+    assert(chat.count == 8 && !chat.bubbles[5].fromDot && chat.bubbles[6].waiting());
+    assert(chat.bubbles[7].fromDot && !strcmp(chat.bubbles[7].quote,"first") &&
+           !strcmp(chat.bubbles[7].text,"続報"));
+  }
+  store.records.at(4)[sizeof(TurnHeader)]='!';
+  assert(!history.restore(store) && !history.available());
+  assert(receive(independent) == Admission::Retry);
+}
+
 void layout() {
   std::ifstream file(".runtime/font.bin", std::ios::binary);
   std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(file)), {});
   std::vector<uint8_t> cache(Typeface::cacheBytes);
   Typeface font;
   assert(font.begin(bytes.data(), bytes.size(), cache.data(), inflateBlock));
+  inboxHistory(font);
   for (int language = 0; language < 9; ++language) {
     MemoryStore store;
     assert(history.restore(store));

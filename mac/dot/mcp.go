@@ -58,7 +58,7 @@ func (b *bridge) dispatch(req request) (object, int) {
 	case "ping":
 		return object{}, 0
 	case "tools/list":
-		return object{"tools": []object{catalog(), answerCatalog()}}, 0
+		return object{"tools": []object{catalog(), answerCatalog(), sendCatalog()}}, 0
 	case "events/list":
 		return object{"events": []object{event()}}, 0
 	case "events/subscribe", "events/unsubscribe":
@@ -82,6 +82,15 @@ func (b *bridge) dispatch(req request) (object, int) {
 		if json.Unmarshal(req.Params, &call) != nil {
 			return nil, -32602
 		}
+		if call.Name == sendTool {
+			m, ok := decodeMessage(call.Arguments)
+			failed := !ok || b.send(m) != nil
+			msg := "Accepted by the Mac. Watch storage and display are unconfirmed."
+			if failed {
+				msg = "Message rejected. Check the active connection, request, watch and message ID. Do not change the destination or retry as a new message."
+			}
+			return object{"isError": failed, "content": []object{{"type": "text", "text": msg}}}, 0
+		}
 		if call.Name == answerTool {
 			var a answer
 			dec := json.NewDecoder(bytes.NewReader(call.Arguments))
@@ -101,6 +110,13 @@ func (b *bridge) dispatch(req request) (object, int) {
 		dec.DisallowUnknownFields()
 		failed := dec.Decode(&r) != nil || b.confirm(r) != nil
 		msg := "Reply received by the Mac."
+		if !failed && r.Messages {
+			b.mu.Lock()
+			if b.chat.inbox.connection == r.RequestID && b.chat.session != "" {
+				msg += " Use connection_id " + r.RequestID + " only for independent messages authorized for this watch via send_message_to_charm."
+			}
+			b.mu.Unlock()
+		}
 		if failed {
 			msg = "No matching check or unsupported reply. No watch changes."
 		}

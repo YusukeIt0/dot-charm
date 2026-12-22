@@ -73,6 +73,10 @@ const charm::History* history() {
   return cache;
 }
 
+charm::Admission receiveMessage(char* data, size_t size, uint32_t utc) {
+  return history() ? cache->receive(journal, data, size, utc) : charm::Admission::Retry;
+}
+
 bool saveTurn(const char* question, const char* answer, uint32_t utc) {
   return history() && cache->append(journal, question, answer, utc);
 }

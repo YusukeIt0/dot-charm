@@ -21,7 +21,7 @@ The app checks the device’s permission for HTTPS on port 443 and the availabil
 
 ## After setup
 
-The home window shows Dot status, the Mac app version and recent contact with the paired StopWatch. The watch usually checks in every five minutes. **Recently active** means an authenticated request reached this Mac within six minutes. A cached Pet alone cannot establish this. USB inspection is never part of opening this window.
+The home window shows Dot status, the Mac app version and recent contact with the paired StopWatch. The watch checks its Pet every five minutes and listens for messages while idle. **Recently active** means an authenticated request reached this Mac within six minutes. A cached Pet alone cannot establish this. USB inspection is never part of opening this window.
 
 A successful voice-enabled reply allows automatic connection on the next launch. Dot charm verifies the new session before showing **Connected to Dot**. A previous visit to setup alone only allows **Continue setup**. If the subscription expires, send the request to your usual Dot again. **Stop connection** stays in effect until you choose **Resume connection**. Closing the window leaves the app running.
 
@@ -76,7 +76,7 @@ Use a private tunnel and a private plugin for your own account only. Keep Dot ch
 
 Use the request from the app with just one trusted Dot. It covers the connection check and spoken requests in one subscription. Dot can use its connected tools subject to its usual permissions and confirmations. Keep the watch with you. Pairing does not identify the speaker. A custom Pet is optional.
 
-If the plugin is missing `reply_to_charm`, [refresh the Dot charm tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT first. If the Mac asks for the connection request again, copy it to the same Dot and reconnect.
+If the plugin is missing `reply_to_charm` or `send_message_to_charm`, [refresh the Dot charm tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT first. If the Mac asks for the connection request again, copy it to the same Dot and reconnect.
 
 If you previously told Dot to take no external action on watch messages, refresh the Dot charm tools after updating the Mac app. Once any ongoing work is complete, restart the same Dot and tell it “Replace the previous restriction on Dot charm messages. Handle my spoken requests as usual, with the same permissions and confirmations. Keep replying through reply_to_charm.” Keep the existing subscription and pairing.
 
@@ -90,6 +90,14 @@ Closing the window keeps the helper running. Stopping the connection or quitting
 
 The API key and ID stay together in the Mac’s Keychain. The app passes them to the bundled helper through a private pipe. The helper uses the key only with OpenAI. It passes converted frames to the network helper through a local socket. The paired watch sends audio to this Mac. Only the transcript is included in the Dot event. The answer tool accepts one reply per pending request. ChatGPT may retain these messages in the subscribed conversation. The local subscription record includes the callback and signing material, scoped to the tunnel under `~/Library/Application Support/Dot charm/Dot`. A check expires after five minutes. A subscription expires within 24 hours unless refreshed. Expired records are removed on the next access. Do not share this directory.
 
+## Messages from Dot
+
+Keep the Mac app running. Messages appear in the same conversation as voice replies. The watch can receive messages while idle. This does not schedule Dot to speak or require Dot Link.
+
+Use `reply_to_charm` once per spoken question. A later update uses `send_message_to_charm` with the same `request_id` within six minutes of the first answer. For an independent message authorized for this watch, use only the `connection_id` returned by the successful connection check. Include a new lowercase UUID `message_id` and plain `text` for each send. Retry with identical arguments. Keep permission checks for each source and destination.
+
+The watch must check in once during the current connection. Then the Mac queues up to 32 pending messages in memory for up to 30 minutes, including while the watch is offline. The same connection retains up to 256 message receipts for 30 minutes and rejects new sends at capacity. Reconnecting Dot, quitting the app or ending the subscription clears pending messages. Mac acceptance does not confirm that anyone saw the message. The watch acknowledges after saving and recognizes a repeated delivery from its local history.
+
 ## Update Pet
 
 Change the Pet in your connected Dot first. In the Mac app choose **Settings → Update Pet → Update Pet**. Cancel leaves the watch alone. Keep the Mac running and the watch on Wi-Fi. You can go back home while the watch is offline. Open **Update Pet** again to check progress.
@@ -102,7 +110,7 @@ Only an explicit standard-avatar reply selects the mint face. A missing or inval
 
 USB installation generates credentials locally for one watch. Keep the Mac’s private Network folder and flash backups private. The watch stores a client key in flash. Anyone with physical access to an unencrypted flash dump may be able to reuse that key. The key is separate from your OpenAI and Tailscale credentials.
 
-A paired Mac opens an internet-facing Funnel listener when the connected Dot supplies a Pet or accepts messages. It requires mutual TLS. It supports the Pet, one voice upload at a time and the matching answer. Recordings are processed in memory. The Mac holds the latest exchange for up to six minutes for retrieval. The watch keeps completed exchanges locally. Only speak where you intend others nearby to hear. Anyone holding an unlocked watch can send speech to your Dot and read the replies. Disconnect Dot or quit the app to stop sharing. The watch keeps the last verified image across restarts and Wi-Fi changes.
+A paired Mac opens an internet-facing Funnel listener when the connected Dot supplies a Pet or accepts messages. It requires mutual TLS. It supports the Pet, one voice upload at a time, the matching answer and messages from the connected Dot. Recordings are processed in memory. The Mac holds the latest exchange for up to six minutes for retrieval. It retains up to 256 answered question texts in memory for six minutes for follow-ups. Pending messages may include a copy of the original question. The watch keeps completed exchanges locally. Only speak where you intend others nearby to hear. Anyone holding an unlocked watch can send speech to your Dot and read the replies. Disconnect Dot or quit the app to stop sharing. The watch keeps the last verified image across restarts and Wi-Fi changes.
 
 The USB recovery copy can contain Wi-Fi credentials, conversation history and artwork. It is stored locally in a user-only directory under `~/Library/Application Support/Dot charm/Recovery/USB`. Never share the files. Each watch keeps one previous copy and, during an incomplete operation, a pending recovery file. The installer does not upload flash contents or include them in diagnostics.
 

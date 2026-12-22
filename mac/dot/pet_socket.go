@@ -57,6 +57,10 @@ func (b *bridge) servePet(c net.Conn) {
 	if _, e := io.ReadFull(c, op[:]); e != nil {
 		return
 	}
+	if op[0] == 'I' || op[0] == 'A' {
+		b.serveInbox(c, op[0] == 'A')
+		return
+	}
 	if op[0] == 'T' {
 		b.serveQuestion(c)
 		return

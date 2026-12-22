@@ -109,12 +109,17 @@ func (b *bridge) update(change func(*state) error) error {
 		b.refresh = nil
 		b.owner, b.atlas = "", nil
 	}
+	b.chat.inbox.prune(b.now())
 	if q := b.chat.pending; q != nil && !b.now().Before(q.until) {
 		close(q.result)
 		b.chat.pending = nil
 	}
 	before, _ := json.Marshal(s)
 	pending := s.Probe != nil && s.Probe.Result == ""
+	var challenge string
+	if pending {
+		challenge = s.Probe.Challenge
+	}
 	err := change(&s)
 	after, e := json.Marshal(s)
 	if e != nil {
@@ -150,6 +155,7 @@ func (b *bridge) update(change func(*state) error) error {
 	}
 	if pending && err == nil && s.Probe != nil && s.Probe.Messages && s.Probe.Result != "" {
 		b.chat.session = randomID()
+		b.chat.inbox.connection = challenge
 	}
 	b.owner, b.atlas = s.Subscription.ID, s.Atlas
 	return err
