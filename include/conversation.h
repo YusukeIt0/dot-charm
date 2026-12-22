@@ -14,8 +14,8 @@ struct Scroll {
   bool dragging = false;
 
   int end() const { return std::max(0, height - chatHeight); }
-  void layout(int pixels, bool reopen = false, int removed = 0) {
-    bool follow = reopen || position == end();
+  void layout(int pixels, bool reopen = false, int removed = 0, bool readingImage = false) {
+    bool follow = reopen || (!readingImage && position == end());
     height = pixels;
     position = follow ? end() : std::max(0, std::min(position - removed, end()));
     if (reopen) stop();
@@ -59,7 +59,7 @@ struct Scroll {
 struct Bubble {
   const char *text;
   int top, height, width, first, lines;
-  bool fromDot;
+  bool fromDot, image;
   const char* quote;
   uint32_t sequence;
   bool waiting() const { return text == nullptr; }
@@ -113,6 +113,42 @@ struct Conversation {
     return true;
   }
 
+  static constexpr int thumb = 180;
+  static constexpr int imageHeight = thumb + 9;
+  static constexpr int answerX = 70;
+
+  // Attach by saved sequence, never by caption or by order of arrival.
+  template<class Available>
+  void placeImages(Available available) {
+    int extra = 0;
+    for (int i = 0; i < count; ++i) {
+      auto& b = bubbles[i];
+      b.top += extra;
+      if (!b.fromDot || !b.sequence || !available(b.sequence)) continue;
+      b.image = true;
+      b.width = std::max(b.width, thumb + 42);
+      b.height += imageHeight;
+      extra += imageHeight;
+    }
+    height += extra;
+  }
+
+  int origin(const Scroll& s) const {
+    return chatTop + std::max(0, chatHeight - height) - s.position;
+  }
+
+  uint32_t imageAt(const Scroll& s, int x, int y) const {
+    if (y < chatTop || y >= chatBottom) return 0;
+    const int local = y - origin(s);
+    for (int i = 0; i < count; ++i) {
+      const Bubble& b = bubbles[i];
+      if (b.top > local) break;
+      if (b.image && local >= b.top + b.height - imageHeight && local < b.top + b.height &&
+          x >= answerX && x < answerX + b.width) return b.sequence;
+    }
+    return 0;
+  }
+
   void line(const Bubble& b, int i, char (&out)[lineBytes + 1]) const {
     const char* p = b.text + offsets[b.first + i];
     size_t n = i + 1 < b.lines ? size_t(offsets[b.first+i+1] - offsets[b.first+i]) : strlen(p);
@@ -128,11 +164,11 @@ struct Conversation {
     Bubble& b = bubbles[count++];
     // A pending reply has no text or line offsets and never enters history.
     if (!text) {
-      b = {nullptr, height, pitch + 20, ReplyDots::width, rows, 0, true, nullptr, 0};
+      b = {nullptr, height, pitch + 20, ReplyDots::width, rows, 0, true, false, nullptr, 0};
       height += b.height + 20;
       return true;
     }
-    b = {text, height, 0, quote ? 286 : 60, rows, 0, fromDot, quote, sequence};
+    b = {text, height, 0, quote ? 286 : 60, rows, 0, fromDot, false, quote, sequence};
     const char* start = text;
     do {
       if (rows == int(historyBytes)) return false;

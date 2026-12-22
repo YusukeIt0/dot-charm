@@ -139,7 +139,7 @@ func TestSpokenRoundTrip(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if id == "" || f.respond(answer{id, "こんにちは"}) != nil {
+	if id == "" || f.respond(answer{ID: id, Text: "こんにちは"}) != nil {
 		t.Fatal("answer")
 	}
 	var result string

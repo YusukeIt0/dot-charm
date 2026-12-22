@@ -1,5 +1,6 @@
 #include "dialogues.h"
 #include "conversation.h"
+#include "image_view.h"
 #include "emoji_scan.h"
 #include "voice_copy.h"
 #include <cassert>
@@ -183,6 +184,26 @@ void inboxHistory(Typeface& font) {
     assert(chat.count == 8 && !chat.bubbles[5].fromDot && chat.bubbles[6].waiting());
     assert(chat.bubbles[7].fromDot && !strcmp(chat.bubbles[7].quote,"first") &&
            !strcmp(chat.bubbles[7].text,"続報"));
+
+    const int plain = chat.height;
+    chat.placeImages([](uint32_t id) { return id == 1 || id == 4; });
+    assert(!chat.bubbles[0].image && chat.bubbles[1].image && chat.bubbles[7].image);
+    assert(chat.height == plain + 2 * Conversation::imageHeight);
+    assert(chat.bubbles[7].top + chat.bubbles[7].height + 20 == chat.height);
+    Scroll scroll;
+    scroll.layout(chat.height, true);
+    assert(chat.imageAt(scroll, 160, chatBottom - 80) == 4);
+    assert(chat.imageAt(scroll, 20, chatBottom - 80) == 0);
+    assert(chat.imageAt(scroll, 160, chatBottom) == 0);
+    scroll.position = chat.bubbles[1].top;
+    assert(chat.imageAt(scroll, 150, chatTop + 10) == 0);
+    assert(chat.imageAt(scroll, 150, chatTop + 110) == 1);
+    const int position = scroll.position;
+    scroll.layout(chat.height + 110, false, 0, true);
+    assert(scroll.position == position);
+    assert(chat.build(history,font,0,size,"pending",nullptr,pendingAfter));
+    chat.placeImages([](uint32_t) { return false; });
+    assert(!chat.bubbles[1].image && chat.height == plain && store.records.size() == 4);
   }
   store.records.at(4)[sizeof(TurnHeader)]='!';
   assert(!history.restore(store) && !history.available());
@@ -319,7 +340,41 @@ void layout() {
   assert(result == std::string(23000, 'W'));
 }
 
+void imageView() {
+  for (int width : {1, 80, 320}) for (int height : {1, 240, 320}) {
+    std::vector<uint16_t> pixels(width * height, 0xf800);
+    for (int side : {180, 320}) {
+      auto rect = ImageRect::fit(width, height, side, 233, 233);
+      assert(std::max(rect.w, rect.h) == side && rect.w && rect.h);
+      int rows = 0;
+      rect.paint<uint16_t>(pixels.data(), width, height,
+          [&](int x, int y, int n, const uint16_t* p) {
+        assert(y == rect.y + rows++ && x == rect.x && n == rect.w);
+        for (int i = 0; i < n; ++i) {
+          const int dx = x+i-233, dy = y-233;
+          assert(dx*dx + dy*dy < 233*233 && p[i] == 0xf800);
+        }
+      });
+      assert(rows == rect.h);
+    }
+  }
+  ImageTap tap;
+  tap.begin(2, 130, 130);
+  tap.move(132, 155);
+  assert(!tap.end(2, 130, 130));
+  tap.begin(2, 130, 130);
+  assert(!tap.end(3, 130, 130));
+  tap.begin(3, 130, 130);
+  assert(tap.end(3, 131, 132));
+  Scroll s;
+  s.layout(900, true);
+  const int previous = s.position;
+  s.layout(1100, false, 0, true);
+  assert(s.position == previous);
+}
+
 int main() {
+  imageView();
   retention();
   shortExchanges();
   gestures();

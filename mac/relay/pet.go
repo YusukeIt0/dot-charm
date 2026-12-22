@@ -21,6 +21,7 @@ import (
 type images string
 type petService struct {
 	listening    atomic.Bool
+	sendingImage atomic.Bool
 	updates      watchUpdate
 	voice        speech
 	worker       *speechWorker
@@ -81,6 +82,10 @@ func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.RequestURI == "/v1/inbox" {
 		s.inbox(w, r)
+		return
+	}
+	if r.RequestURI == "/v1/image" {
+		s.image(w, r)
 		return
 	}
 	if voiceRoute.MatchString(r.RequestURI) && s.capabilities.Load()&2 != 0 {

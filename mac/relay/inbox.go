@@ -21,8 +21,7 @@ var deliveryToken = regexp.MustCompile("^[0-9a-f]{32}$")
 // identity or a message body supplied in request headers.
 func (s *petService) inbox(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if s.capabilities.Load()&2 == 0 || r.ContentLength != 0 || len(r.TLS.VerifiedChains[0]) == 0 ||
-		len(r.TLS.VerifiedChains[0][0].Raw) == 0 {
+	if s.capabilities.Load()&2 == 0 || r.ContentLength != 0 || !hasWatchCertificate(r) {
 		w.WriteHeader(404)
 		return
 	}
@@ -58,7 +57,7 @@ func (s *petService) inbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var length [4]byte
-	if _, err = io.ReadFull(c, length[:]); err != nil || binary.BigEndian.Uint32(length[:]) > maxInboxBody {
+	if _, err = io.ReadFull(c, length[:]); err != nil || binary.BigEndian.Uint32(length[:]) > maxInboxBody+imagePrefix {
 		w.WriteHeader(503)
 		return
 	}
@@ -71,10 +70,14 @@ func (s *petService) inbox(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(204)
 		return
 	}
-	if query[0] != 'I' || len(body) < 66 || !deliveryToken.Match(body[:32]) || !deliveryToken.Match(body[32:64]) ||
+	body, image := splitImage(body)
+	if query[0] != 'I' || len(body) < 66 || len(body) > maxInboxBody || !deliveryToken.Match(body[:32]) || !deliveryToken.Match(body[32:64]) ||
 		bytes.Count(body[64:], []byte{0}) != 1 || body[len(body)-1] == 0 {
 		w.WriteHeader(503)
 		return
+	}
+	if image != "" {
+		w.Header().Set(imageHeader, image)
 	}
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	w.Header().Set("Content-Type", "application/octet-stream")

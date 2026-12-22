@@ -1,6 +1,7 @@
 #pragma once
 #include <esp_http_client.h>
 #include "voice_connection.h"
+#include "watch_image.h"
 
 namespace watchnet {
 struct Headers {
@@ -12,6 +13,7 @@ struct Headers {
   bool closing = false;
   bool certificateError = false;
   uint32_t connectedAt = 0;
+  watchimage::Token image;
 };
 struct Session {
   Headers headers;

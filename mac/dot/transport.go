@@ -172,10 +172,22 @@ func client() *http.Client {
 }
 
 func (b *bridge) download(raw string) ([]byte, error) {
+	buf, err := b.fetchFile(context.Background(), raw)
+	if err != nil {
+		return nil, err
+	}
+	return pet.Pack(buf)
+}
+
+func (b *bridge) fetchFile(ctx context.Context, raw string) ([]byte, error) {
 	if !destination(raw, true) {
 		return nil, rejected
 	}
-	resp, e := b.http.Get(raw)
+	req, e := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
+	if e != nil {
+		return nil, rejected
+	}
+	resp, e := b.http.Do(req)
 	if e != nil {
 		return nil, rejected
 	}
@@ -184,10 +196,10 @@ func (b *bridge) download(raw string) ([]byte, error) {
 		return nil, rejected
 	}
 	buf, e := io.ReadAll(io.LimitReader(resp.Body, pet.MaxBytes+1))
-	if e != nil {
+	if e != nil || len(buf) > pet.MaxBytes {
 		return nil, rejected
 	}
-	return pet.Pack(buf)
+	return buf, nil
 }
 
 func sign(key []byte, id, stamp string, body []byte) string {

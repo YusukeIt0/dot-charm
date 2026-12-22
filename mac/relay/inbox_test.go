@@ -32,6 +32,8 @@ func TestPairedInbox(t *testing.T) {
 	watch := sha256.Sum256(cert)
 	token := strings.Repeat("a", 32)
 	wire := token + strings.Repeat("0", 32) + "\x00新着"
+	photo := strings.Repeat("f", 32)
+	full := token + strings.Repeat("b", 32) + strings.Repeat("q", 4096) + "\x00" + strings.Repeat("a", 16384)
 	request := func(method, ack string, paired bool) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "/v1/inbox", nil)
 		if paired {
@@ -60,6 +62,10 @@ func TestPairedInbox(t *testing.T) {
 	}{
 		{'I', "", wire, true, 503}, {'I', "", wire, false, 200}, {'I', "", wire, false, 200},
 		{'A', token, "", false, 204}, {'I', "", "", false, 204}, {'I', "", "bad", false, 503},
+		{'I', "", "\x00" + photo + full, false, 200},
+		{'I', "", "\x00" + strings.ToUpper(photo) + wire, false, 503},
+		{'I', "", "\x00" + photo, false, 503},
+		{'I', "", full + "x", false, 503},
 	} {
 		done := make(chan bool, 1)
 		go func() {
@@ -86,7 +92,12 @@ func TestPairedInbox(t *testing.T) {
 			method = "POST"
 		}
 		w := request(method, tc.ack, true)
-		if w.Code != tc.status || w.Header().Get("Cache-Control") != "no-store" || (tc.status == 200 && w.Body.String() != wire) {
+		want, wantImage := wire, ""
+		if tc.status == 200 && tc.wire != wire {
+			want, wantImage = full, photo
+		}
+		if w.Code != tc.status || w.Header().Get("Cache-Control") != "no-store" || (tc.status == 200 && w.Body.String() != want) ||
+			w.Header().Get(imageHeader) != wantImage {
 			t.Fatal("unexpected response", w.Code)
 		}
 		if !<-done {

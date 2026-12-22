@@ -29,7 +29,7 @@ Capture capture;
 uint32_t poweredAt = 0;
 std::atomic<int> peak{0};
 std::atomic<bool> capturing{false}, dropped{false}, primed{false};
-struct Event { State state; char* text; char* answer; };
+struct Event { State state; char* text; char* answer; watchimage::Token image; };
 QueueHandle_t events = nullptr;
 struct Decision { bool send; uint32_t released; };
 QueueHandle_t decision = nullptr;
@@ -37,7 +37,7 @@ bool preparingConnection = false;
 std::atomic<bool> transportBusy{false};
 uint32_t releasedAt = 0;
 std::atomic<uint32_t> readyMs{0}, uploadedMs{0}, bodyBytes{0};
-Event visible = {Idle, nullptr, nullptr};
+Event visible = {Idle, nullptr, nullptr, {}};
 
 void dispose(char*& p) {
   if (p) {
@@ -50,6 +50,7 @@ void forget() {
   if (visible.answer) charm::clearBytes(visible.answer, strlen(visible.answer));
   dispose(visible.text);
   visible.answer = nullptr;
+  visible.image = {};
 }
 void clearPCM(Recording* take) {
   charm::clearBytes(take->pcm, sizeof(take->pcm));
@@ -78,6 +79,7 @@ void captured(void*, void* data, size_t count) {
 
 int receive(esp_http_client_handle_t c, watchnet::Headers& headers, char*& body, size_t& size) {
   headers.phase = "response";
+  headers.image = {}; // Never reuse a marker from HEAD or a previous poll.
   int n = esp_http_client_fetch_headers(c);
   if (n < 0) return 0;
   int status = esp_http_client_get_status_code(c);
@@ -139,8 +141,8 @@ int exchange(esp_http_client_handle_t& c, const char* path, watchnet::Headers& h
   return receive(c, headers, body, size);
 }
 
-void post(State state, char* text = nullptr, char* reply = nullptr) {
-  Event event{state, text, reply};
+void post(State state, char* text = nullptr, char* reply = nullptr, watchimage::Token image = {}) {
+  Event event{state, text, reply, image};
   xQueueSend(events, &event, portMAX_DELAY);
 }
 
@@ -308,9 +310,10 @@ void transfer(void* arg) {
   }
   char* reply = nullptr;
   const bool complete = code == 200 && split(body, n, reply);
+  const auto image = headers.image;
   watchnet::finish(session, complete);
   transportBusy = false;
-  if (complete) post(Idle, body, reply);
+  if (complete) post(Idle, body, reply, image);
   else {
     dispose(body);
     post(sendError(code));
@@ -424,8 +427,10 @@ bool poll() {
   stage = event.state;
   if (event.answer) {
     stored = device::saveTurn(event.text, event.answer, uint32_t(time(nullptr)));
-    if (stored) forget();
-    else stage = SaveFailed;
+    if (stored) {
+      watchimage::attach(event.image);
+      forget();
+    } else stage = SaveFailed;
   }
   return true;
 }

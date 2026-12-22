@@ -41,7 +41,7 @@ func TestFollowUpWhileAnotherQuestionPending(t *testing.T) {
 	if f.send(m) == nil {
 		t.Fatal("no first answer")
 	}
-	if f.respond(answer{q.id, "first"}) != nil || f.respond(answer{q.id, "duplicate"}) == nil {
+	if f.respond(answer{ID: q.id, Text: "first"}) != nil || f.respond(answer{ID: q.id, Text: "duplicate"}) == nil {
 		t.Fatal("first answer")
 	}
 	next, e := f.ask(f.chat.session, "Test question")
