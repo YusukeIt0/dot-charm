@@ -67,32 +67,103 @@ func public(ip netip.Addr) bool {
 	return true
 }
 
+const requestTimeout = 12 * time.Second
+
 func dial(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil || port != "443" {
 		return nil, rejected
 	}
+	// The HTTP transport may detach a dial from the request's deadline.
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
+	defer cancel()
 	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil {
 		return nil, rejected
 	}
 	var d net.Dialer
+	return connectPublic(ctx, network, ips, d.DialContext)
+}
+
+// Give the other address family the first fallback, even when the resolver
+// returns several unreachable addresses from the preferred family first.
+func connectPublic(ctx context.Context, network string, ips []netip.Addr, connect func(context.Context, string, string) (net.Conn, error)) (net.Conn, error) {
+	var targets []netip.Addr
+	alternate := -1
 	for _, ip := range ips {
+		ip = ip.Unmap()
 		if !public(ip) {
 			continue
 		}
-		// Connect to exactly the checked address. Transport still checks
-		// the certificate against the original URL's host.
-		conn, e := d.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-		if e == nil {
-			return conn, nil
+		if len(targets) > 0 && alternate < 0 && ip.Is4() != targets[0].Is4() {
+			alternate = len(targets)
+		}
+		targets = append(targets, ip)
+	}
+	if alternate > 1 {
+		ip := targets[alternate]
+		copy(targets[2:], targets[1:alternate])
+		targets[1] = ip
+	}
+
+	// Race only TCP handshakes to the checked IPs. The HTTP transport owns
+	// TLS for the original host and sends the request on just one connection.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	results := make(chan net.Conn)
+	start := func(ip netip.Addr) {
+		go func() {
+			conn, err := connect(ctx, network, net.JoinHostPort(ip.String(), "443"))
+			if err != nil {
+				conn = nil
+			}
+			select {
+			case results <- conn:
+				return
+			case <-ctx.Done():
+				if conn != nil {
+					conn.Close()
+				}
+			}
+		}()
+	}
+	const delay = 250 * time.Millisecond
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	for pending := 0; pending > 0 || len(targets) > 0; {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		var tick <-chan time.Time
+		if len(targets) > 0 {
+			start(targets[0])
+			targets = targets[1:]
+			pending++
+			if len(targets) > 0 {
+				timer.Reset(delay)
+				tick = timer.C
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-tick:
+		case conn := <-results:
+			pending--
+			if conn != nil {
+				if ctx.Err() != nil {
+					conn.Close()
+					return nil, ctx.Err()
+				}
+				return conn, nil
+			}
 		}
 	}
 	return nil, rejected
 }
 
 func client() *http.Client {
-	return &http.Client{Timeout: 12 * time.Second,
+	return &http.Client{Timeout: requestTimeout,
 		Transport:     &http.Transport{DialContext: dial, DisableCompression: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 32 << 10},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
