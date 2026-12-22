@@ -2,6 +2,7 @@
 #include "wireless.h"
 #include "charm_font.h"
 #include <Arduino.h>
+#include "watch_transport.h"
 #include <M5Unified.h>
 #include <atomic>
 #include <esp_http_client.h>
@@ -24,6 +25,7 @@ const uint16_t* fallback;
 namespace {
 std::atomic<State> status{Idle};
 Request requested;
+uint64_t requestTicket, installTicket;
 std::atomic<uint32_t> advertised{0};
 bool enabled = false;
 std::atomic<int> percent{0};
@@ -135,9 +137,16 @@ void worker(void*) {
   if (status == Checking) {
     result = readOffer();
   } else {
+    // Contact the Mac only for an installation initiated there. A lost
+    // acknowledgement must not strand an already authorized installation.
+    if (installTicket) message("installing", selected.version, installTicket);
     auto* data = static_cast<uint8_t*>(ps_malloc(selected.size));
     result = writeImage(data);
     free(data);
+    if (installTicket) {
+      message(result == Restart ? "restart" : result == Charging ? "charge" : "failed",
+              selected.version, installTicket);
+    }
   }
   status = result;
   vTaskDelete(nullptr);
@@ -145,9 +154,30 @@ void worker(void*) {
 void launch(State task) {
   status = task;
   percent = 0;
-  advertised = 0;
+  if (task == Checking) advertised = 0;
   if (xTaskCreate(worker, "charm-update", 16384, nullptr, 1, nullptr) != pdPASS) status = Failed;
 }
+}
+
+// A waiting connection can only ask for a fresh check-in. No update
+// command, time allowance or Pet data is accepted on this connection.
+int message(const char* stage, uint32_t version, uint64_t ticket) {
+  auto c = watchnet::client("/v1/watch", nullptr);
+  if (!c) return 0;
+  char number[16], token[24];
+  snprintf(number, sizeof(number), "%u", unsigned(version));
+  snprintf(token, sizeof(token), "%llu", static_cast<unsigned long long>(ticket));
+  esp_http_client_set_header(c, "X-Charm-Stage", stage);
+  esp_http_client_set_header(c, "X-Charm-Offer", number);
+  esp_http_client_set_header(c, "X-Charm-Ticket", token);
+  esp_http_client_set_timeout_ms(c, 4000);
+  int code = 0;
+  if (esp_http_client_open(c, 0) == ESP_OK) {
+    if (!ticket) esp_http_client_set_timeout_ms(c, 60000);
+    if (esp_http_client_fetch_headers(c) >= 0) code = esp_http_client_get_status_code(c);
+  }
+  esp_http_client_cleanup(c);
+  return code;
 }
 
 bool begin() {
@@ -182,6 +212,7 @@ void booted(bool healthy) {
     case RollBack: ESP.restart(); return;
     case Confirm:
       if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) { ESP.restart(); return; }
+      status = Updated;
       break;
     case Continue:
       if (boot != ESP_OTA_IMG_VALID || !healthy) { status = Failed; return; }
@@ -191,12 +222,27 @@ void booted(bool healthy) {
   enabled = true;
 }
 State state() { return status; }
-void leave() { if (status == Recovered) status = Idle; }
+void leave() { if (status == Recovered || status == Updated) status = Idle; }
 int progress() { return percent; }
 bool working() { auto s = state(); return s == Checking || s == Installing || s == Restart; }
-uint32_t offer() { return status == Available ? advertised.load() : 0; }
-void remote(uint32_t version, uint32_t remaining) {
-  if (version && version == offer()) requested.receive(version, millis(), remaining);
+uint32_t runningBuild() { return enabled ? build : 0; }
+uint32_t offer() {
+  const auto s = state();
+  return s == Available || s == Charging || s == Failed || s == Busy ? advertised.load() : 0;
+}
+const char* contact(bool home) {
+  if (status == Recovered) return "recovered";
+  if (status == Current) return "current";
+  if (!offer()) return "idle";
+  if (!home) return "busy";
+  if (!enoughPower(M5.Power.getBatteryLevel(), M5.Power.isCharging())) return "charge";
+  return status == Failed ? "failed" : "ready";
+}
+void remote(uint32_t version, uint32_t remaining, uint64_t ticket) {
+  if (version && version == offer() && ticket) {
+    requestTicket = ticket;
+    requested.receive(version, millis(), remaining);
+  }
 }
 void check(bool online, bool busy) {
   if (!enabled || working()) return;
@@ -205,20 +251,27 @@ void check(bool online, bool busy) {
   else if (busy) status = Busy;
   else launch(Checking);
 }
-void install(bool online, bool busy) {
-  if (status != Available) return;
+static void startInstall(bool online, bool busy, uint64_t ticket) {
+  if (!offer()) return;
   if (!online) status = Failed;
   else if (busy) status = Busy;
   else if (!enoughPower(M5.Power.getBatteryLevel(), M5.Power.isCharging())) status = Charging;
   else {
     power = true;
+    installTicket = ticket;
     launch(Installing);
   }
 }
+void install(bool online, bool busy) {
+  if (status == Available) startInstall(online, busy, 0);
+}
 void poll(bool online, bool busy, bool atHome) {
   if (!enabled) return;
-  if (requested.consume(offer(), millis(), atHome && online && !busy)) install(true, false);
-  if (status == Restart) { delay(300); ESP.restart(); }
+  if (requested.consume(offer(), millis(), atHome && online && !busy)) startInstall(true, false, requestTicket);
+  if (status == Restart) {
+    static const uint32_t ready = millis();
+    if (millis() - ready >= 1400) ESP.restart();
+  }
   static uint32_t lastPower = 0;
   if (status == Installing && millis() - lastPower >= 1000) {
     lastPower = millis();

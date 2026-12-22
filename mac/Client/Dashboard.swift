@@ -70,18 +70,37 @@ struct Dashboard: View {
                     row("macbook", textFor("macApp"), version)
                 }
                 Divider().padding(.leading, 55)
-                if let build = watchOffer, status == "connected" && watch == .recent {
-                    Button { confirming = build } label: {
-                        row("stopwatch", "StopWatch", textFor("watchInstall")).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    .alert(textFor("watchConfirm"), isPresented: Binding(
-                        get: { confirming == build }, set: { if !$0 { confirming = nil } })) {
-                        Button(textFor("cancel"), role: .cancel) {}
-                        Button(textFor("watchInstall")) { installWatch(build) }
+                HStack(spacing: 9) {
+                    Image(systemName: "stopwatch").font(.system(size: 20)).foregroundStyle(Color.accentColor)
+                        .frame(width: 26).accessibilityHidden(true)
+                    Text("StopWatch").font(.system(size: 15, weight: .medium))
+                    Spacer(minLength: 4)
+                    if let update = watchUpdate {
+                        if update.active { ProgressView().controlSize(.small) }
+                        if update == .watchUpdated {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        }
+                        Text(textFor(update.rawValue)).multilineTextAlignment(.trailing)
+                            .foregroundStyle(update == .watchUpdated ? Color.primary : Color.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if watchOffer == nil || status != "connected" || watch != .recent {
+                        Text(textFor(contact)).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                     }
-                } else {
-                    row("stopwatch", "StopWatch", textFor(watchUpdate?.rawValue ?? contact))
+                    if let build = watchOffer, status == "connected", watch == .recent,
+                       watchUpdate == nil || watchUpdate?.retry == true {
+                        Button(textFor(watchUpdate == nil ? "watchInstall" : "watchRetry")) { confirming = build }
+                            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                            .fixedSize()
+                            .alert(textFor("watchConfirm"), isPresented: Binding(
+                                get: { confirming == build }, set: { if !$0 { confirming = nil } })) {
+                                Button(textFor("cancel"), role: .cancel) {}
+                                Button(textFor("watchInstall")) { installWatch(build) }
+                            } message: {
+                                Text(textFor("watchInfo"))
+                            }
+                    }
                 }
+                .padding(.horizontal, 18).frame(minHeight: 58)
             }.cardSurface()
         }.padding(.horizontal, 26).padding(.top, 16).padding(.bottom, 32).frame(width: 466)
     }

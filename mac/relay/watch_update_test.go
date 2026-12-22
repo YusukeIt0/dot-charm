@@ -35,10 +35,10 @@ func TestWatchUpdateConsent(t *testing.T) {
 	if display(0, now).WatchUpdate != "" {
 		t.Fatal("stale unconfirmed result")
 	}
-	if display(2, now).WatchUpdate != "watchUpdating" || report("1", "2", true) != "2" || report("1", "2", true) != "" {
+	if display(2, now).WatchUpdate != "watchConnecting" || report("1", "2", true) != "2" || report("1", "2", true) != "" {
 		t.Fatal("not exactly once")
 	}
-	if display(0, now).WatchUpdate != "watchUpdating" {
+	if display(0, now).WatchUpdate != "watchConnecting" {
 		t.Fatal("reported success without boot")
 	}
 	report("2", "0", true)
@@ -61,10 +61,10 @@ func TestWatchUpdateConsent(t *testing.T) {
 		t.Fatal("changed version")
 	}
 	display(4, now)
-	if display(0, now.Add(5*time.Minute)).WatchUpdate != "watchUpdating" {
+	if display(0, now.Add(5*time.Minute)).WatchUpdate != "watchConnecting" {
 		t.Fatal("expired before next check")
 	}
-	if display(0, now.Add(7*time.Minute)).WatchUpdate != "watchUnconfirmed" || report("2", "4", true) != "" {
+	if display(0, now.Add(7*time.Minute)).WatchUpdate != "watchOffline" || report("2", "4", true) != "" {
 		t.Fatal("late install")
 	}
 }
@@ -101,7 +101,7 @@ func TestLostInstallResponse(t *testing.T) {
 			if tc.delay == watchFresh {
 				first = watchFresh - time.Second
 			}
-			if report("101", 0) != "" || u.display(event{}, 2, start).WatchUpdate != "watchUpdating" || report("101", first) != "2" {
+			if report("101", 0) != "" || u.display(event{}, 2, start).WatchUpdate != "watchConnecting" || report("101", first) != "2" {
 				t.Fatal("approval")
 			}
 			if (report(tc.next, tc.delay) == "2") != tc.retry {
@@ -132,7 +132,7 @@ func TestUpdateRecoveryWindows(t *testing.T) {
 	}
 	approve := func(sec int) {
 		t.Helper()
-		if u.display(event{}, 2, at(sec)).WatchUpdate != "watchUpdating" {
+		if u.display(event{}, 2, at(sec)).WatchUpdate != "watchConnecting" {
 			t.Fatal("approval failed")
 		}
 	}
@@ -140,12 +140,12 @@ func TestUpdateRecoveryWindows(t *testing.T) {
 	approve(0)
 	report(1, "1", "101", 359)
 	report(170, "1", "101", 190)
-	if u.display(event{}, 0, at(190)).WatchUpdate != "watchUpdating" {
+	if u.display(event{}, 0, at(190)).WatchUpdate != "watchConnecting" {
 		t.Fatal("lost retry window")
 	}
 	report(240, "1", "101", 120)
 	report(362, "1", "101", 0)
-	if u.display(event{}, 0, at(390)).WatchUpdate != "watchUpdating" {
+	if u.display(event{}, 0, at(390)).WatchUpdate != "watchConnecting" {
 		t.Fatal("lost confirmation window")
 	}
 	report(400, "2", "102", 0)
@@ -158,7 +158,7 @@ func TestUpdateRecoveryWindows(t *testing.T) {
 	report(500, "1", "103", 0)
 	approve(500)
 	report(501, "1", "103", 359)
-	if u.display(event{}, 0, at(700)).WatchUpdate != "watchUpdating" {
+	if u.display(event{}, 0, at(700)).WatchUpdate != "watchConnecting" {
 		t.Fatal("gave up before approval expiry")
 	}
 	report(740, "1", "103", 120)
@@ -172,4 +172,136 @@ func TestUpdateRecoveryWindows(t *testing.T) {
 	report(1040, "1", "105", 242)
 	report(1041, "1", "106", 0)
 	report(1042, "1", "105", 0)
+}
+
+// Live pairing is covered in TestPairedPetTransfer. Drive the same handler
+// with a synthetic verified peer here so timeouts can use a controlled clock.
+func TestWatchWakeAndProgress(t *testing.T) {
+	s := &petService{}
+	call := func(stage, ticket, version string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/v1/watch", nil)
+		r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{}}}
+		r.Header.Set("X-Charm-Stage", stage)
+		r.Header.Set("X-Charm-Ticket", ticket)
+		r.Header.Set("X-Charm-Offer", version)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w
+	}
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest("GET", "/v1/watch", nil))
+	if w.Code != 404 || call("wait", "", "0").Code != 400 {
+		t.Fatal("invalid listener")
+	}
+	report := func(version, ticket string) string {
+		r := httptest.NewRequest("GET", "/v1/pet", nil)
+		r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{}}}
+		r.Header.Set("X-Charm-Build", version)
+		r.Header.Set("X-Charm-Offer", "4")
+		r.Header.Set("X-Charm-Ticket", ticket)
+		r.Header.Set("X-Charm-State", "ready")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w.Header().Get("X-Charm-Install")
+	}
+	check := func(request uint32, status string) {
+		t.Helper()
+		if got := s.updates.display(event{}, request, time.Now()).WatchUpdate; got != status {
+			t.Fatalf("%q, want %q", got, status)
+		}
+	}
+	report("3", "123")
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() { result <- call("wait", "", "4") }()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		s.updates.mu.Lock()
+		listening := s.updates.wake != nil
+		s.updates.mu.Unlock()
+		if listening {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("listener did not start")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	check(4, "watchConnecting")
+	select {
+	case w := <-result:
+		if w.Code != 200 || w.Header().Get("X-Charm-Install") != "" {
+			t.Fatal("wake must only prompt a check")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missed click")
+	}
+	if call("wait", "", "4").Code != 200 {
+		t.Fatal("missed click before listen")
+	}
+	if report("3", "123") != "4" {
+		t.Fatal("no command")
+	}
+	check(0, "watchConnecting")
+	call("installing", "124", "4")
+	call("restart", "123", "5")
+	check(0, "watchConnecting")
+	call("installing", "123", "4")
+	check(0, "watchUpdating")
+	if report("3", "123") != "" {
+		t.Fatal("receipt must invalidate delivery")
+	}
+	call("restart", "123", "4")
+	call("installing", "123", "4")
+	check(0, "watchRestarting")
+	report("4", "987")
+	report("4", "987") // Pet confirmation before the next dashboard refresh.
+	check(0, "watchUpdated")
+}
+
+func TestWatchDeliveryDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		state, ticket, want string
+		delay               time.Duration
+	}{
+		{"ready", "51", "watchOffline", deliveryWindow},
+		{"ready", "52", "watchUnconfirmed", time.Second},
+		{"busy", "51", "watchBusy", time.Second},
+		{"charge", "51", "watchCharge", time.Second},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			var u watchUpdate
+			start := time.Now()
+			report := func(state, ticket string, elapsed time.Duration) string {
+				r := httptest.NewRequest("GET", "/v1/pet", nil)
+				r.Header.Set("X-Charm-Build", "3")
+				r.Header.Set("X-Charm-Offer", "4")
+				r.Header.Set("X-Charm-State", state)
+				r.Header.Set("X-Charm-Ticket", ticket)
+				w := httptest.NewRecorder()
+				u.report(w, r, start.Add(elapsed))
+				return w.Header().Get("X-Charm-Install")
+			}
+			report("ready", "51", 0)
+			u.display(event{}, 4, start)
+			if report(tc.state, tc.ticket, tc.delay) != "" || u.display(event{}, 0, start.Add(tc.delay)).WatchUpdate != tc.want {
+				t.Fatal("invalid consent")
+			}
+			if report("ready", "52", time.Minute) != "" {
+				t.Fatal("delayed install without consent")
+			}
+			u.display(event{}, 4, start.Add(time.Minute))
+			if report("ready", "52", time.Minute+time.Second) != "4" {
+				t.Fatal("fresh click failed")
+			}
+			r := httptest.NewRequest("GET", "/v1/watch", nil)
+			r.Header.Set("X-Charm-Offer", "4")
+			r.Header.Set("X-Charm-Stage", "failed")
+			r.Header.Set("X-Charm-Ticket", "52")
+			u.progress(r, start.Add(time.Minute+2*time.Second))
+			failed := u.display(event{}, 0, start.Add(time.Minute+3*time.Second))
+			if failed.WatchUpdate != "watchFailed" || failed.Offer != 4 || report("ready", "52", time.Minute+4*time.Second) != "" {
+				t.Fatal("failure must require a fresh click")
+			}
+		})
+	}
 }

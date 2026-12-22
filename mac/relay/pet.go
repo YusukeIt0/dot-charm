@@ -79,12 +79,29 @@ func (s *petService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.voice.serve(w, r, s.source)
 		return
 	}
+	if r.Method == http.MethodGet && r.RequestURI == "/v1/watch" && r.ContentLength == 0 {
+		s.seen.Store(time.Now().Unix())
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Header.Get("X-Charm-Stage") == "wait" {
+			s.updates.listen(w, r)
+		} else {
+			s.updates.progress(r, time.Now())
+			w.WriteHeader(http.StatusNoContent)
+		}
+		return
+	}
 	if r.Method != http.MethodGet || r.RequestURI != "/v1/pet" || r.ContentLength != 0 {
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
 	s.seen.Store(time.Now().Unix())
 	s.updates.report(w, r, time.Now())
+	if w.Header().Get("X-Charm-Install") != "" {
+		// A Pet transfer must not consume the remaining delivery window.
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	b := s.source.read(false, r.Header.Get("If-None-Match"))
 	w.Header().Set("Cache-Control", "no-store")
 	if b == nil {

@@ -146,7 +146,9 @@ Keep local artwork and recovery data under the ignored `.runtime/` directory. A 
 
 Wireless updates require a compatible USB installation and a signed watch release. The standard preview still uses USB. No public watch feed or physical recovery test is implied by this build.
 
-On an enabled watch, press yellow and blue together and choose **Update**. Connect to Wi-Fi or tethering, charge the watch and tap **Update now**. Keep it powered through restart. Checking and installing on the watch work without a Mac or Dot. Alternatively, confirm the StopWatch update in the paired Mac app when the watch reports an available version. If the Mac loses contact, check the result on the watch.
+On an enabled watch, press yellow and blue together and choose **Update**. Connect to Wi-Fi or tethering, charge the watch and tap **Update now**. Keep it powered through restart. Checking and installing on the watch work without a Mac or Dot.
+
+To update from the paired Mac, return the watch to the clock. Choose **Update** next to StopWatch and confirm. No USB cable is needed. The watch shows the download and installation progress. If the Mac loses contact, check the watch screen. If it asks you to try again, check Wi-Fi and confirm the update again.
 
 Use the [Mac installer and recovery procedure](mac/README.md#wireless-watch-builds) for this layout. The single-slot addresses and commands below **must never be used on a wireless installation**. They would overwrite the second slot and could destroy pairing data.
 

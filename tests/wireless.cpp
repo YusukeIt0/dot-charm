@@ -25,6 +25,8 @@ int main() {
   Request request;
   request.receive(2, 10);
   assert(!request.consume(2, 20, false));
+  assert(!request.consume(2, 3500, true));
+  request.receive(2, 3400);
   assert(request.consume(2, 3500, true));
   assert(!request.consume(2, 3501, true));
   request.receive(2, 5000);

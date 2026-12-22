@@ -69,6 +69,10 @@ struct Preview {
                              updateAvailable: true), "home-update", folder)
         try render(Dashboard(version: "0.1.1", status: "connected", watch: .recent, settings: {},
                              watchOffer: 2), "watch-offer", folder)
+        for step in WatchUpdate.allCases {
+            try render(Dashboard(version: "0.1.1", status: "connected", watch: .recent, settings: {},
+                                 watchOffer: step.retry ? 2 : nil, watchUpdate: step), step.rawValue, folder)
+        }
         for state in PetSync.allCases {
             try render(PetSyncPanel(state: state, refresh: {}, close: {}, home: {}, change: {}), "pet-\(state)", folder)
         }

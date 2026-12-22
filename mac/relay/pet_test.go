@@ -160,6 +160,53 @@ func TestPairedPetTransfer(t *testing.T) {
 	if ack.StatusCode != 304 || service.status() != "delivered" {
 		t.Fatal("missing confirmation")
 	}
+
+	// Exercise the separate wake-up on real paired TLS connections. It
+	// cannot itself install anything, even when consent is already pending.
+	req.Header.Set("X-Charm-Build", "3")
+	req.Header.Set("X-Charm-Offer", "4")
+	req.Header.Set("X-Charm-State", "ready")
+	req.Header.Set("X-Charm-Ticket", "21")
+	response, err := watch.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	click := time.Now()
+	if service.updates.display(event{}, 4, click).WatchUpdate != "watchConnecting" {
+		t.Fatal("no confirmed offer")
+	}
+	listen, _ := http.NewRequest("GET", server.URL+"/v1/watch", nil)
+	listen.Header.Set("X-Charm-Offer", "4")
+	listen.Header.Set("X-Charm-Stage", "wait")
+	watch.Timeout = 5 * time.Second
+	hint, err := watch.Do(listen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hint.Body.Close()
+	if hint.StatusCode != 200 || hint.Header.Get("X-Charm-Install") != "" {
+		t.Fatal("wake")
+	}
+	command, err := watch.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command.Body.Close()
+	if command.StatusCode != 204 || command.Header.Get("X-Charm-Install") != "4" || number(command.Header.Get("X-Charm-Remaining-Ms")) == 0 {
+		t.Fatal("expected one short delivery")
+	}
+	t.Logf("paired loopback from click to command %v", time.Since(click))
+	listen.Header.Set("X-Charm-Stage", "installing")
+	listen.Header.Set("X-Charm-Ticket", "21")
+	receipt, err := watch.Do(listen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt.Body.Close()
+	if service.updates.display(event{}, 0, time.Now()).WatchUpdate != "watchUpdating" {
+		t.Fatal("receipt")
+	}
 }
 
 func TestWatchContactExpires(t *testing.T) {

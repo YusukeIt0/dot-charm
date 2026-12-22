@@ -1,6 +1,7 @@
 #include "watch_pet.h"
 #include "wireless.h"
 #include <Arduino.h>
+#include <atomic>
 #include "watch_transport.h"
 #include <esp_partition.h>
 #include <esp_system.h>
@@ -35,14 +36,45 @@ struct Result {
 };
 const esp_partition_t* store;
 QueueHandle_t replies;
+uint32_t nextCheck = 0;
 Result current = {0, 0, 0, {}, nullptr, -1, 0};
 #ifdef CHARM_WIRELESS
 // One fetch at a time. Rotate only after complete, authenticated headers.
 // A reboot also invalidates commands still in transit.
 uint64_t ticket;
+const char* reportState;
+enum class Listener { Off, Waiting, Wake, Timeout, Error };
+std::atomic<Listener> listener{Listener::Off};
+
+// This task never touches Pet storage or the microphone's transport.
+// It does not block foreground work or the regular five-minute poll.
+void listen(void*) {
+  const auto version = wireless::offer();
+  int result = version ? wireless::message("wait", version, 0) : 0;
+  listener = result == 200 ? Listener::Wake : result == 204 ? Listener::Timeout : Listener::Error;
+  vTaskDelete(nullptr);
+}
+void updateListener(uint32_t now, bool online, bool paused) {
+  static uint32_t next = 0;
+  static unsigned errors = 0;
+  const auto state = listener.load();
+  if (state == Listener::Waiting) return;
+  if (state != Listener::Off) {
+    if (state == Listener::Wake) nextCheck = now;
+    if (state == Listener::Error) {
+      if (errors < 5) ++errors;
+    } else errors = 0;
+    next = now + (errors ? 1000u << errors : state == Listener::Wake ? 2000u : 500u);
+    listener = Listener::Off;
+  }
+  if (!wireless::offer() || !online) { next = now; errors = 0; return; }
+  if (paused || int32_t(now - next) < 0) return;
+  listener = Listener::Waiting;
+  if (xTaskCreate(listen, "charm-wait", 16384, nullptr, 1, nullptr) != pdPASS)
+    listener = Listener::Error;
+}
 #endif
 bool busy = false, wasOnline = false;
-uint32_t nextCheck = 0;
 unsigned failures = 0, lastStatus = 0;
 uint8_t owner[32];
 
@@ -80,12 +112,13 @@ void fetch(void*) {
   char version[16], offered[16], token[24];
   while (!ticket) esp_fill_random(&ticket, sizeof(ticket));
   snprintf(token, sizeof(token), "%llu", static_cast<unsigned long long>(ticket));
-  snprintf(version, sizeof(version), "%u", unsigned(wireless::build));
+  snprintf(version, sizeof(version), "%u", unsigned(wireless::runningBuild()));
   snprintf(offered, sizeof(offered), "%u", unsigned(wireless::offer()));
   if (c) {
     esp_http_client_set_header(c, "X-Charm-Build", version);
     esp_http_client_set_header(c, "X-Charm-Offer", offered);
     esp_http_client_set_header(c, "X-Charm-Ticket", token);
+    esp_http_client_set_header(c, "X-Charm-State", reportState);
   }
 #endif
   bool received = false;
@@ -153,7 +186,10 @@ void begin() {
     } else free(p);
   }
 }
-void poll(uint32_t now, bool online, bool pause) {
+void poll(uint32_t now, bool online, bool pause, bool home) {
+#ifndef CHARM_WIRELESS
+  (void)home;
+#endif
   if (!replies) return;
   Result r;
   if (busy && xQueueReceive(replies, &r, 0) == pdTRUE) {
@@ -162,23 +198,38 @@ void poll(uint32_t now, bool online, bool pause) {
     busy = false;
 #ifdef CHARM_WIRELESS
     if (r.install) {
-      ticket = 0;
       const uint32_t elapsed = millis() - r.started;
-      if (elapsed < r.remaining) wireless::remote(r.install, r.remaining - elapsed);
+      if (elapsed < r.remaining) wireless::remote(r.install, r.remaining - elapsed, ticket);
+      ticket = 0;
     }
 #endif
     if (r.state == 2 || r.state == 3) failures = 0;
     else if (failures < 5) failures++;
-    nextCheck = now + (r.state == 3 ? 300000u : r.state == 2 ? 1500u : (2000u << failures));
+    nextCheck = now + (r.install ? 500u : r.state == 3 ? 300000u : r.state == 2 ? 1500u : (2000u << failures));
   }
 #ifdef CHARM_WIRELESS
-  // Announce a new offer once, then keep the normal idle cadence.
   static wireless::Announce notice;
-  if (notice.changed(wireless::offer())) nextCheck = now;
+  static wireless::State lastState = wireless::Idle;
+  const auto state = wireless::state();
+  if (notice.changed(wireless::offer()) || (lastState != state &&
+      (state == wireless::Current || state == wireless::Failed || state == wireless::Charging))) nextCheck = now;
+  lastState = state;
+  if (!busy && wireless::offer() && reportState &&
+      ((!strcmp(reportState, "busy") && home) || !strcmp(reportState, "charge"))) {
+    static uint32_t lastCheck = 0;
+    if (now - lastCheck >= 1000) {
+      lastCheck = now;
+      if (strcmp(reportState, wireless::contact(home))) nextCheck = now;
+    }
+  }
+  updateListener(now, online, pause || busy || int32_t(now - nextCheck) >= 0);
 #endif
   if (online && !wasOnline) { nextCheck = now; failures = 0; }
   wasOnline = online;
   if (pause || busy || !online || int32_t(now - nextCheck) < 0 || time(nullptr) < 1704067200) return;
+#ifdef CHARM_WIRELESS
+  reportState = wireless::contact(home);
+#endif
   busy = xTaskCreate(fetch, "charm-pet", 16384, nullptr, 1, nullptr) == pdPASS;
   if (!busy) nextCheck = now + 10000;
 }
