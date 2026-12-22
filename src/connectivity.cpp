@@ -31,6 +31,7 @@ charm::NetworkHistory history;
 bool synced = false, scanning = false, showScan = false, tryingSaved = false;
 std::atomic<bool> freshAddress{false};
 std::atomic<int> scanEvent{0};
+uint32_t scanStoppedAt = 0;
 uint32_t joinStart = 0, lastAttempt = 0, lastSync = 0, syncStart = 0, scanStart = 0;
 bool waitingTime = false, waitingZone = false, zoneError = false;
 uint32_t generation = 0;
@@ -214,8 +215,7 @@ void startScan(bool reconnecting) {
   config.scan_type = WIFI_SCAN_TYPE_PASSIVE;
   config.scan_time.passive = 220;
   config.home_chan_dwell_time = 30;
-  // A cancelled scan must deliver its final event before another can start.
-  if (scanEvent.load() != charm::scanPending) {
+  if (charm::canStartScan(scanEvent.load(), millis(), scanStoppedAt)) {
     WiFi.scanDelete();
     scanEvent.store(charm::scanPending);
     scanning = esp_wifi_scan_start(&config, false) == ESP_OK;
@@ -230,7 +230,10 @@ void finishScan(uint32_t now) {
   const int reported = scanEvent.load();
   int count = charm::scanCount(reported, now - scanStart, [] { return WiFi.scanComplete(); });
   if (count == charm::scanPending) return;
-  if (reported == charm::scanPending) esp_wifi_scan_stop();
+  if (reported == charm::scanPending) {
+    esp_wifi_scan_stop();
+    scanStoppedAt = millis();
+  }
   networks.failed = count == charm::scanFailed;
   scanning = false;
   for (int i = 0; i < count; ++i) {
