@@ -174,7 +174,8 @@ void launch(State task) {
 // A waiting connection can only ask for a fresh check-in. No update
 // command, time allowance or Pet data is accepted on this connection.
 int message(const char* stage, uint32_t version, uint64_t ticket) {
-  auto c = watchnet::client("/v1/watch", nullptr);
+  watchnet::Headers headers;
+  auto c = watchnet::client("/v1/watch", &headers);
   if (!c) return 0;
   char number[16], token[24];
   snprintf(number, sizeof(number), "%u", unsigned(version));
@@ -184,7 +185,7 @@ int message(const char* stage, uint32_t version, uint64_t ticket) {
   esp_http_client_set_header(c, "X-Charm-Ticket", token);
   esp_http_client_set_timeout_ms(c, 4000);
   int code = 0;
-  if (esp_http_client_open(c, 0) == ESP_OK) {
+  if (watchnet::openPaired(c, 0, headers, 4000) == ESP_OK) {
     if (!ticket) esp_http_client_set_timeout_ms(c, 60000);
     if (esp_http_client_fetch_headers(c) >= 0) code = esp_http_client_get_status_code(c);
   }

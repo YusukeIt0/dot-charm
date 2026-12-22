@@ -122,7 +122,7 @@ int exchange(esp_http_client_handle_t& c, const char* path, watchnet::Headers& h
       return 0;
     if (length && esp_http_client_set_header(c, "Content-Type", compact ? "audio/x-charm-rice16-v1" : "application/octet-stream") != ESP_OK)
       return 0;
-    if (esp_http_client_open(c, length) == ESP_OK) break;
+    if (watchnet::openPaired(c, length, headers) == ESP_OK) break;
     if (!length || attempt) return 0;
     headers.report("open", releasedAt, 0);
     esp_http_client_cleanup(c);
@@ -160,7 +160,7 @@ bool overlap(esp_http_client_handle_t& c, watchnet::Headers& headers, Recording&
       esp_http_client_set_header(c, "Content-Type", "audio/x-charm-rice16-stream-v1") != ESP_OK ||
       esp_http_client_set_header(c, "X-Charm-Wait", "transcript") != ESP_OK ||
       esp_http_client_set_header(c, "Trailer", "X-Charm-Send") != ESP_OK ||
-      esp_http_client_open(c, -1) != ESP_OK) {
+      watchnet::openPaired(c, -1, headers) != ESP_OK) {
     esp_http_client_cleanup(c);
     c = nullptr;
     xQueueReceive(decision, &d, portMAX_DELAY);
@@ -236,7 +236,7 @@ void transfer(void* arg) {
     for (;;) {
       if (!client) break;
       if (esp_http_client_set_method(client, HTTP_METHOD_HEAD) == ESP_OK &&
-          esp_http_client_open(client, 0) == ESP_OK) {
+          watchnet::openPaired(client, 0, headers, warm ? 1200 : 12000) == ESP_OK) {
         headers.phase = "response";
         if (esp_http_client_fetch_headers(client) == 0) code = esp_http_client_get_status_code(client);
       }

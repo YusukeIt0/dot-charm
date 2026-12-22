@@ -130,7 +130,7 @@ void fetch(void*) {
       etag[65] = 34;
       esp_http_client_set_header(c, "If-None-Match", etag);
     }
-    if (esp_http_client_open(c, 0) == ESP_OK) {
+    if (watchnet::openPaired(c, 0, response) == ESP_OK) {
       response.phase = "response";
       int length = esp_http_client_fetch_headers(c);
       if (length >= 0) code = esp_http_client_get_status_code(c);
@@ -244,6 +244,8 @@ void poll(uint32_t now, bool online, bool pause, bool home) {
 }
 
 namespace watchnet {
+const char* pairedHost() { return watchpet::charm_pair.host; }
+
 void Headers::report(const char* operation, uint32_t start, int status) const {
   if (Serial) Serial.printf("charm: net=%s phase=%s status=%d elapsed_ms=%lu\n",
                             operation, phase, status, static_cast<unsigned long>(millis() - start));
@@ -265,8 +267,13 @@ esp_http_client_handle_t client(const char* path, Headers* response) {
         int detail = 0, flags = 0;
         const auto error = esp_tls_get_and_clear_last_error(
             static_cast<esp_tls_error_handle_t>(e->data), &detail, &flags);
-        if (flags || error == ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED ||
-            error == ESP_ERR_MBEDTLS_X509_CRT_PARSE_FAILED) headers.phase = "tls";
+        headers.certificateError = flags || error == ESP_ERR_MBEDTLS_X509_CRT_PARSE_FAILED ||
+                                   error == ESP_ERR_MBEDTLS_SSL_CONF_OWN_CERT_FAILED;
+        if (headers.certificateError || error == ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED)
+          headers.phase = "tls";
+        else if (error == ESP_ERR_ESP_TLS_CANNOT_RESOLVE_HOSTNAME) headers.phase = "dns";
+        else if (error == ESP_ERR_ESP_TLS_FAILED_CONNECT_TO_HOST) headers.phase = "tcp";
+        else if (error == ESP_ERR_ESP_TLS_CONNECTION_TIMEOUT) headers.phase = "timeout";
       }
       if (e->event_id != HTTP_EVENT_ON_HEADER || !e->header_key || !e->header_value) return ESP_OK;
       if (!strcasecmp(e->header_key, "Connection") && !strcasecmp(e->header_value, "close"))

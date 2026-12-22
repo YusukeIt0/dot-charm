@@ -129,7 +129,9 @@ If the connection is late, streaming is unavailable or a batch fails before the 
 
 After a completed Pet check or reply, the watch can reuse one authenticated connection for up to 30 seconds without sending keepalives. Wi-Fi changes invalidate it. Every question has a new ID and a fresh HEAD check. If a reused connection fails that check without a response during recording, the watch tries one fresh connection before writing any audio.
 
-The preparation report shows whether the retained handle passed the check (`reused`). From the start of preparation, `open_ms` measures time to the connection event (zero if absent), `head_ms` time to finish the probe and `held_ms` time to release.
+If a fresh connection times out, the next paired request can try a different IPv4 address for the same host. When the SDK returns the failed address again, the watch asks the current Wi-Fi resolver for another direct A record. It keeps the alternative in memory for at most five minutes and respects its DNS lifetime. Wi-Fi changes clear this state. With no suitable answer, the normal connection and retry schedule still apply. This never resends a request, changes the pairing or changes certificate checks.
+
+The preparation report shows whether the retained handle passed the check (`reused`). From the start of preparation, `open_ms` measures time to the connection event (zero if absent), `head_ms` time to finish the probe and `held_ms` time to release. The `net=route` diagnostic reports only whether the watch tried an alternate address, timed out or connected.
 
 To compare builds on hardware, use the same short question, connection, watch and warm Mac. Record `audio_ms`, `upload_bytes` and `voice_display_ms` with the successful turn counter. For streaming, `early_bytes` counts payload written before release and `uploaded_ms` measures time from release through the final trailer. For complete uploads, subtract `ready_ms` from `uploaded_ms` for the write interval. Compare recordings of the same duration. Do not log audio or conversation contents.
 

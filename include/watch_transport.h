@@ -10,6 +10,7 @@ struct Headers {
   bool compact = false;
   bool stream = false;
   bool closing = false;
+  bool certificateError = false;
   uint32_t connectedAt = 0;
 };
 struct Session {
@@ -21,6 +22,9 @@ struct Session {
 Session& acquire(Session& local, const char* path, bool tryReuse);
 void finish(Session& session, bool keep);
 void networkChanged();
+void forgetRoute();
+esp_err_t openPaired(esp_http_client_handle_t c, int length, Headers& headers, uint32_t timeout = 12000);
+const char* pairedHost();
 void expire();
 esp_http_client_handle_t client(const char* path, Headers* response);
 bool readAll(esp_http_client_handle_t c, uint8_t* out, size_t n);
