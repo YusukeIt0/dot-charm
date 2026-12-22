@@ -59,6 +59,12 @@ struct Interface {
     else if (duration >= holdMs) screen = Screen::Level;
   }
 
+  float recordingArc(uint32_t now, bool listening, uint32_t limit = limitMs) const {
+    if (!listening || screen != Screen::Level || !buttonHeld) return 0;
+    const uint32_t elapsed = now - recordingSince;
+    return elapsed < limit ? 360.0f * (limit - elapsed) / limit : 0;
+  }
+
   void releaseButton(uint32_t now) {
     if (!buttonHeld) return;
     const bool shortPress = now - since < holdMs;
