@@ -4,10 +4,14 @@ import (
 	"encoding/binary"
 	"io"
 	"net/http"
+	"strconv"
 )
 
 const voiceFormat = "rice16-v1"
 const compactType = "audio/x-charm-" + voiceFormat
+const streamFormat = "rice16-stream-v1"
+const streamType = "audio/x-charm-" + streamFormat
+const sendTrailer = "X-Charm-Send"
 const blockBytes = 640
 
 // Decode only complete 20 ms frames, bounded by the original 30 second
@@ -17,8 +21,14 @@ func decodeVoice(data []byte) []byte {
 		return nil
 	}
 	blocks := int(binary.LittleEndian.Uint16(data))
-	data = data[2:]
-	if blocks < 10 || blocks > 1500 || len(data) < blocks || len(data)+2 >= blocks*blockBytes {
+	if len(data) >= blocks*blockBytes {
+		return nil
+	}
+	return decodeBlocks(data[2:], blocks)
+}
+
+func decodeBlocks(data []byte, blocks int) []byte {
+	if blocks < 10 || blocks > 1500 || len(data) < blocks || len(data) > blocks*(blockBytes+1) {
 		return nil
 	}
 	pcm := make([]byte, blocks*blockBytes)
@@ -84,7 +94,47 @@ func decodeBlock(data, pcm []byte) int {
 	return 1 + (bit+7)/8
 }
 
+// The watch commits by sending the block count in the final HTTP trailer.
+// Only a clean end of the chunked body can carry it. Cancellation closes
+// the connection. Never pass an incomplete recording to speech.submit.
+func readStream(r *http.Request) []byte {
+	if r.ContentLength != -1 || len(r.TransferEncoding) != 1 || r.TransferEncoding[0] != "chunked" {
+		return nil
+	}
+	if _, declared := r.Trailer[sendTrailer]; !declared || len(r.Trailer.Values(sendTrailer)) != 0 {
+		return nil
+	}
+	// Leave room for a final read returning EOF even for all raw blocks.
+	data := make([]byte, 1500*(blockBytes+1)+1)
+	defer clear(data)
+	for n := 0; n < len(data); {
+		count, err := r.Body.Read(data[n:])
+		n += count
+		if err == io.EOF {
+			values := r.Trailer.Values(sendTrailer)
+			if len(values) != 1 {
+				return nil
+			}
+			blocks, err := strconv.ParseUint(values[0], 10, 16)
+			if err != nil {
+				return nil
+			}
+			return decodeBlocks(data[:n], int(blocks))
+		}
+		if err != nil || count == 0 {
+			return nil
+		}
+	}
+	return nil
+}
+
 func readVoice(r *http.Request) []byte {
+	if r.Header.Get("Content-Type") == streamType {
+		return readStream(r)
+	}
+	if len(r.TransferEncoding) != 0 {
+		return nil
+	}
 	length := r.ContentLength
 	switch r.Header.Get("Content-Type") {
 	case "application/octet-stream":

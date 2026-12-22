@@ -133,6 +133,11 @@ func watchDialogue(t *testing.T, compact bool) {
 // Use the same server settings and client authentication as the paired watch.
 // The private helper and the local Dot socket both use test data.
 func TestVoiceUploadAndReplyOnOneConnection(t *testing.T) {
+	t.Run("release", func(t *testing.T) { voiceRoundTrip(t, false) })
+	t.Run("during capture", func(t *testing.T) { voiceRoundTrip(t, true) })
+}
+
+func voiceRoundTrip(t *testing.T, stream bool) {
 	pair, _ := enrollment(t, "watch.example.ts.net")
 	cfg, err := pair.TLS()
 	if err != nil {
@@ -196,6 +201,14 @@ func TestVoiceUploadAndReplyOnOneConnection(t *testing.T) {
 		}
 		req.Header.Set("Content-Type", "application/octet-stream")
 		req.Header.Set("X-Charm-Wait", wait)
+		if stream && method == "PUT" {
+			req.ContentLength = -1
+			req.Header.Set("Content-Type", streamType)
+			req.Trailer = http.Header{sendTrailer: {"10"}}
+			packet := append([]byte{16}, data[:640]...)
+			req.Body = io.NopCloser(bytes.NewReader(append(packet, bytes.Repeat([]byte{17}, 9)...)))
+			req.GetBody = nil
+		}
 		var reused atomic.Bool
 		trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) { reused.Store(info.Reused) }}
 		res, err := client.Do(req.WithContext(httptrace.WithClientTrace(t.Context(), trace)))
@@ -203,7 +216,7 @@ func TestVoiceUploadAndReplyOnOneConnection(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer res.Body.Close()
-		if method == "HEAD" && res.Header.Get("X-Charm-Audio") != voiceFormat {
+		if method == "HEAD" && (res.Header.Get("X-Charm-Audio") != voiceFormat || res.Header.Get("X-Charm-Stream") != streamFormat) {
 			t.Fatal("missing capability")
 		}
 		b, err := io.ReadAll(res.Body)
@@ -213,6 +226,26 @@ func TestVoiceUploadAndReplyOnOneConnection(t *testing.T) {
 	}
 	request("HEAD", "", nil, 204, "", false)
 	request("GET", "", nil, 404, "", true)
+	if !stream {
+		// Lose the connection after a complete batch but before the trailer.
+		// No question exists yet. Release can submit the original recording.
+		r, w := io.Pipe()
+		req, err := http.NewRequest("PUT", path, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", streamType)
+		req.Trailer = http.Header{sendTrailer: nil}
+		go func() {
+			w.Write(silencePacket(10)[2:])
+			w.CloseWithError(io.ErrUnexpectedEOF)
+		}()
+		if res, err := client.Do(req); err == nil {
+			res.Body.Close()
+			t.Fatal("expected transfer failure")
+		}
+		request("GET", "", nil, 404, "", false)
+	}
 	request("PUT", "transcript", bytes.Repeat([]byte{'q'}, 6400), 202, "q", true)
 	time.AfterFunc(100*time.Millisecond, func() { reply <- struct{}{} })
 	request("GET", "reply", nil, 200, "q\x00answer", true)

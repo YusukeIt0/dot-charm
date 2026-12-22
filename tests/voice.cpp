@@ -11,6 +11,10 @@ int main() {
   assert(!submit(Idle,false,false,false,500,30000));
   assert(!submit(Idle,true,true,false,30000,30000));
   assert(!submit(Preparing,true,false,false,1000,30000));
+  assert(sendWhole(true, false));   // early write failed, then release
+  assert(!sendWhole(false, false)); // cancel or time limit after a failed batch
+  assert(!sendWhole(true, true));   // lost trailer or response
+  assert(!sendWhole(false, true));
   assert(startError(false, false) == Offline);
   assert(startError(false, true) == Offline);
   assert(startError(true, true) == Idle);

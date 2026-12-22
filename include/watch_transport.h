@@ -7,6 +7,7 @@ struct Headers {
   const char* phase = "connect";
   void report(const char* operation, uint32_t start, int status) const;
   bool compact = false;
+  bool stream = false;
 };
 esp_http_client_handle_t client(const char* path, Headers* response);
 bool readAll(esp_http_client_handle_t c, uint8_t* out, size_t n);

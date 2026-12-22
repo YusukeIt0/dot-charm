@@ -272,6 +272,8 @@ esp_http_client_handle_t client(const char* path, Headers* response) {
 #endif
       if (!strcasecmp(e->header_key, "X-Charm-Audio") && !strcmp(e->header_value, "rice16-v1"))
         headers.compact = true;
+      if (!strcasecmp(e->header_key, "X-Charm-Stream") && !strcmp(e->header_value, "rice16-stream-v1"))
+        headers.stream = true;
       return ESP_OK;
     };
   }

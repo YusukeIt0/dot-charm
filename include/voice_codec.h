@@ -1,5 +1,6 @@
 #pragma once
 #include "voice.h"
+#include <cstdio>
 
 namespace voice {
 // Lossless mono PCM. Two little-endian bytes count complete 20 ms blocks.
@@ -43,6 +44,27 @@ inline size_t packBlock(const int16_t* pcm, uint8_t* out) {
   memcpy(out + 1, pcm, chunk * 2);
   return 1 + chunk * 2;
 }
+
+// One HTTP chunk per 100 ms, with up to five complete Rice or raw blocks.
+constexpr size_t batch = 5 * chunk;
+struct VoiceChunk {
+  uint8_t bytes[5 + 5 * (1 + 2 * chunk) + 2];
+  size_t encode(const int16_t* pcm, size_t count) {
+    if (!count || count > batch || count % chunk) return 0;
+    size_t n = 0;
+    for (size_t i = 0; i < count; i += chunk) n += packBlock(pcm + i, bytes + 5 + n);
+    // Three hex digits fit even the largest possible raw batch.
+    snprintf(reinterpret_cast<char*>(bytes), 4, "%03x", unsigned(n));
+    bytes[3] = bytes[5 + n] = '\r';
+    bytes[4] = bytes[6 + n] = '\n';
+    return n + 7;
+  }
+  size_t commit(size_t count) {
+    if (count < rate / 5 || count > samples || count % chunk) return 0;
+    return snprintf(reinterpret_cast<char*>(bytes), sizeof(bytes),
+                    "0\r\nX-Charm-Send: %u\r\n\r\n", unsigned(count / chunk));
+  }
+};
 
 // Keep the original recording untouched until the complete packet is smaller.
 inline size_t packVoice(const int16_t* pcm, size_t count, uint8_t* out, size_t capacity) {
