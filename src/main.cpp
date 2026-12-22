@@ -907,8 +907,9 @@ void draw(uint32_t now) {
         textLine(speech.state[status], center, 62, 25, pale, TFT_BLACK, 235);
         break;
       }
-      frame.drawCircle(center, center, 224, mint);
-      frame.drawCircle(center, center, 225, mint);
+      const float remaining = ui.recordingArc(now, status == voice::Idle);
+      // Keep the end at twelve o'clock and advance the start clockwise.
+      if (remaining > 0) frame.fillArc(center, center, 225, 224, 270.0f - remaining, 270.0f, mint);
       companion(203, 256, 6 + pose);
       textLine(status == voice::Idle ? speech.record : "",
                center, 62, 25, mint, TFT_BLACK, 235);
@@ -1176,8 +1177,11 @@ void loop() {
   watchnet::expire();
   if (voice::poll()) {
     if (voice::state() == voice::Waiting) waitingSince = now;
-    if (ui.screen == Screen::Level && previousVoice == voice::Preparing && voice::state() == voice::Idle)
-      ui.recordingSince = millis();
+    if (ui.screen == Screen::Level && previousVoice == voice::Preparing && voice::state() == voice::Idle) {
+      // Use the same timestamp for the deadline and the first full ring.
+      now = millis();
+      ui.recordingSince = now;
+    }
     if (ui.screen == Screen::Conversation) openConversation();
     redraw = true;
   }

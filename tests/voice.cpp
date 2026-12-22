@@ -53,15 +53,42 @@ int main() {
   charm::Interface ui;
   ui.buttons(0, false, true);
   ui.buttons(350, false, true);
+  assert(ui.recordingArc(350, false) == 0); // preparing
   ui.buttons(700, false, false);
   assert(ui.screen == charm::Screen::Home);
+  assert(ui.recordingArc(700, true) == 0);
   ui.buttons(1000, false, true);
   ui.buttons(1350, false, true);
   ui.recordingSince = 2500;
+  assert(ui.recordingArc(2500, true) == 360);
+  assert(ui.recordingArc(10000, true) == 270);
+  assert(ui.recordingArc(17500, true) == 180);
+  assert(ui.recordingArc(25000, true) == 90);
+  assert(ui.recordingArc(25000, false) == 0); // recording failure
+  assert(ui.recordingArc(22500, true, 40000) == 180);
+  assert(ui.recordingArc(42500, true, 40000) == 0);
   ui.buttons(32499, false, true);
   assert(ui.screen == charm::Screen::Level);
+  assert(ui.recordingArc(32499, true) > 0);
+  assert(ui.recordingArc(32500, true) == 0);
   ui.buttons(32500, false, true);
   assert(ui.screen == charm::Screen::Home && !ui.buttonHeld);
+  assert(ui.recordingArc(32501, true) == 0);
+  ui.buttons(33000, false, false);
+  ui.buttons(34000, false, true);
+  ui.buttons(34350, false, true);
+  ui.recordingSince = 35500;
+  assert(ui.recordingArc(35500, true) == 360);
+  ui.buttons(37000, true, true); // yellow cancellation
+  assert(ui.recordingArc(37000, true) == 0);
+  ui.buttons(37100, false, false);
+  ui.buttons(UINT32_MAX - 2000u, false, true);
+  ui.buttons(UINT32_MAX - 1650u, false, true);
+  ui.recordingSince = UINT32_MAX - 1000u;
+  assert(ui.recordingArc(ui.recordingSince, true) == 360);
+  assert(ui.recordingArc(13999, true) == 180);
+  ui.buttons(14000, false, false); // release early
+  assert(ui.recordingArc(14000, true) == 0);
   char* answer = nullptr;
   char sample[] = "質問\0返答";
   assert(split(sample,sizeof(sample)-1,answer));
