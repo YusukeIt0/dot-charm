@@ -92,7 +92,7 @@ struct Check {
             precondition(plugin[5].contains("Dot charm"))
             precondition(labels["dotCopyOpen"]!.contains("ChatGPT") && labels["dotCopyOpen"]!.contains("ID"))
             precondition(labels["dotRecopy"]!.contains("ID"))
-            precondition(["charm.connection_check", "confirm_charm_connection", "request_id", "include_pet", "Pet", "standard", "unavailable", "accept_messages", "reply_to_charm"].allSatisfy {
+            precondition(["charm.connection_check", "confirm_charm_connection", "request_id", "include_pet", "Pet", "standard", "unavailable", "accept_messages", "reply_to_charm", "send_message_to_charm"].allSatisfy {
                 labels["dotPrompt"]!.contains($0)
             })
             precondition(!labels["dotPrompt"]!.contains("sk-"))

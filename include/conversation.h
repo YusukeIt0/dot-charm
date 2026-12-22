@@ -59,6 +59,9 @@ struct Scroll {
 struct Bubble {
   const char *text;
   int top, height, width, first, lines;
+  bool fromDot;
+  const char* quote;
+  uint32_t sequence;
   bool waiting() const { return text == nullptr; }
 };
 
@@ -89,11 +92,17 @@ struct Conversation {
     for (size_t i = 0; i < history.bytes();) {
       Turn t = history.at(i);
       // Demo records are never user messages. Leave their flash bytes alone.
-      if (!t.header.example && (!add(t.question, font, locale) || !add(t.answer, font, locale))) return false;
+      if (t.header.example == inboxTag) {
+        const char* context = t.question + prefixBytes;
+        if (!add(t.answer, font, locale, true, t.header.sequence, *context ? context : nullptr))
+          return false;
+      } else if (!t.header.example &&
+                 (!add(t.question, font, locale, false, t.header.sequence) ||
+                  !add(t.answer, font, locale, true, t.header.sequence))) return false;
       i += t.bytes();
     }
-    if (question && !add(question, font, locale)) return false;
-    if ((question || reply) && !add(reply, font, locale)) return false;
+    if (question && !add(question, font, locale, false)) return false;
+    if ((question || reply) && !add(reply, font, locale, true)) return false;
     return true;
   }
 
@@ -106,16 +115,17 @@ struct Conversation {
   }
 
  private:
-  bool add(const char* text, Typeface& font, int locale) {
+  bool add(const char* text, Typeface& font, int locale, bool fromDot,
+           uint32_t sequence = 0, const char* quote = nullptr) {
     if (count >= int(sizeof(bubbles) / sizeof(Bubble))) return false;
     Bubble& b = bubbles[count++];
     // A pending reply has no text or line offsets and never enters history.
     if (!text) {
-      b = {nullptr, height, pitch + 20, ReplyDots::width, rows, 0};
+      b = {nullptr, height, pitch + 20, ReplyDots::width, rows, 0, true, nullptr, 0};
       height += b.height + 20;
       return true;
     }
-    b = {text, height, 0, 60, rows, 0};
+    b = {text, height, 0, quote ? 286 : 60, rows, 0, fromDot, quote, sequence};
     const char* start = text;
     do {
       if (rows == int(historyBytes)) return false;
@@ -145,8 +155,8 @@ struct Conversation {
       ++b.lines;
       start = p;
     } while (*start);
-    b.height = b.lines * pitch + 20;
-    height += b.height + (count % 2 ? 10 : 20);
+    b.height = b.lines * pitch + 20 + (quote ? 32 : 0);
+    height += b.height + (fromDot ? 20 : 10);
     return true;
   }
 };

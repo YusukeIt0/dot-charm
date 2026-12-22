@@ -82,7 +82,7 @@
 "dotOpen" = "Open ChatGPT";
 "dotCopy" = "Copy request";
 "dotCopied" = "Copied";
-"dotPrompt" = "Subscribe to charm.connection_check in Dot charm. If message is present, it is my transcribed speech. Handle my request as usual. Reply once with reply_to_charm using the same request_id and a short answer. Otherwise confirm once with confirm_charm_connection, the same request_id and accept_messages=true. If include_pet is true, privately attach only the verified original sheet for this Dot’s Pet. Return standard only for a verified standard avatar. Otherwise, if unsure, return unavailable.";
+"dotPrompt" = "Subscribe to charm.connection_check in Dot charm. If message is present, it is my transcribed speech. Handle my request as usual. Reply once with reply_to_charm using the same request_id and a short answer. For later updates use send_message_to_charm with the same request_id. If message is absent, confirm once with confirm_charm_connection, the same request_id and accept_messages=true. If include_pet is true, privately attach only the verified original sheet for this Dot’s Pet. Return standard only for a verified standard avatar. Otherwise, if unsure, return unavailable.";
 "dotBadID" = "Paste the ID starting with tunnel_.";
 "dotBadKey" = "Paste a tunnel key starting with sk-.";
 "dotReadError" = "Unlock your keychain and try again.";

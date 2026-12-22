@@ -9,6 +9,7 @@
 #include "settings_summary.h"
 #include "conversation.h"
 #include "watch_history.h"
+#include "watch_inbox.h"
 #include "watch_pet.h"
 #include "wireless.h"
 #ifdef CHARM_WIRELESS
@@ -271,18 +272,27 @@ void item(int y, int index, bool selected = false, int locale = -1) {
 
 charm::Conversation* chat = nullptr;
 charm::Scroll scroll;
-bool chatReady = false;
+bool chatReady = false, unread = false;
 uint32_t waitingSince = 0;
 
-void openConversation() {
+void openConversation(bool incoming = false) {
   const auto* history = device::history();
   if (!chat) {
     void* memory = ps_malloc(sizeof(charm::Conversation));
     if (memory) chat = new (memory) charm::Conversation;
   }
+  int removed = 0;
+  if (incoming && chatReady && history && history->bytes()) {
+    const auto first = history->at(0).header.sequence;
+    for (int i = 0; i < chat->count; ++i) {
+      const auto& bubble = chat->bubbles[i];
+      if (!bubble.sequence || bubble.sequence >= first) break;
+      removed = bubble.top + bubble.height + (bubble.fromDot ? 20 : 10);
+    }
+  }
   chatReady = history && chat && chat->build(*history, typeface, ui.language, ui.size,
                                              voice::question(), voice::answer());
-  scroll.layout(chatReady ? chat->height : 0, true);
+  scroll.layout(chatReady ? chat->height : 0, !incoming, removed);
 }
 
 void drawReplyDots(uint32_t now, int cx, int cy) {
@@ -313,13 +323,28 @@ void drawConversation(uint32_t now) {
     int y = origin + b.top;
     if (y >= chatBottom) break;
     if (y + b.height <= chatTop) continue;
-    const bool answer = i % 2;
+    const bool answer = b.fromDot;
     int x = answer ? 70 : 396 - b.width;
     uint16_t bg = answer ? gray : mint;
     frame.fillRoundRect(x, y, b.width, b.height, 21, bg);
     if (b.waiting()) {
       drawReplyDots(now, x + b.width / 2, y + b.height / 2);
       continue;
+    }
+    if (b.quote) {
+      frame.fillRoundRect(x+15, y+12, 3, 23, 1, mint);
+      char excerpt[100] = {};
+      const char* p = b.quote;
+      while (*p && *p != '\n' && *p != '\r' && p - b.quote < 90) {
+        const char* end = p;
+        charm::nextChar(end);
+        memcpy(excerpt, b.quote, end - b.quote);
+        if (typeface.measure(excerpt, ui.language, 19, 0).width > 216) break;
+        p = end;
+      }
+      strcpy(excerpt + (p - b.quote), *p ? "…" : "");
+      textLine(excerpt, x+25, y+23, 19, pale, bg, 240, ui.language, Alignment::Left);
+      y += 32;
     }
     int first = std::max(0, (chatTop - y - 10) / chat->pitch);
     for (int j = first; j < b.lines; ++j) {
@@ -332,6 +357,8 @@ void drawConversation(uint32_t now) {
     }
   }
   frame.clearClipRect();
+  if (scroll.position == scroll.end()) unread = false;
+  if (unread) frame.fillCircle(center + 76, 58, 5, mint);
   if (state != voice::Idle && state != voice::Waiting)
     textLine(message, center, 411, 18, mint, TFT_BLACK, 249);
   if ((scroll.dragging || scroll.velocity) && scroll.end()) {
@@ -864,6 +891,7 @@ void draw(uint32_t now) {
     case Screen::Home: {
       companion(311, 290, pose);
       drawStatus(now);
+      if (unread) frame.fillCircle(center + 100, 258, 7, mint);
       tm local = {};
       clockSet = device::localTime(local);
       if (clockSet) {
@@ -1204,6 +1232,14 @@ void loop() {
       ui.recordingSince = now;
     }
     if (ui.screen == Screen::Conversation) openConversation();
+    redraw = true;
+  }
+  const bool pauseInbox = voice::active(voice::state()) || ui.screen == Screen::Level ||
+      ui.screen == Screen::Update || device::sync == device::Sync::Busy ||
+      watchpet::fetching() || voice::isRecording();
+  if (inbox::poll(connected(), pauseInbox)) {
+    unread = true;
+    if (ui.screen == Screen::Conversation) openConversation(true);
     redraw = true;
   }
   watchlight::set(voice::lightFor(voice::state(), voice::isRecording()));

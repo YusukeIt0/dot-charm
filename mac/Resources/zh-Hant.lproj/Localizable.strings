@@ -82,7 +82,7 @@
 "dotOpen" = "開啟 ChatGPT";
 "dotCopy" = "複製請求";
 "dotCopied" = "已複製";
-"dotPrompt" = "請訂閱 Dot charm 的 charm.connection_check。若有 message，這是我的語音轉文字。請照常處理我的要求。使用相同的 request_id 及簡短的 answer 呼叫一次 reply_to_charm。否則用相同的 request_id 和 accept_messages=true 呼叫一次 confirm_charm_connection。若已啟用 include_pet，僅私下附上經核實的此 Dot 的 Pet 原圖，確認為預設頭像時回傳 standard，無法確認時回傳 unavailable。";
+"dotPrompt" = "請訂閱 Dot charm 的 charm.connection_check。若有 message，這是我的語音轉文字。請照常處理我的要求。使用相同的 request_id 及簡短的 answer 呼叫一次 reply_to_charm。後續訊息請用相同的 request_id 呼叫 send_message_to_charm。沒有 message 時，用相同的 request_id 和 accept_messages=true 呼叫一次 confirm_charm_connection。若已啟用 include_pet，僅私下附上經核實的此 Dot 的 Pet 原圖，確認為預設頭像時回傳 standard，無法確認時回傳 unavailable。";
 "dotBadID" = "請貼上開頭為 tunnel_ 的 ID。";
 "dotBadKey" = "請貼上開頭為 sk- 的通道密鑰。";
 "dotReadError" = "請解鎖鑰匙圈後再試一次。";
