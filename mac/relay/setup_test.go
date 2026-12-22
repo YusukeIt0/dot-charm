@@ -172,3 +172,64 @@ func TestSignatureBeforeFunnel(t *testing.T) {
 	node.lock = ipnstate.TailnetLockStatus{}
 	check("approval", 2)
 }
+
+type interruptedNode struct {
+	*fixture
+	statusFailures, lockFailures int
+	reads                        int
+}
+
+func (n *interruptedNode) StatusWithoutPeers(ctx context.Context) (*ipnstate.Status, error) {
+	n.reads++
+	if n.statusFailures > 0 {
+		n.statusFailures--
+		return nil, context.DeadlineExceeded
+	}
+	return n.fixture.StatusWithoutPeers(ctx)
+}
+
+func (n *interruptedNode) TailnetLockStatus(ctx context.Context) (*ipnstate.TailnetLockStatus, error) {
+	if n.lockFailures > 0 {
+		n.lockFailures--
+		return nil, context.DeadlineExceeded
+	}
+	return n.fixture.TailnetLockStatus(ctx)
+}
+
+func readyNode() *interruptedNode {
+	return &interruptedNode{fixture: &fixture{status: &ipnstate.Status{
+		BackendState: "Running", CertDomains: []string{"watch.example.ts.net"},
+		Self: &ipnstate.PeerStatus{CapMap: tailcfg.NodeCapMap{nodecap.HTTPS: {}, nodecap.Funnel: {}, nodecap.FunnelPorts + "?ports=443": {}}},
+	}}}
+}
+
+func TestInterruptedProbe(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		fail  func(*interruptedNode)
+		want  string
+		reads int
+	}{
+		{"status", func(n *interruptedNode) { n.statusFailures = 1 }, "ready", 2},
+		{"lock", func(n *interruptedNode) { n.lockFailures = 1 }, "ready", 2},
+		{"offline", func(n *interruptedNode) { n.statusFailures = 3 }, "offline", 2},
+		{"unknown", func(n *interruptedNode) { n.lockFailures = 3 }, "unknown", 2},
+		{"revoked", func(n *interruptedNode) { n.lock.Enabled = true }, "signature", 1},
+		{"revoked after timeout", func(n *interruptedNode) { n.lockFailures = 1; n.lock.Enabled = true }, "signature", 2},
+		{"stopped", func(n *interruptedNode) { n.status.BackendState = "Stopped" }, "offline", 1},
+		{"lost access", func(n *interruptedNode) { delete(n.status.Self.CapMap, nodecap.Funnel) }, "retry", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var s setup
+			n := readyNode()
+			if s.inspect(t.Context(), n, time.Now()).State != "ready" {
+				t.Fatal("setup")
+			}
+			n.reads = 0
+			tc.fail(n)
+			if got := s.inspect(t.Context(), n, time.Now()); got.State != tc.want || n.reads != tc.reads {
+				t.Fatalf("got %s after %d reads, want %s after %d", got.State, n.reads, tc.want, tc.reads)
+			}
+		})
+	}
+}

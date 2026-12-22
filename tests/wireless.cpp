@@ -32,6 +32,12 @@ int main() {
   assert(!request.consume(2, 5020, true));
   request.receive(2, 0xffffff00);
   assert(!request.consume(2, 60000, true));
+  request.receive(2, 100, 500);
+  assert(!request.consume(2, 599, false));
+  assert(!request.consume(2, 600, true));
+  request.receive(2, 0xffffff00, 512);
+  assert(request.consume(2, 0, true));
+  assert(!request.consume(2, 1, true));
   Announce notice;
   unsigned calls = 0, due = 300;
   for (unsigned t = 0; t < 3600; ++t) {

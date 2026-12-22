@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include "watch_transport.h"
 #include <esp_partition.h>
+#include <esp_system.h>
+#include <esp_tls.h>
 #include <mbedtls/sha256.h>
 #include <time.h>
 
@@ -25,7 +27,7 @@ struct Header {
 };
 static_assert(bytes + sizeof(Header) <= slotSize, "cache slot size");
 struct Result {
-  uint32_t install;
+  uint32_t install, started, remaining;
   Header header;
   uint8_t* data;
   int slot;
@@ -33,7 +35,12 @@ struct Result {
 };
 const esp_partition_t* store;
 QueueHandle_t replies;
-Result current = {0, {}, nullptr, -1, 0};
+Result current = {0, 0, 0, {}, nullptr, -1, 0};
+#ifdef CHARM_WIRELESS
+// One fetch at a time. Rotate only after complete, authenticated headers.
+// A reboot also invalidates commands still in transit.
+uint64_t ticket;
+#endif
 bool busy = false, wasOnline = false;
 uint32_t nextCheck = 0;
 unsigned failures = 0, lastStatus = 0;
@@ -65,16 +72,20 @@ bool commit(Result& r) {
 }
 
 void fetch(void*) {
-  Result r = {0, {}, nullptr, current.slot == 0 ? 1 : 0, 1};
+  Result r = {0, millis(), 0, {}, nullptr, current.slot == 0 ? 1 : 0, 1};
+  int code = 0;
   watchnet::Headers response;
   auto c = watchnet::client("/v1/pet", &response);
 #ifdef CHARM_WIRELESS
-  char version[16], offered[16];
+  char version[16], offered[16], token[24];
+  while (!ticket) esp_fill_random(&ticket, sizeof(ticket));
+  snprintf(token, sizeof(token), "%llu", static_cast<unsigned long long>(ticket));
   snprintf(version, sizeof(version), "%u", unsigned(wireless::build));
   snprintf(offered, sizeof(offered), "%u", unsigned(wireless::offer()));
   if (c) {
     esp_http_client_set_header(c, "X-Charm-Build", version);
     esp_http_client_set_header(c, "X-Charm-Offer", offered);
+    esp_http_client_set_header(c, "X-Charm-Ticket", token);
   }
 #endif
   bool received = false;
@@ -86,9 +97,13 @@ void fetch(void*) {
       esp_http_client_set_header(c, "If-None-Match", etag);
     }
     if (esp_http_client_open(c, 0) == ESP_OK) {
+      response.phase = "response";
       int length = esp_http_client_fetch_headers(c);
-      int code = esp_http_client_get_status_code(c);
-      if (code == 200 || code == 204 || code == 304) r.install = response.install;
+      if (length >= 0) code = esp_http_client_get_status_code(c);
+      if (code == 200 || code == 204 || code == 304) {
+        r.install = response.install;
+        r.remaining = response.remaining;
+      }
       if (code == 304 && current.data) r.state = 3;
       if (code == 200 && length == int(32 + bytes)) {
         uint8_t sum[32];
@@ -99,6 +114,8 @@ void fetch(void*) {
     }
     esp_http_client_cleanup(c);
   }
+  if (received || code == 204 || (code == 304 && current.data)) response.phase = "done";
+  response.report("pet", r.started, code);
   if (received) {
     r.header.magic = format;
     r.header.generation = current.header.generation + 1;
@@ -132,7 +149,7 @@ void begin() {
     auto* p = static_cast<uint8_t*>(ps_malloc(bytes));
     if (p && readPixels(i, h, p)) {
       free(current.data);
-      current = {0, h, p, i, 0};
+      current = {0, 0, 0, h, p, i, 0};
     } else free(p);
   }
 }
@@ -144,7 +161,11 @@ void poll(uint32_t now, bool online, bool pause) {
     if (r.data) { free(current.data); current = r; }
     busy = false;
 #ifdef CHARM_WIRELESS
-    if (r.install) wireless::remote(r.install);
+    if (r.install) {
+      ticket = 0;
+      const uint32_t elapsed = millis() - r.started;
+      if (elapsed < r.remaining) wireless::remote(r.install, r.remaining - elapsed);
+    }
 #endif
     if (r.state == 2 || r.state == 3) failures = 0;
     else if (failures < 5) failures++;
@@ -164,6 +185,11 @@ void poll(uint32_t now, bool online, bool pause) {
 }
 
 namespace watchnet {
+void Headers::report(const char* operation, uint32_t start, int status) const {
+  if (Serial) Serial.printf("charm: net=%s phase=%s status=%d elapsed_ms=%lu\n",
+                            operation, phase, status, static_cast<unsigned long>(millis() - start));
+}
+
 esp_http_client_handle_t client(const char* path, Headers* response) {
   using namespace watchpet;
   if (!paired()) return nullptr;
@@ -171,12 +197,21 @@ esp_http_client_handle_t client(const char* path, Headers* response) {
   if (response) {
     cfg.user_data = response;
     cfg.event_handler = [](esp_http_client_event_t* e) -> esp_err_t {
-      if (e->event_id != HTTP_EVENT_ON_HEADER || !e->user_data || !e->header_key || !e->header_value)
-        return ESP_OK;
       auto& headers = *static_cast<Headers*>(e->user_data);
+      if (e->event_id == HTTP_EVENT_ON_CONNECTED) headers.phase = "headers";
+      if (e->event_id == HTTP_EVENT_ERROR && e->data) {
+        int detail = 0, flags = 0;
+        const auto error = esp_tls_get_and_clear_last_error(
+            static_cast<esp_tls_error_handle_t>(e->data), &detail, &flags);
+        if (flags || error == ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED ||
+            error == ESP_ERR_MBEDTLS_X509_CRT_PARSE_FAILED) headers.phase = "tls";
+      }
+      if (e->event_id != HTTP_EVENT_ON_HEADER || !e->header_key || !e->header_value) return ESP_OK;
 #ifdef CHARM_WIRELESS
       if (!strcasecmp(e->header_key, "X-Charm-Install"))
         headers.install = strtoul(e->header_value, nullptr, 10);
+      if (!strcasecmp(e->header_key, "X-Charm-Remaining-Ms"))
+        headers.remaining = strtoul(e->header_value, nullptr, 10);
 #endif
       if (!strcasecmp(e->header_key, "X-Charm-Audio") && !strcmp(e->header_value, "rice16-v1"))
         headers.compact = true;

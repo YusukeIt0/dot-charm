@@ -10,12 +10,14 @@ import (
 // The authenticated watch supplies a signed offer's build number. A click
 // only authorizes this version, once, on the current paired service.
 type watchUpdate struct {
-	mu             sync.Mutex
-	offer, pending uint32
-	seen, started  time.Time
-	shown          time.Time
-	sent           bool
-	result         string
+	mu               sync.Mutex
+	offer, pending   uint32
+	seen, started    time.Time
+	shown            time.Time
+	ticket, approved uint64
+	deadline         time.Time
+	sent             bool
+	result           string
 }
 
 // A healthy idle watch checks in every five minutes.
@@ -44,6 +46,13 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 	if build == 0 || next <= build {
 		next = 0
 	}
+	// A watch keeps this volatile ticket until it receives the command.
+	// A changed or absent ticket can never revive an old approval.
+	ticket, err := strconv.ParseUint(r.Header.Get("X-Charm-Ticket"), 10, 64)
+	if err != nil {
+		ticket = 0
+	}
+	u.ticket = ticket
 	u.seen, u.offer = now, next
 	if u.pending == 0 {
 		u.result = ""
@@ -53,9 +62,15 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 	case build == u.pending && u.sent:
 		u.result = "watchUpdated"
 	case u.sent && !u.expired(now):
+		if next != u.pending || u.approved != ticket {
+			u.approved = 0
+		}
+		if u.approved != 0 && now.Before(u.deadline) {
+			u.install(w, now)
+		}
 		return
-	case next == u.pending && !u.sent && !u.expired(now):
-		w.Header().Set("X-Charm-Install", strconv.FormatUint(uint64(next), 10))
+	case next == u.pending && ticket == u.approved && !u.expired(now):
+		u.install(w, now)
 		u.sent, u.started = true, now
 		return
 	default:
@@ -63,6 +78,13 @@ func (u *watchUpdate) report(w http.ResponseWriter, r *http.Request, now time.Ti
 	}
 	u.pending = 0
 	u.shown = time.Time{}
+}
+
+func (u *watchUpdate) install(w http.ResponseWriter, now time.Time) {
+	w.Header().Set("X-Charm-Install", strconv.FormatUint(uint64(u.pending), 10))
+	if u.approved != 0 {
+		w.Header().Set("X-Charm-Remaining-Ms", strconv.FormatInt(u.deadline.Sub(now).Milliseconds(), 10))
+	}
 }
 
 func (u *watchUpdate) display(e event, request uint32, now time.Time) event {
@@ -82,6 +104,7 @@ func (u *watchUpdate) display(e event, request uint32, now time.Time) event {
 	if request != 0 && u.pending == 0 {
 		u.shown = time.Time{}
 		if request == u.offer {
+			u.approved, u.deadline = u.ticket, now.Add(watchFresh)
 			u.pending, u.started, u.sent, u.result = request, now, false, "watchUpdating"
 		} else {
 			u.result = "watchUnconfirmed"

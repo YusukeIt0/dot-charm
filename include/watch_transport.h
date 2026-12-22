@@ -3,9 +3,11 @@
 
 namespace watchnet {
 struct Headers {
-  uint32_t install = 0;
+  uint32_t install = 0, remaining = 60000;
+  const char* phase = "connect";
+  void report(const char* operation, uint32_t start, int status) const;
   bool compact = false;
 };
-esp_http_client_handle_t client(const char* path, Headers* response = nullptr);
+esp_http_client_handle_t client(const char* path, Headers* response);
 bool readAll(esp_http_client_handle_t c, uint8_t* out, size_t n);
 }
