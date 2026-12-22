@@ -33,6 +33,8 @@ Each settings row shows an icon and the current value. Wi-Fi shows the connected
 
 Hold blue alone. Wait for **Listening**, then speak. The mint ring shrinks clockwise from the top to show how much of the 30 seconds remains. Audio can reach the paired Mac while you hold blue. Release to transcribe and send your question to Dot. Press yellow while holding blue to cancel. Cancellation and the 30-second limit discard the recording on both devices without transcription. Tapping the screen never starts recording. The red button retains the device's power controls.
 
+The green light stays off at rest. It lights steadily while listening and gently pulses while sending and waiting for a reply. It turns off when the turn ends. The watch keeps its own power and download signals.
+
 The Mac runs multilingual Whisper small locally. It sends the transcript to the Dot that accepted your connection. The audio stays between the watch and this Mac. Dot charm does not save audio files. Check the transcript on the watch because speech recognition can make mistakes. Use one question at a time.
 
 The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. In **Language** and **Text size**, tap an option to save it or **Back** to return to Settings without changing the selection. The keyboard, network names and clock share the same local font as the settings and conversation.
