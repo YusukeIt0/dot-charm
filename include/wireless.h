@@ -86,6 +86,19 @@ struct Request {
   }
 };
 
+// While an offer exists, keep retry delays short enough for another
+// delivery attempt. A successful paired request immediately clears backoff.
+struct ListenSchedule {
+  uint32_t next = 0;
+  unsigned errors = 0;
+  void reset(uint32_t now) { errors = 0; next = now; }
+  void failed(uint32_t now) {
+    if (errors < 3) ++errors;
+    next = now + (1000u << errors);
+  }
+  bool due(uint32_t now) const { return int32_t(now - next) >= 0; }
+};
+
 struct Announce {
   uint32_t last = 0;
   bool changed(uint32_t version) {

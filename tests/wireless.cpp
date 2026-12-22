@@ -60,6 +60,19 @@ int main() {
   request.receive(2, 0xffffff00, 512);
   assert(request.consume(2, 0, true));
   assert(!request.consume(2, 1, true));
+  ListenSchedule listener;
+  uint32_t now = 0xfffff000;
+  for (int i = 0; i < 5; ++i) {
+    listener.failed(now);
+    assert(!listener.due(now) && listener.due(now + 8000));
+    now += 8000;
+  }
+  now -= 7900;
+  assert(!listener.due(now));
+  listener.reset(now); // Successful paired contact, then immediate approval.
+  assert(listener.due(now));
+  listener.failed(now);
+  assert(listener.due(now + 2000));
   Announce notice;
   unsigned calls = 0, due = 300;
   for (unsigned t = 0; t < 3600; ++t) {

@@ -33,6 +33,7 @@ struct Result {
   uint8_t* data;
   int slot;
   unsigned state;
+  bool contacted;
 };
 const esp_partition_t* store;
 QueueHandle_t replies;
@@ -54,21 +55,19 @@ void listen(void*) {
   listener = result == 200 ? Listener::Wake : result == 204 ? Listener::Timeout : Listener::Error;
   vTaskDelete(nullptr);
 }
-void updateListener(uint32_t now, bool online, bool paused) {
-  static uint32_t next = 0;
-  static unsigned errors = 0;
+void updateListener(uint32_t now, bool online, bool paused, bool contacted) {
+  static wireless::ListenSchedule schedule;
   const auto state = listener.load();
+  if (contacted || !online || !wireless::offer()) schedule.reset(now);
   if (state == Listener::Waiting) return;
   if (state != Listener::Off) {
     if (state == Listener::Wake) nextCheck = now;
     if (state == Listener::Error) {
-      if (errors < 5) ++errors;
-    } else errors = 0;
-    next = now + (errors ? 1000u << errors : state == Listener::Wake ? 2000u : 500u);
+      if (!contacted) schedule.failed(now);
+    } else schedule.reset(now + (state == Listener::Wake ? 2000u : 500u));
     listener = Listener::Off;
   }
-  if (!wireless::offer() || !online) { next = now; errors = 0; return; }
-  if (paused || int32_t(now - next) < 0) return;
+  if (!wireless::offer() || !online || paused || !schedule.due(now)) return;
   listener = Listener::Waiting;
   if (xTaskCreate(listen, "charm-wait", 16384, nullptr, 1, nullptr) != pdPASS)
     listener = Listener::Error;
@@ -134,6 +133,7 @@ void fetch(void*) {
       int length = esp_http_client_fetch_headers(c);
       if (length >= 0) code = esp_http_client_get_status_code(c);
       if (code == 200 || code == 204 || code == 304) {
+        r.contacted = true;
         r.install = response.install;
         r.remaining = response.remaining;
       }
@@ -191,7 +191,7 @@ void poll(uint32_t now, bool online, bool pause, bool home) {
   (void)home;
 #endif
   if (!replies) return;
-  Result r;
+  Result r = {};
   if (busy && xQueueReceive(replies, &r, 0) == pdTRUE) {
     lastStatus = r.state;
     if (r.data) { free(current.data); current = r; }
@@ -222,7 +222,7 @@ void poll(uint32_t now, bool online, bool pause, bool home) {
       if (strcmp(reportState, wireless::contact(home))) nextCheck = now;
     }
   }
-  updateListener(now, online, pause || busy || int32_t(now - nextCheck) >= 0);
+  updateListener(now, online, pause || busy || int32_t(now - nextCheck) >= 0, r.contacted);
 #endif
   if (online && !wasOnline) { nextCheck = now; failures = 0; }
   wasOnline = online;
