@@ -82,6 +82,8 @@
 "dotOpen" = "ChatGPT öffnen";
 "dotCopy" = "Anfrage kopieren";
 "dotCopied" = "Kopiert";
+"resultPending" = "Antwort steht aus. Du kannst zur Uhr zurückkehren.";
+"resultUnknown" = "Ergebnis unklar. Bitte Dot um eine Statusprüfung, ohne den Vorgang zu wiederholen.";
 "dotPrompt" = "Abonniere charm.connection_check von Dot charm. Falls message enthalten ist, ist das meine transkribierte Sprache. Bearbeite meine Anfrage wie gewohnt. Antworte einmal mit reply_to_charm, derselben request_id und einer kurzen answer. Nutze für spätere Meldungen send_message_to_charm mit derselben request_id. Fehlt message, bestätige einmal mit confirm_charm_connection, derselben request_id und accept_messages=true. Bei include_pet hänge nur das verifizierte Originalbild des Pet dieses Dots privat an. Bei bestätigtem Standardbild antworte mit standard. Im Zweifel antworte mit unavailable.";
 "dotBadID" = "Füge die ID mit dem Präfix tunnel_ ein.";
 "dotBadKey" = "Füge den Tunnelschlüssel ein, der mit sk- beginnt.";

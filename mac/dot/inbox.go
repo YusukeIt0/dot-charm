@@ -23,7 +23,7 @@ var messageID = regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 func sendCatalog() object {
 	return object{"name": sendTool,
-		"description": "Send a permitted follow-up or an independent message to the paired watch. For a follow-up after reply_to_charm include that question's request_id. Only for an independent message use connection_id from the current successful connection check instead. Never replace a rejected answer with a new message. Respect sharing permissions and the intended destination. No commands, credentials or duplicate notifications. Generate a fresh lowercase UUID message_id per message. Retry only with identical fields. Acceptance means queued on the Mac.",
+		"description": "Send a permitted follow-up or an independent message to the paired watch. For a follow-up within 30 minutes of reply_to_charm include that question's request_id. Only for an independent message use connection_id from the current successful connection check instead. Never replace a rejected answer with a new message. Respect sharing permissions and the intended destination. No commands, credentials or duplicate notifications. Generate a fresh lowercase UUID message_id per message. Retry only with identical fields. Acceptance means queued on the Mac.",
 		"inputSchema": schema(object{
 			"message_id":    object{"type": "string", "format": "uuid"},
 			"request_id":    object{"type": "string", "minLength": 1},
@@ -52,8 +52,9 @@ func decodeMessage(raw json.RawMessage) (outbound, bool) {
 }
 
 type origin struct {
-	text  string
-	until time.Time
+	awaitingFirst bool
+	text          string
+	until         time.Time
 }
 type delivery struct {
 	token string
@@ -103,20 +104,27 @@ func (i *inbox) pop() {
 	i.queue = i.queue[1:]
 }
 
-func (i *inbox) remember(q *question, now time.Time) {
+func (i *inbox) remember(q *question, now time.Time, awaitingFirst bool) bool {
 	if i.origins == nil {
 		i.origins = make(map[string]origin)
 	}
 	if len(i.origins) >= maxReceipts {
 		var oldest string
 		for id, o := range i.origins {
+			if o.awaitingFirst {
+				continue
+			}
 			if oldest == "" || o.until.Before(i.origins[oldest].until) {
 				oldest = id
 			}
 		}
+		if oldest == "" {
+			return false
+		}
 		delete(i.origins, oldest)
 	}
-	i.origins[q.id] = origin{q.text, now.Add(6 * time.Minute)}
+	i.origins[q.id] = origin{awaitingFirst: awaitingFirst, text: q.text, until: now.Add(inboxTTL)}
+	return true
 }
 
 func (b *bridge) send(m outbound) error {
@@ -142,30 +150,37 @@ func (b *bridge) send(m outbound) error {
 			return rejected
 		}
 		var question string
-		var parent [16]byte
 		if m.Request != "" {
 			o, ok := i.origins[m.Request]
-			if !ok {
+			if !ok || o.awaitingFirst {
 				return rejected
 			}
 			question = o.text
-			tag := sha256.Sum256([]byte(m.Request))
-			copy(parent[:], tag[:16])
 		} else if m.Connection != i.connection {
 			return rejected
 		}
 		if i.seen == nil {
 			i.seen = make(map[string]receipt)
 		}
-		// A new admission after the retry window must not match a stale ACK.
-		key := sha256.Sum256([]byte(randomID()))
-		token := hex.EncodeToString(key[:16])
 		until := b.now().Add(inboxTTL)
-		i.queue = append(i.queue, delivery{token, token + hex.EncodeToString(parent[:]) + question + "\x00" + m.Text, until})
+		i.enqueue(m.Request, question, m.Text, until)
 		i.seen[m.ID] = receipt{sum, until}
-		i.wake()
 		return nil
 	})
+}
+
+// The bridge lock covers admission, token creation and the state transition.
+func (i *inbox) enqueue(request, question, text string, until time.Time) {
+	var parent [16]byte
+	if request != "" {
+		tag := sha256.Sum256([]byte(request))
+		copy(parent[:], tag[:16])
+	}
+	// A new admission must never match a stale ACK.
+	key := sha256.Sum256([]byte(randomID()))
+	token := hex.EncodeToString(key[:16])
+	i.queue = append(i.queue, delivery{token, token + hex.EncodeToString(parent[:]) + question + "\x00" + text, until})
+	i.wake()
 }
 
 // The private relay supplies the verified watch certificate fingerprint.

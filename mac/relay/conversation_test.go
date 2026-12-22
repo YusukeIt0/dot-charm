@@ -125,9 +125,36 @@ func watchDialogue(t *testing.T, compact bool) {
 	if calls.Load() != 1 {
 		t.Fatal("duplicate")
 	}
+	// Retire A after a completed turn. A retry must not trigger fresh
+	// recognition or replace B, even if the connection was interrupted.
 	s.setCapabilities(1)
 	s.setCapabilities(3)
 	wait(404, "")
+	if n, _ := request("PUT", id, 32000, true); n != http.StatusConflict {
+		t.Fatal("retired upload was replayed")
+	}
+	if err := ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := request("PUT", other, 32000, true); n != 202 {
+		t.Fatal("new turn rejected")
+	}
+	for range 150 {
+		if n, _ := request("GET", other, 0, true); n == 503 {
+			break
+		}
+		time.Sleep(4 * time.Millisecond)
+	}
+	if n, _ := request("GET", other, 0, true); n != 503 {
+		t.Fatal("missing interrupted turn")
+	}
+	if n, _ := request("PUT", id, 32000, true); n != http.StatusConflict {
+		t.Fatal("replayed A after B")
+	}
+	if n, _ := request("GET", other, 0, true); n != 503 || calls.Load() != 1 {
+		t.Fatal("replay affected B")
+	}
+	s.setCapabilities(1)
 }
 
 // Use the same server settings and client authentication as the paired watch.

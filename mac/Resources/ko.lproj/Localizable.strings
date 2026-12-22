@@ -82,6 +82,8 @@
 "dotOpen" = "ChatGPT 열기";
 "dotCopy" = "요청 복사";
 "dotCopied" = "복사됨";
+"resultPending" = "답변을 기다리는 중입니다. 시계로 돌아가도 됩니다.";
+"resultUnknown" = "결과를 확인하지 못했습니다. 다시 실행하지 말고 Dot에게 상태를 물어보세요.";
 "dotPrompt" = "Dot charm의 charm.connection_check를 구독해 주세요. message가 있으면 제 음성의 텍스트입니다. 평소처럼 요청을 처리해 주세요. 같은 request_id와 짧은 answer로 reply_to_charm을 한 번 호출하세요. 후속 소식은 같은 request_id로 send_message_to_charm을 사용하세요. message가 없으면 같은 request_id와 accept_messages=true로 confirm_charm_connection을 한 번 호출하세요. include_pet이면 이 Dot의 Pet으로 확인된 원본만 비공개로 첨부하고 기본 아바타가 확인되면 standard, 확인할 수 없으면 unavailable을 반환하세요.";
 "dotBadID" = "tunnel_로 시작하는 ID를 붙여넣으세요.";
 "dotBadKey" = "sk-로 시작하는 터널용 키를 붙여넣으세요.";

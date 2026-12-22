@@ -90,7 +90,7 @@ func TestFollowUpWhileAnotherQuestionPending(t *testing.T) {
 	if err != nil || bytes.Contains(raw, []byte("independent")) || bytes.Contains(raw, []byte("progress")) {
 		t.Fatal("persisted content")
 	}
-	f.nowAt = f.nowAt.Add(7 * time.Minute)
+	f.nowAt = f.nowAt.Add(inboxTTL)
 	m.ID = message(3)
 	if f.send(m) == nil {
 		t.Fatal("expired origin")

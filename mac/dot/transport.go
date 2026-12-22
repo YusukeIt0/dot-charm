@@ -21,6 +21,7 @@ import (
 )
 
 var rejected = errors.New("request rejected")
+var uncertain = errors.New("no acknowledgement")
 var gone = errors.New("subscription revoked")
 
 // This private diagnostic accepts only the service's own hosts. No
@@ -195,6 +196,12 @@ func sign(key []byte, id, stamp string, body []byte) string {
 }
 
 func (b *bridge) post(s *subscription, id string, data any, challenge string) error {
+	return b.deliver(s, id, data, challenge, 3)
+}
+
+// A callback can be lost after a spoken request has already started work.
+// Only retry setup events. Never dispatch the same voice action a second time.
+func (b *bridge) deliver(s *subscription, id string, data any, challenge string, attempts int) error {
 	if !destination(s.URL, false) || len(s.Key) < 24 || len(s.Key) > 64 {
 		return rejected
 	}
@@ -202,7 +209,7 @@ func (b *bridge) post(s *subscription, id string, data any, challenge string) er
 	if e != nil {
 		return rejected
 	}
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := 0; attempt < attempts; attempt++ {
 		if attempt > 0 {
 			time.Sleep(time.Duration(1<<(attempt-1)) * time.Second)
 		}
@@ -251,6 +258,9 @@ func (b *bridge) post(s *subscription, id string, data any, challenge string) er
 		if challenge != "" || (code < 500 && code != 429 && code != 408) {
 			return rejected
 		}
+	}
+	if attempts == 1 {
+		return uncertain
 	}
 	return rejected
 }
