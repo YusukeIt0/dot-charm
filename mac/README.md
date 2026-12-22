@@ -125,7 +125,7 @@ While the paired watch can send speech, the helper keeps the verified model in m
 
 The watch opens a mutual TLS connection during microphone warm-up. When the paired Mac advertises `rice16-stream-v1` on HEAD, the watch sends completed 20 ms blocks in batches during recording. Even cancelled audio can reach this Mac. The Mac keeps it in memory and waits for release before transcribing or contacting Dot. Release ends the chunked PUT with the exact block count in the `X-Charm-Send` trailer. Cancellation closes the request without that trailer. Incomplete, invalid and overlong recordings are discarded.
 
-If the connection is late or streaming is unavailable, release sends one complete lossless `rice16-v1` or PCM recording. Both paths restore the same 16 kHz samples. Once writing audio starts, only the GET for that turn can be retried.
+If the connection is late, streaming is unavailable or a batch fails before the commit trailer, release sends one complete lossless `rice16-v1` or PCM recording. Both paths restore the same 16 kHz samples. Never send the recording again after attempting the trailer or starting a complete upload. Only the GET for that turn can be retried.
 
 To compare builds on hardware, use the same short question, connection, watch and warm Mac. Record `audio_ms`, `upload_bytes` and `voice_display_ms` with the successful turn counter. For streaming, `early_bytes` counts payload written before release and `uploaded_ms` measures time from release through the final trailer. For complete uploads, subtract `ready_ms` from `uploaded_ms` for the write interval. Compare recordings of the same duration. Do not log audio or conversation contents.
 

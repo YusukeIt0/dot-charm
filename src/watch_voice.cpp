@@ -169,7 +169,7 @@ bool overlap(esp_http_client_handle_t& c, watchnet::Headers& headers, Recording&
 
   headers.phase = "upload";
   VoiceChunk frame;
-  bool decided = false;
+  bool decided = false, trailerAttempted = false;
   size_t sent = 0, bytes = 0, early = 0;
   while (true) {
     if (!decided) decided = xQueueReceive(decision, &d, 0) == pdTRUE;
@@ -177,7 +177,8 @@ bool overlap(esp_http_client_handle_t& c, watchnet::Headers& headers, Recording&
     const auto left = take.available.load() - sent;
     if (decided && !left) {
       const auto n = frame.commit(sent);
-      if (n && writeAll(c, frame.bytes, n)) {
+      trailerAttempted = n != 0;
+      if (trailerAttempted && writeAll(c, frame.bytes, n)) {
         uploadedMs = millis() - d.released;
         uploaded = true;
       }
@@ -203,10 +204,12 @@ bool overlap(esp_http_client_handle_t& c, watchnet::Headers& headers, Recording&
     esp_http_client_delete_header(c, "Trailer");
   }
   if (!decided) xQueueReceive(decision, &d, portMAX_DELAY);
-  if (d.send) bodyBytes = bytes;
+  if (d.send && trailerAttempted) bodyBytes = bytes;
   if (Serial) Serial.printf("charm: net=stream early_bytes=%u committed=%u cancelled=%u\n",
                             unsigned(early), unsigned(uploaded), unsigned(!d.send));
-  return true; // Never replay a started body.
+  // A failed batch cannot have committed anything. Keep the original
+  // recording for a single complete upload on release, on a fresh socket.
+  return !sendWhole(d.send, trailerAttempted);
 }
 
 void transfer(void* arg) {

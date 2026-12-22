@@ -25,6 +25,11 @@ inline State startError(bool online, bool paired) {
   return paired ? Idle : Unpaired;
 }
 inline State sendError(int code) { return code == 422 ? NoSpeech : Unavailable; }
+// A stream without a trailer can never start a turn. Once a trailer
+// write was attempted its outcome is uncertain and only GET is safe.
+inline bool sendWhole(bool released, bool trailerAttempted) {
+  return released && !trailerAttempted;
+}
 inline State microphoneState(uint32_t elapsed, bool primed, bool dropped) {
   if (dropped || (!primed && elapsed >= 3000)) return Microphone;
   return primed && elapsed >= 1000 ? Idle : Preparing;

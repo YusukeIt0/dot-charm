@@ -226,6 +226,26 @@ func voiceRoundTrip(t *testing.T, stream bool) {
 	}
 	request("HEAD", "", nil, 204, "", false)
 	request("GET", "", nil, 404, "", true)
+	if !stream {
+		// Lose the connection after a complete batch but before the trailer.
+		// No question exists yet. Release can submit the original recording.
+		r, w := io.Pipe()
+		req, err := http.NewRequest("PUT", path, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", streamType)
+		req.Trailer = http.Header{sendTrailer: nil}
+		go func() {
+			w.Write(silencePacket(10)[2:])
+			w.CloseWithError(io.ErrUnexpectedEOF)
+		}()
+		if res, err := client.Do(req); err == nil {
+			res.Body.Close()
+			t.Fatal("expected transfer failure")
+		}
+		request("GET", "", nil, 404, "", false)
+	}
 	request("PUT", "transcript", bytes.Repeat([]byte{'q'}, 6400), 202, "q", true)
 	time.AfterFunc(100*time.Millisecond, func() { reply <- struct{}{} })
 	request("GET", "reply", nil, 200, "q\x00answer", true)
