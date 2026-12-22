@@ -75,7 +75,7 @@ struct Check {
             keys.formUnion(["idIntro", "keyIntro", "pluginIntro", "ownID", "ownKey"])
             keys.formUnion(["pasteID", "pasteKey", "chooseAccess"])
             keys.formUnion(DotStatus.allCases.map(\.rawValue))
-            keys.formUnion(["dotAdded", "dotOpen", "dotCopy", "dotCopied", "dotPrompt"])
+            keys.formUnion(["resultPending", "resultUnknown", "dotAdded", "dotOpen", "dotCopy", "dotCopied", "dotPrompt"])
             keys.formUnion(["dotCopyOpen", "dotRecopy", "dotCopyError"])
             keys.formUnion(["watchWiFiTitle", "watchWiFiGuide", "petWaiting", "petDone"])
             precondition(labels["petWaiting"]!.contains("Wi-Fi") && labels["petWaiting"]!.contains("Pet"))

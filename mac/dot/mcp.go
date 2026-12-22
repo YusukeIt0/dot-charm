@@ -29,7 +29,7 @@ func catalog() object {
 
 func event() object {
 	return object{"name": eventName,
-		"description": "A connection check or a spoken request from the paired watch. With message, use reply_to_charm. Otherwise use confirm_charm_connection.",
+		"description": "A connection check or a spoken request from the paired watch. With message, use reply_to_charm. Preserve required approvals. After an interruption check status without repeating the action. Otherwise use confirm_charm_connection.",
 		"delivery":    []string{"webhook"}, "inputSchema": schema(object{}),
 		"payloadSchema": schema(object{"message": object{"type": "string"}, "request_id": object{"type": "string"}, "include_pet": object{"type": "boolean"}}, "request_id", "include_pet")}
 }
@@ -98,7 +98,7 @@ func (b *bridge) dispatch(req request) (object, int) {
 			failed := dec.Decode(&a) != nil || b.respond(a) != nil
 			msg := "Answer accepted by the Mac."
 			if failed {
-				msg = "No matching question or invalid answer."
+				msg = "Answer rejected. Check the request, answer and active watch. Do not repeat the action or send as an independent message."
 			}
 			return object{"isError": failed, "content": []object{{"type": "text", "text": msg}}}, 0
 		}

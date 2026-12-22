@@ -82,6 +82,8 @@
 "dotOpen" = "ChatGPTを開く";
 "dotCopy" = "依頼文をコピー";
 "dotCopied" = "コピーしました";
+"resultPending" = "返答待ちです。時計に戻れます。";
+"resultUnknown" = "結果は未確認です。やり直さず、状況を聞いてください。";
 "dotPrompt" = "Dot charm の charm.connection_check を購読して。message があれば私の音声の文字起こしです。いつも通り対応して。同じ request_id と短い回答 answer を reply_to_charm で一度だけ返して。続報は同じ request_id で send_message_to_charm を使って。message がない接続確認は同じ request_id と accept_messages=true を使い confirm_charm_connection で一度だけ返信して。include_pet が有効なら、このDotのPetと確認できた元画像だけ非公開で添付して。標準に戻したと確認できたら standard、確認できなければ unavailable で返して。";
 "dotBadID" = "tunnel_ で始まるIDを貼り付けてください。";
 "dotBadKey" = "sk- で始まるトンネル用のキーを貼り付けてください。";

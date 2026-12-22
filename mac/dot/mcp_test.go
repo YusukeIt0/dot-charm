@@ -33,6 +33,7 @@ type receiver struct {
 	badEcho                                bool
 	code, verifications, events, downloads int
 	requestID                              string
+	voice                                  string
 	sheet                                  []byte
 	dual, withPet                          bool
 }
@@ -82,7 +83,11 @@ func (f *receiver) receive(r *http.Request) (*http.Response, error) {
 		return reply(200, echo)
 	}
 	f.events++
-	if v.Name != eventName || v.EventID != id || (len(v.Data) != 2 && (len(v.Data) != 3 || v.Data["message"] != "Test question")) || v.Data["include_pet"] == nil {
+	voice := f.voice
+	if voice == "" {
+		voice = "Test question"
+	}
+	if v.Name != eventName || v.EventID != id || (len(v.Data) != 2 && (len(v.Data) != 3 || v.Data["message"] != voice)) || v.Data["include_pet"] == nil {
 		f.t.Fatal("wrong event")
 	}
 	f.withPet, _ = v.Data["include_pet"].(bool)

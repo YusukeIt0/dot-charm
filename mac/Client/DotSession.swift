@@ -135,6 +135,10 @@ final class DotSession: ObservableObject {
             let inbox = Pipe(), output = Pipe()
             helper.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/charm-dot")
             helper.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin", "TMPDIR": NSTemporaryDirectory()]
+            helper.environment?["CHARM_RESULT_PENDING"] = MacLanguage.bundle.localizedString(
+                forKey: "resultPending", value: nil, table: nil)
+            helper.environment?["CHARM_RESULT_UNKNOWN"] = MacLanguage.bundle.localizedString(
+                forKey: "resultUnknown", value: nil, table: nil)
             helper.standardInput = inbox
             helper.standardOutput = output
             helper.standardError = FileHandle.nullDevice

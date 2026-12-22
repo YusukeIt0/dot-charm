@@ -82,6 +82,8 @@
 "dotOpen" = "打开 ChatGPT";
 "dotCopy" = "复制请求";
 "dotCopied" = "已复制";
+"resultPending" = "正在等待回复。可以返回时钟。";
+"resultUnknown" = "结果尚未确认。请让 Dot 查询进度，别重复操作。";
 "dotPrompt" = "请订阅 Dot charm 的 charm.connection_check。如果有 message，这是我的语音转写。请像平常一样处理我的请求。用同一个 request_id 和简短的 answer 调用一次 reply_to_charm。后续消息请用同一个 request_id 调用 send_message_to_charm。没有 message 时，使用同一个 request_id 和 accept_messages=true 调用一次 confirm_charm_connection。若启用 include_pet，请仅私下附上已核实的此 Dot 的 Pet 原图，确认是默认头像时返回 standard，无法确认时返回 unavailable。";
 "dotBadID" = "请粘贴以 tunnel_ 开头的 ID。";
 "dotBadKey" = "请粘贴以 sk- 开头的隧道密钥。";

@@ -22,6 +22,9 @@ type speech struct {
 	enabled    bool
 	generation uint64
 	recognize  recognizeFunc
+	// Keep only opaque IDs once the active result is replaced. Otherwise
+	// a late retry of A after B would dispatch A again.
+	admitted map[string]time.Time
 }
 
 type exchange struct {
@@ -118,8 +121,22 @@ func (s *speech) submit(id string, generation uint64, source images, pcm []byte)
 			clear(pcm)
 			return 409
 		}
-		s.discardLocked()
 	}
+	now := time.Now()
+	for key, until := range s.admitted {
+		if !now.Before(until) {
+			delete(s.admitted, key)
+		}
+	}
+	if _, seen := s.admitted[id]; seen || len(s.admitted) >= 512 {
+		clear(pcm)
+		return http.StatusConflict
+	}
+	if s.admitted == nil {
+		s.admitted = make(map[string]time.Time)
+	}
+	s.admitted[id] = now.Add(30 * time.Minute)
+	s.discardLocked()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	job := &exchange{id: id, code: 202, cancel: cancel, changed: make(chan struct{})}
 	s.current = job

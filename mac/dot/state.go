@@ -111,8 +111,7 @@ func (b *bridge) update(change func(*state) error) error {
 	}
 	b.chat.inbox.prune(b.now())
 	if q := b.chat.pending; q != nil && !b.now().Before(q.until) {
-		close(q.result)
-		b.chat.pending = nil
+		b.chat.handoff(q, b.now(), false)
 	}
 	before, _ := json.Marshal(s)
 	pending := s.Probe != nil && s.Probe.Result == ""
