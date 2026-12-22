@@ -29,7 +29,7 @@ func catalog() object {
 
 func event() object {
 	return object{"name": eventName,
-		"description": "A connection check or a spoken question from the paired watch. With message, use reply_to_charm. Otherwise use confirm_charm_connection.",
+		"description": "A connection check or a spoken request from the paired watch. With message, use reply_to_charm. Otherwise use confirm_charm_connection.",
 		"delivery":    []string{"webhook"}, "inputSchema": schema(object{}),
 		"payloadSchema": schema(object{"message": object{"type": "string"}, "request_id": object{"type": "string"}, "include_pet": object{"type": "boolean"}}, "request_id", "include_pet")}
 }
