@@ -32,6 +32,7 @@ type answer struct {
 // accesses are under the same lock as the corresponding subscription.
 type conversation struct {
 	inbox   inbox
+	check   *destinationCheck
 	session string
 	pending *question
 }

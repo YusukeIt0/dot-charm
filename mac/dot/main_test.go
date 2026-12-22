@@ -77,8 +77,8 @@ func TestEmbeddedTunnel(t *testing.T) {
 	files := mock.CommandResponse{
 		Command: mock.NewCommand("tools", json.RawMessage(`{"jsonrpc":"2.0","id":"t1","method":"tools/list","params":{}}`), nil),
 		ExpectedResponses: []mock.ExpectedResponse{{RequestID: "tools", Assert: func(tb testing.TB, r mock.ReceivedResponse) {
-			if r.ResponseCode != 200 || !strings.Contains(string(r.JSONResponse), "openai/fileParams") || !strings.Contains(string(r.JSONResponse), "profile_pet_id") {
-				tb.Error("file parameter missing from embedded tunnel")
+			if r.ResponseCode != 200 || !strings.Contains(string(r.JSONResponse), recheckTool) || !strings.Contains(string(r.JSONResponse), "openai/fileParams") || !strings.Contains(string(r.JSONResponse), "profile_pet_id") {
+				tb.Error("tool or file parameter missing from embedded tunnel")
 			}
 		}}},
 	}

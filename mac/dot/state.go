@@ -292,11 +292,21 @@ type reply struct {
 	} `json:"sheet"`
 }
 
-func (b *bridge) confirm(r reply) error {
+func (b *bridge) confirm(r reply) (string, error) {
 	if handled, err := b.refreshReply(r); handled {
-		return err
+		return "", err
 	}
-	return b.update(func(s *state) error {
+	var connection string
+	err := b.update(func(s *state) error {
+		if check := b.chat.check; check != nil && check.id != "" && check.id == r.RequestID {
+			if !b.now().Before(check.until) || !r.Messages || r.Result != "ok" || r.Sheet != nil || r.ProfilePetID != "" || r.SheetPetID != "" {
+				return rejected
+			}
+			check.id = ""
+			check.until = b.now().Add(30 * time.Second)
+			connection = b.chat.inbox.connection
+			return nil
+		}
 		p := s.Probe
 		if p == nil || p.Challenge == "" || p.Challenge != r.RequestID || p.Result != "" {
 			return rejected
@@ -314,6 +324,13 @@ func (b *bridge) confirm(r reply) error {
 		p.Result = r.Result
 		p.Messages = r.Messages
 		p.Challenge = ""
+		if r.Messages {
+			connection = r.RequestID
+		}
 		return nil
 	})
+	if err != nil {
+		return "", err
+	}
+	return connection, nil
 }

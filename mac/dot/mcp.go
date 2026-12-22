@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"sync"
 )
 
 const confirmTool = "confirm_charm_connection"
@@ -41,7 +42,7 @@ type request struct {
 	Params  json.RawMessage
 }
 
-func (b *bridge) dispatch(req request) (object, int) {
+func (b *bridge) dispatch(req request, callbacks *sync.WaitGroup) (object, int) {
 	switch req.Method {
 	case "initialize":
 		var p struct{ ProtocolVersion string }
@@ -58,7 +59,7 @@ func (b *bridge) dispatch(req request) (object, int) {
 	case "ping":
 		return object{}, 0
 	case "tools/list":
-		return object{"tools": []object{catalog(), answerCatalog(), sendCatalog()}}, 0
+		return object{"tools": []object{catalog(), answerCatalog(), sendCatalog(), recheckCatalog()}}, 0
 	case "events/list":
 		return object{"events": []object{event()}}, 0
 	case "events/subscribe", "events/unsubscribe":
@@ -81,6 +82,14 @@ func (b *bridge) dispatch(req request) (object, int) {
 		}
 		if json.Unmarshal(req.Params, &call) != nil {
 			return nil, -32602
+		}
+		if call.Name == recheckTool {
+			failed := b.requestDestination(call.Arguments, callbacks) != nil
+			msg := "Check queued on the Mac. Wait for the subscribed conversation to confirm it. No message was sent to the watch."
+			if failed {
+				msg = "Check unavailable or already requested. Do not repeat, change the destination or send an unconfirmed message."
+			}
+			return object{"isError": failed, "content": []object{{"type": "text", "text": msg}}}, 0
 		}
 		if call.Name == sendTool {
 			m, ok := decodeMessage(call.Arguments)
@@ -108,14 +117,15 @@ func (b *bridge) dispatch(req request) (object, int) {
 		var r reply
 		dec := json.NewDecoder(bytes.NewReader(call.Arguments))
 		dec.DisallowUnknownFields()
-		failed := dec.Decode(&r) != nil || b.confirm(r) != nil
+		var connection string
+		err := dec.Decode(&r)
+		if err == nil {
+			connection, err = b.confirm(r)
+		}
+		failed := err != nil
 		msg := "Reply received by the Mac."
-		if !failed && r.Messages {
-			b.mu.Lock()
-			if b.chat.inbox.connection == r.RequestID && b.chat.session != "" {
-				msg += " Use connection_id " + r.RequestID + " only for independent messages authorized for this watch via send_message_to_charm."
-			}
-			b.mu.Unlock()
+		if !failed && connection != "" {
+			msg += " Use connection_id " + connection + " only for independent messages authorized for this watch via send_message_to_charm."
 		}
 		if failed {
 			msg = "No matching check or unsupported reply. No watch changes."
@@ -130,6 +140,8 @@ func (b *bridge) serve(in io.Reader, out io.Writer) error {
 	scanner := bufio.NewScanner(in)
 	scanner.Buffer(make([]byte, 4096), 64<<10)
 	enc := json.NewEncoder(out)
+	var callbacks sync.WaitGroup
+	defer callbacks.Wait()
 	for scanner.Scan() {
 		var req request
 		var result object
@@ -143,7 +155,7 @@ func (b *bridge) serve(in io.Reader, out io.Writer) error {
 			req.ID = nil
 			code = -32600
 		} else {
-			result, code = b.dispatch(req)
+			result, code = b.dispatch(req, &callbacks)
 		}
 		res := object{"jsonrpc": "2.0", "id": req.ID}
 		if code == 0 {

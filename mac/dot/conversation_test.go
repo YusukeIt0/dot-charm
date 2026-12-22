@@ -72,7 +72,7 @@ func TestConcurrentRepliesAcceptOneAnswer(t *testing.T) {
 	f := fake(t)
 	f.subscribe()
 	f.expect("check-pet", "awaiting_reply")
-	if f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}) != nil {
+	if _, err := f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}); err != nil {
 		t.Fatal("confirmation")
 	}
 	q, err := f.ask(f.chat.session, "Test question")
@@ -113,7 +113,7 @@ func TestSpokenRoundTrip(t *testing.T) {
 	f.now = time.Now
 	f.subscribe()
 	f.expect("check-pet", "awaiting_reply")
-	if f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}) != nil {
+	if _, err := f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}); err != nil {
 		t.Fatal("confirmation")
 	}
 	read, write := net.Pipe()
@@ -159,7 +159,7 @@ func TestConfirmedVoiceWithoutPet(t *testing.T) {
 		}
 	}
 	advance()
-	if f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}) != nil {
+	if _, err := f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}); err != nil {
 		t.Fatal("confirmation")
 	}
 	advance()

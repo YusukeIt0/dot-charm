@@ -89,7 +89,7 @@ func TestRefreshPet(t *testing.T) {
 	if f.refreshPet() == nil {
 		t.Fatal("refresh before connection")
 	}
-	if f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}) != nil {
+	if _, err := f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}); err != nil {
 		t.Fatal("connect")
 	}
 	advance("confirmed")
@@ -159,7 +159,7 @@ func TestRefreshPet(t *testing.T) {
 		case "unavailable":
 			f.answer(f.requestID, "unavailable", false, true)
 		case "mismatch":
-			if f.confirm(reply{RequestID: f.requestID, Result: "pet", ProfilePetID: "first", SheetPetID: "other"}) == nil {
+			if _, err := f.confirm(reply{RequestID: f.requestID, Result: "pet", ProfilePetID: "first", SheetPetID: "other"}); err == nil {
 				t.Fatal("foreign")
 			}
 		case "invalid":

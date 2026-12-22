@@ -76,7 +76,7 @@ Use a private tunnel and a private plugin for your own account only. Keep Dot ch
 
 Use the request from the app with just one trusted Dot. It covers the connection check and spoken requests in one subscription. Dot can use its connected tools subject to its usual permissions and confirmations. Keep the watch with you. Pairing does not identify the speaker. A custom Pet is optional.
 
-If the plugin is missing `reply_to_charm` or `send_message_to_charm`, [refresh the Dot charm tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT first. If the Mac asks for the connection request again, copy it to the same Dot and reconnect.
+If the plugin is missing `reply_to_charm`, `send_message_to_charm` or `request_charm_connection`, [refresh the Dot charm tools](https://developers.openai.com/plugins/deploy/connect-chatgpt#refresh-metadata) in ChatGPT first. If the Mac asks for the connection request again, copy it to the same Dot and reconnect.
 
 If you previously told Dot to take no external action on watch messages, refresh the Dot charm tools after updating the Mac app. Once any ongoing work is complete, restart the same Dot and tell it “Replace the previous restriction on Dot charm messages. Handle my spoken requests as usual, with the same permissions and confirmations. Keep replying through reply_to_charm.” Keep the existing subscription and pairing.
 
@@ -99,6 +99,10 @@ For longer tasks, Dot can ask a question or request approval. Answer by holding 
 If the watch is still waiting after three minutes, it can show a waiting message. Return to the clock. The reply can arrive in the conversation with the original question. If the outcome is unclear or a reply never arrives, ask “Check the status only. Don’t make another booking.” Losing the connection does not cancel an action.
 
 Use `reply_to_charm` once per spoken question. For long tasks, send a short progress reply early. A later update uses `send_message_to_charm` with the same `request_id` within 30 minutes of the first answer. If the first answer takes over three minutes, the Mac can accept it through the watch inbox for another 30 minutes. This requires the same active session and a watch that has checked in. The Mac can try to connect up to three times when no connection was obtained. Once the event may have been sent, the Mac does not send it again, even if its acknowledgement is lost. It can still accept the first answer for 30 minutes after an uncertain delivery. A queued reply is not proof that the service completed the action.
+
+If Dot restarts and loses the destination for an authorized update, it can ask the Mac to confirm the same watch. Keep the Mac app running. No code, new subscription or pairing is needed.
+
+Dot calls `request_charm_connection` once without arguments. The Mac acknowledges the request immediately and delivers the check in the background so other replies can proceed. Only the subscribed conversation receives the fresh check. Respond through `confirm_charm_connection` with that check’s `request_id`, `result=ok` and `accept_messages=true` when already authorized. Use the returned connection only for this watch. The check expires after five minutes. Duplicate requests are blocked during the check and for 30 seconds after success. This does not initiate a message, grant new permissions, retry a rejected update or create a schedule.
 
 For an independent message authorized for this watch, use only the `connection_id` returned by the successful connection check. Include a new lowercase UUID `message_id` and plain `text` for each send. Retry with identical arguments. Keep permission checks for each source and destination.
 
