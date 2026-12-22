@@ -34,6 +34,15 @@ int main() {
   p.back() = 2;
   std::memcpy(&b, &p[p.size()-4], 4);
   assert(!route.avoid(b, t));
+  Route rotated = route;
+  rotated.connected(b, t + 1000u);
+  assert(rotated.avoid(a, t + 599999u));
+  assert(!rotated.avoid(a, t + 600000u));
+  rotated.connected(b, t + 600000u);
+  assert(!rotated.failed);
+  rotated = route;
+  rotated.connected(a, t + 1000u);
+  assert(!rotated.avoid(a, t + 1001u));
   for (size_t n = 0; n < p.size(); ++n) assert(!q.answer(p.data(), n, route, t));
   for (size_t at : {0, 2, 3, 5, 12, 24}) {
     Packet bad(p);
@@ -52,6 +61,8 @@ int main() {
   }
   assert(!route.cached(t));
   assert(q.answer(p.data(), p.size(), route, t));
+  route.connected(b, t + 500u);
+  assert(route.avoid(a, t + 500u));
   assert(route.cached(t + 29999u) == b);
   assert(!route.cached(t + 30000u));
   p[p.size()-8] = 255;

@@ -95,7 +95,7 @@ esp_err_t openPaired(esp_http_client_handle_t c, int length, Headers& headers, u
   const bool expired = routeTimedOut(result == ESP_ERR_HTTP_CONNECT, headers.certificateError,
                                      now - attempt.resolvedAt, timeout);
   if (expired) attempt.route.timeout(attempt.address, now);
-  else if (result == ESP_OK && !attempt.alternate) attempt.route = Route{};
+  else if (result == ESP_OK) attempt.route.connected(attempt.address, now);
   if (expired || result == ESP_OK) {
     portENTER_CRITICAL(&lock);
     if (revision == attempt.version) {

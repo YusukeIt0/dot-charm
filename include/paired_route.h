@@ -24,6 +24,11 @@ struct Route {
     since = now;
     alternate = lifetime = 0;
   }
+  void connected(uint32_t address, uint32_t now) {
+    // The SDK may select a different address without our intervention.
+    // Its success says nothing about the previously timed-out endpoint.
+    if (address == failed || !avoid(failed, now)) *this = Route{};
+  }
 };
 
 // Ask the network's resolver for another direct A record only when the
