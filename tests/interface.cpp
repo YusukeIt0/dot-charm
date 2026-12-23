@@ -47,15 +47,47 @@ static void paging() {
     ui.turnPage(1, 7);
     assert(ui.listPage == 0);
   }
-  for (Screen screen : {Screen::Conversation, Screen::Password, Screen::Clock, Screen::Size}) {
+  for (Screen screen : {Screen::Conversation, Screen::Password, Screen::Clock, Screen::Size,
+                        Screen::Display, Screen::AutoOff}) {
     ui.screen = screen;
     ui.turnPage(1, 7);
     assert(ui.listPage == 0 && ui.page == 0 && ui.settingsPage == 1);
   }
 }
 
+static void displayMenu() {
+  Interface ui;
+  assert(ui.autoOff == 1);
+  ui.screen = Screen::Settings;
+  ui.tap(233, 226);
+  assert(ui.screen == Screen::Display);
+  for (int y : {133, 175, 233, 248, 306, 383}) {
+    ui.tap(233, y);
+    assert(ui.screen == Screen::Display);
+  }
+  for (int option = 0; option < 4; ++option) {
+    ui.tap(233, 277);
+    assert(ui.screen == Screen::AutoOff);
+    const int y = 149 + option * 65;
+    assert(!ui.navigateOnPress(233, y));
+    ui.tap(233, y + 31);
+    ui.tap(63, y);
+    ui.tap(402, y);
+    assert(ui.screen == Screen::AutoOff && ui.autoOff == (option ? option - 1 : 1));
+    ui.tap(233, y);
+    assert(ui.screen == Screen::Display && ui.autoOff == option);
+    ui.tap(233, 277);
+    ui.tap(233, 409);
+    assert(ui.screen == Screen::Display && ui.autoOff == option);
+    assert(ui.size == 1 && ui.language == 0 && ui.vibration);
+  }
+  ui.tap(233, 409);
+  assert(ui.screen == Screen::Settings && ui.settingsPage == 0);
+}
+
 int main() {
   paging();
+  displayMenu();
   assert(!validClock(-1, -1, -1));
   assert(!validClock(2000, 0, 0));
   assert(!validClock(2026, -1, 0));
@@ -134,8 +166,8 @@ int main() {
   assert(ui.screen == Screen::Settings);
   // A USB-only installation has no Update target in the third slot.
   assert(SettingsMenu::count(0) == 2 && SettingsMenu::count(1) == 3);
-  const Screen targets[][3] = {{Screen::WiFi, Screen::Clock, Screen::Settings},
-                               {Screen::Language, Screen::Size, Screen::Settings}};
+  const Screen targets[][3] = {{Screen::WiFi, Screen::Display, Screen::Settings},
+                               {Screen::Clock, Screen::Language, Screen::Settings}};
   for (int page = 0; page < 2; ++page) {
     assert(ui.settingsPage == page);
     for (int row = 0; row < 3; ++row) {
@@ -176,7 +208,7 @@ int main() {
   assert(ui.vibration && ui.settingsPage == 1);
   // Browsing languages and going back must leave both settings untouched.
   for (int page = 0; page < 3; ++page) {
-    ui.tap(233, 159);
+    ui.tap(233, 226);
     assert(ui.screen == Screen::Language && ui.page == 0);
     for (int step = 0; step < page; ++step) ui.tap(306, 352);
     ui.tap(233, 352);
@@ -185,25 +217,29 @@ int main() {
     assert(ui.screen == Screen::Settings && ui.settingsPage == 1 && ui.language == 0 && ui.size == 1);
   }
   for (int locale = 0; locale < 9; ++locale) {
-    ui.tap(220, 159);
+    ui.tap(220, 226);
     assert(ui.screen == Screen::Language);
     for (int repeat=0; repeat<3; ++repeat) ui.tap(155, 370);
     for (int step=0; step<locale/3; ++step) ui.tap(300, 370);
     ui.tap(220, 155 + (locale % 3) * 66);
     assert(ui.language == locale && ui.screen == Screen::Settings && ui.settingsPage == 1);
   }
+  ui.tap(160, 354);
+  assert(ui.settingsPage == 0 && ui.page == 2);
+  ui.tap(233, 226);
+  assert(ui.screen == Screen::Display);
   for (int size=0; size<3; ++size) {
-    ui.tap(220, 226);
+    ui.tap(220, 204);
     ui.tap(220, 180 + size * 78);
-    assert(ui.size == size && ui.screen == Screen::Settings && ui.settingsPage == 1);
-    ui.tap(233, 226);
+    assert(ui.size == size && ui.screen == Screen::Display && ui.settingsPage == 0);
+    ui.tap(233, 204);
     ui.tap(233, 375);  // Gap between Large and Back.
     assert(ui.screen == Screen::Size && ui.size == size);
     ui.tap(233, 405);
-    assert(ui.screen == Screen::Settings && ui.language == 8 && ui.size == size && ui.settingsPage == 1);
+    assert(ui.screen == Screen::Display && ui.language == 8 && ui.size == size && ui.autoOff == 1);
   }
-  ui.tap(160, 354);
-  assert(ui.settingsPage == 0 && ui.page == 2);
+  ui.tap(233, 409);
+  assert(ui.screen == Screen::Settings && ui.settingsPage == 0);
   ui.tap(210, 159);
   assert(ui.screen == Screen::WiFi);
   ui.tap(230, 386);
@@ -215,7 +251,8 @@ int main() {
   assert(ui.language == 8 && ui.size == 2 && !ui.vibration);
   chord(true, 100);
   assert(ui.settingsPage == 0 && !ui.vibration);
-  ui.tap(233, 226);
+  ui.tap(306, 354);
+  ui.tap(233, 159);
   assert(ui.screen == Screen::Clock);
   chord(false, 20);
   ui.tap(306, 354);

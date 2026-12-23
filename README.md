@@ -14,6 +14,9 @@ The Mac app and a new StopWatch installation use the Mac’s first preferred lan
 
 | Input | Result |
 | --- | --- |
+| Red button, short press | Turn the screen off |
+| Any button while the screen is off | Wake the screen without performing the button’s usual action |
+| Red button, double press | Power off the watch |
 | Yellow button | Return home |
 | Blue button, short press | Switch between the clock and the conversation |
 | Blue button, hold for 350 ms | Prepare the microphone |
@@ -29,25 +32,29 @@ The home screen centers Wi-Fi and battery icons above the local date, weekday, t
 
 Hang the watch from its strap or turn it upright. A steady tilt of about 25° from flat is enough. The screen and touch controls turn together by 180° after about a third of a second. The buttons keep their functions. Laying it flat or on its side keeps the last orientation. Rotation pauses during touch, button presses, microphone use and touch calibration.
 
-Press both buttons together to open settings. Either button can lead by up to 150 ms while the presses overlap. Release both before the next action. Swiping down no longer opens settings.
+Press yellow and blue together to open settings. Either button can lead by up to 150 ms while the presses overlap. Release both before the next action. Swiping down no longer opens settings.
 
 On any screen with page arrows, swipe left for the next page or right for the previous one. The arrows still work. You can start over a row or switch without selecting it. Settings and Language stop at the ends. Wi-Fi, region and city lists wrap around.
 
-The first settings page shows Wi-Fi, Date & time and, on wireless builds, Update. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis. Tap the right arrow to reach Language, Text size and Vibration. The left arrow takes you back. Choosing a language or text size returns you to the same page.
+The first settings page shows Wi-Fi, Display and, on wireless builds, Update. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis. The second page has Date & time, Language and Vibration.
+
+Open **Display** for **Text size** and **Auto-off**. The screen goes dark after one minute without input. Change this to 30 seconds, 3 minutes or **Never**. Red still turns the screen off with **Never** selected. The watch remembers the choice after a restart or update.
+
+When the screen is off, touch is ignored and the watch keeps receiving messages. A new message lights the green indicator without waking the screen. Press any button once to turn the screen back on and clear the light. Release it before using the buttons again. The watch stays on the same screen, including a zoomed picture. It keeps the display on during voice input, sending, waiting for a reply, touch calibration and installation.
 
 The watch vibrates twice when it saves a new message or follow-up. Tap anywhere on the **Vibration** row and lift your finger to switch it off or on. It starts on and remembers your choice across restarts and updates. The mint ring still shows unread messages when vibration is off.
 
-Hold blue alone. Wait for **Listening**, then speak. The mint ring shrinks clockwise from the top to show how much of the 30 seconds remains. Audio can reach the paired Mac while you hold blue. Release to transcribe and send your question to Dot. Press yellow while holding blue to cancel. Cancellation and the 30-second limit discard the recording on both devices without transcription. Tapping the screen never starts recording. The red button retains the device's power controls.
+Hold blue alone. Wait for **Listening**, then speak. The mint ring shrinks clockwise from the top to show how much of the 30 seconds remains. Audio can reach the paired Mac while you hold blue. Release to transcribe and send your question to Dot. Press yellow while holding blue to cancel. Cancellation and the 30-second limit discard the recording on both devices without transcription. Tapping the screen never starts recording.
 
-The green light stays off at rest. It lights steadily while listening and gently pulses while sending and waiting for a reply. It turns off when the turn ends. The watch keeps its own power and download signals.
+While the screen is on, the green light shines steadily while listening and gently pulses while sending and waiting for a reply. It turns off when the turn ends. The watch keeps its own power and download signals.
 
 The Mac runs multilingual Whisper small locally. It sends the transcript to the Dot that accepted your connection. The audio stays between the watch and this Mac. Dot charm does not save audio files. Check the transcript on the watch because speech recognition can make mistakes. Use one question at a time.
 
-The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. In **Language** and **Text size**, tap an option to save it or **Back** to return to Settings without changing the selection. The keyboard, network names and clock share the same local font as the settings and conversation.
+The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. In **Language** and **Text size**, tap an option to save it or **Back** to return without changing the selection. The keyboard, network names and clock share the same local font as the settings and conversation.
 
 ## Conversation history
 
-A steady mint ring around the clock means you have unread messages. Press blue to read them. The ring disappears when you reach the latest message. A follow-up quotes the original question. A new message from Dot appears on its own. Receiving either leaves the microphone and the green light off.
+A steady mint ring around the clock means you have unread messages. Press blue to read them. The ring disappears when you reach the latest message. A follow-up quotes the original question. A new message from Dot appears on its own. Receiving either leaves the microphone off. Waking to the clock clears the green light but keeps the mint ring until you see the latest message.
 
 Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. A new watch starts empty.
 

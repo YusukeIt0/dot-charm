@@ -6,7 +6,7 @@
 namespace charm {
 enum class Screen { Home, Conversation, Settings, Size, Language, WiFi, Level,
                     Password, Connection, Forget, Clock, Region, Cities, Calibrate,
-                    CityMenu, EditDate, EditTime, Update };
+                    CityMenu, EditDate, EditTime, Update, Display, AutoOff };
 
 // Decide once on release, even when a swipe starts on a switch or Back.
 struct PanelTouch {
@@ -45,9 +45,12 @@ struct SettingsMenu {
   static constexpr int count(uint8_t page) { return page ? 3 : 2; }
 #endif
   static constexpr int rowY(int row) { return top + pitch / 2 + row * pitch; }
+  static constexpr int displayRowY(int row) { return 204 + row * 73; }
+  static constexpr int autoOffRowY(int row) { return 149 + row * 65; }
+  static constexpr int displayBackY = 409;
   static Screen target(uint8_t page, int row) {
-    constexpr Screen screens[][3] = {{Screen::WiFi, Screen::Clock, Screen::Update},
-                                     {Screen::Language, Screen::Size, Screen::Settings}};
+    constexpr Screen screens[][3] = {{Screen::WiFi, Screen::Display, Screen::Update},
+                                     {Screen::Clock, Screen::Language, Screen::Settings}};
     return screens[page][row];
   }
   static int rowAt(uint8_t page, int x, int y) {
@@ -75,6 +78,7 @@ struct Interface {
   uint32_t recordingSince = 0;
   uint8_t language = 0;
   uint8_t size = 1;
+  uint8_t autoOff = 1;
   uint8_t page = 0;
   uint8_t settingsPage = 0;
   int listPage = 0;
@@ -164,12 +168,16 @@ struct Interface {
   }
 
   bool settingsBack(int x, int y) const {
-    return y >= settingsBackY - 25 && y <= settingsBackY + 25 && x >= 143 && x <= 323;
+    const int back = screen == Screen::Display || screen == Screen::AutoOff
+                   ? SettingsMenu::displayBackY : settingsBackY;
+    return abs(y - back) <= 25 && x >= 143 && x <= 323;
   }
 
   // Paged screens must wait for release, including their navigation rows.
   bool navigateOnPress(int x, int y) const {
     switch (screen) {
+      case Screen::Display:
+      case Screen::AutoOff:
       case Screen::Size: return settingsBack(x, y);
       case Screen::Connection:
       case Screen::Forget:
@@ -192,13 +200,13 @@ struct Interface {
   }
 
   void tap(int x, int y) {
+    using Menu = SettingsMenu;
     if (buttonHeld) return;
     if (screen == Screen::WiFi && y >= 360) {
       screen = Screen::Settings;
       return;
     }
     if (screen == Screen::Settings) {
-      using Menu = SettingsMenu;
       if (Menu::arrowAt(settingsPage, x, y)) {
         turnPage(settingsPage ? -1 : 1);
         return;
@@ -210,9 +218,26 @@ struct Interface {
       if (screen == Screen::Settings) vibration = !vibration;
       return;
     }
-    if (screen != Screen::Language && screen != Screen::Size) return;
+    if (screen != Screen::Language && screen != Screen::Size &&
+        screen != Screen::Display && screen != Screen::AutoOff) return;
     if (settingsBack(x, y)) {
-      screen = Screen::Settings;
+      screen = (screen == Screen::Size || screen == Screen::AutoOff) ? Screen::Display : Screen::Settings;
+      return;
+    }
+    if (screen == Screen::Display) {
+      if (x < Menu::left || x >= Menu::left + Menu::width) return;
+      if (abs(y - Menu::displayRowY(0)) <= 28) screen = Screen::Size;
+      if (abs(y - Menu::displayRowY(1)) <= 28) screen = Screen::AutoOff;
+      return;
+    }
+    if (screen == Screen::AutoOff) {
+      if (x < 64 || x >= 402) return;
+      for (int row = 0; row < 4; ++row) {
+        if (abs(y - Menu::autoOffRowY(row)) > 29) continue;
+        autoOff = row;
+        screen = Screen::Display;
+        return;
+      }
       return;
     }
     if (screen == Screen::Language && y >= languagePagerY - 22 && y <= languagePagerY + 22) {
@@ -225,9 +250,13 @@ struct Interface {
     const int bottom = screen == Screen::Language ? 322 : 368;
     if (x < 62 || x > 404 || y < start || y > bottom) return;
     const int index = (y - start) / pitch;
-    if (screen == Screen::Language) language = page * 3 + index;
-    else size = index;
-    screen = Screen::Settings;
+    if (screen == Screen::Language) {
+      language = page * 3 + index;
+      screen = Screen::Settings;
+    } else {
+      size = index;
+      screen = Screen::Display;
+    }
   }
 };
 }  // namespace charm

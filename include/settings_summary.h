@@ -7,6 +7,21 @@ constexpr const char* vibrationTitle[] = {
   "Vibreur", "Vibration", "Vibrazione", "Vibración"
 };
 
+struct DisplayCopy {
+  const char *title, *autoOff, *choices[4];
+};
+constexpr DisplayCopy displayCopy[] = {
+  {"画面", "自動消灯", {"30秒", "1分", "3分", "消灯しない"}},
+  {"Display", "Auto-off", {"30 sec", "1 min", "3 min", "Never"}},
+  {"화면", "자동 꺼짐", {"30초", "1분", "3분", "안 함"}},
+  {"螢幕", "自動關閉", {"30 秒", "1 分鐘", "3 分鐘", "永不"}},
+  {"屏幕", "自动息屏", {"30 秒", "1 分钟", "3 分钟", "永不"}},
+  {"Écran", "Veille auto", {"30 s", "1 min", "3 min", "Jamais"}},
+  {"Display", "Display aus", {"30 Sek.", "1 Min.", "3 Min.", "Nie"}},
+  {"Schermo", "Spegnimento", {"30 s", "1 min", "3 min", "Mai"}},
+  {"Pantalla", "Apagado auto.", {"30 s", "1 min", "3 min", "Nunca"}}
+};
+
 // Compact values for the date and time row, in tools/prepare.py locale order.
 inline const char* clockMode(unsigned locale, bool automatic) {
   static const char* const modes[][2] = {

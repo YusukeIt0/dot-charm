@@ -59,6 +59,7 @@ int main() {
     assert(count);
     return line;
   };
+  static_assert(sizeof(displayCopy) / sizeof(displayCopy[0]) == 9, "display locales");
   for (int locale = 0; locale < 9; ++locale) {
     const auto& copy = labels[locale];
     auto row = [&](const char* title, const char* value) {
@@ -74,6 +75,17 @@ int main() {
     for (const char* p = vibration; *p;) assert(font.lookup(nextChar(p), locale));
     auto knob = check(vibration, locale, SettingsText::titlePx, SettingsText::switchLabelWidth);
     assert(knob.size >= 20 && knob.height < 40);
+    const auto& display = displayCopy[locale];
+    for (const char* label : {display.title, display.autoOff}) {
+      for (const char* p = label; *p;) assert(font.lookup(nextChar(p), locale));
+      assert(check(label, locale, 30, 280).size == 30);
+    }
+    assert(check(display.title, locale, SettingsText::titlePx, SettingsText::available).size ==
+           SettingsText::titlePx);
+    for (const char* choice : display.choices) {
+      row(display.autoOff, choice);
+      assert(check(choice, locale, 27, 240).size == 27);
+    }
     row(copy[2].text, copy[0].text);
     for (int size = 0; size < 3; ++size) row(copy[3].text, copy[4 + size].text);
     for (bool automatic : {false, true}) row(copy[22].text, clockMode(locale, automatic));
