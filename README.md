@@ -4,6 +4,12 @@
 
 Dot charm brings [your Dot in ChatGPT](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) to an [M5Stack StopWatch](https://shop.m5stack.com/products/m5stack-stopwatch-dev-kit-esp32-s3). Talk to Dot and read replies on the round screen without taking out your phone.
 
+**Available in 9 languages on both the watch and Mac.**
+
+English · 日本語 · 한국어 · 繁體中文 · 简体中文 · Français · Deutsch · Italiano · Español
+
+Voice input automatically detects the language you speak.
+
 [Getting started](#getting-started) · [User guide](#user-guide)
 
 https://github.com/user-attachments/assets/5db81c54-1b5a-4b18-b8a9-8050c805f5c8
