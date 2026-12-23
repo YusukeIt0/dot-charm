@@ -7,6 +7,48 @@
 
 using namespace charm;
 
+struct ButtonChip {
+  uint8_t value = 0;
+  bool available = true;
+  bool readRegister(uint8_t reg, uint8_t* out, size_t size) {
+    assert(reg == 0x48 && size == 1);
+    if (!available) return false;
+    *out = value;
+    value &= 1;
+    return true;
+  }
+};
+
+static void redClicks() {
+  RedButton button;
+  ButtonChip pm;
+  pm.value = 0x81;
+  assert(!button.poll(pm, 500));
+  pm.value = 0;
+  assert(!button.poll(pm, 600));  // Release after power-on.
+  pm.value = 0x81;
+  assert(!button.poll(pm, 900));
+  assert(!button.poll(pm, 930));
+  pm.value = 0;
+  pm.available = false;
+  assert(!button.poll(pm, 970) && button.down);
+  pm.available = true;
+  assert(button.poll(pm, 1000) && !button.down);
+  pm.value = 0x80;
+  assert(!button.poll(pm, 1030)); // Bounce.
+  pm.value = 0x80;
+  assert(button.poll(pm, 1200));  // Press and release during a frame.
+  assert(!button.poll(pm, 1230));
+  pm.value = 1;
+  assert(!button.poll(pm, 1900));
+  pm.value = 0;
+  assert(!button.poll(pm, 2900)); // Long press.
+  pm.value = 1;
+  assert(!button.poll(pm, 0xfffffff0u));
+  pm.value = 0;
+  assert(button.poll(pm, 73));
+}
+
 struct Preferences {
   int saved = -1, writes = 0;
   bool writable = true;
@@ -24,6 +66,7 @@ struct Preferences {
 };
 
 int main() {
+  redClicks();
   Preferences prefs;
   Interface ui;
   assert(loadTimeout(prefs) == 1 && ui.autoOff == 1 && !prefs.writes);

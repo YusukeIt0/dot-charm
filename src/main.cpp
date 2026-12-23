@@ -61,6 +61,7 @@ const uint16_t* artwork() { return reinterpret_cast<const uint16_t *>(charm_atla
 #endif
 charm::Interface ui;
 charm::DisplayIdle displayIdle;
+charm::RedButton redButton;
 bool redReady = false;
 M5Canvas frame(&M5.Display);
 Preferences prefs;
@@ -1135,10 +1136,7 @@ bool enableRedButton() {
     uint8_t value = 0;
     if (pm.bitOn(config, singleResetDisable) && pm.readRegister(config, &value, 1) &&
         (value & singleResetDisable)) {
-      // Discard the click that powered up the watch. M5.update consumes
-      // subsequent click flags and reports them on BtnPWR.
-      pm.getPekPress();
-      pm.wasPekDoubleClicked();
+      redButton.poll(pm, millis());
       return true;
     }
     delay(10);
@@ -1283,7 +1281,9 @@ void handleInput(uint32_t now) {
 }
 
 void displayInput(uint32_t now) {
-  const bool red = redReady && M5.BtnPWR.wasClicked() && !M5.Power.M5pm1.wasPekDoubleClicked();
+  const bool red = redReady && redButton.poll(M5.Power.M5pm1, now);
+  if (redButton.down) displayIdle.lastInput = now;
+  if (red && Serial) Serial.printf("charm: red_click dark_before=%d\n", displayIdle.dark);
   const bool buttons = M5.BtnA.isPressed() || M5.BtnB.isPressed();
   bool busy = ui.buttonHeld || ui.yellowPending || ui.waitForRelease ||
               ui.screen == Screen::Level || ui.screen == Screen::Calibrate ||
@@ -1324,6 +1324,7 @@ void setup() {
 #endif
   auto config = M5.config();
   config.internal_spk = false;
+  config.pmic_button = false;  // Read PM1 BTN_STATUS instead of polling IRQ_STATUS3.
   prepareDisplayBus();
   M5.begin(config);
   M5.Mic.end();

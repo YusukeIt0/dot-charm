@@ -3,6 +3,39 @@
 
 namespace charm {
 
+// The C152 does not route a PM1 IRQ output. BTN_STATUS is independent
+// of those transient IRQs. Bit 0 is the level, bit 7 remembers a press
+// shorter than a sample interval (including a display transfer).
+struct RedButton {
+  uint32_t sampled = 0, started = 0, released = 0;
+  bool armed = false, down = false;
+
+  template<class PM>
+  bool poll(PM& pm, uint32_t now) {
+    if (now - sampled < 24) return false;
+    sampled = now;
+    uint8_t status = 0;
+    if (!pm.readRegister(0x48, &status, 1)) return false;
+    const bool pressed = status & 1;
+    if (!armed) {
+      // Ignore the boot press, including a button still held at startup.
+      armed = !pressed;
+      released = now;
+      return false;
+    }
+    if (pressed) {
+      if (!down) started = now;
+      down = true;
+      return false;
+    }
+    if (!down && !(status & 0x80)) return false;
+    const bool click = (!down || now - started < 800) && now - released >= 100;
+    down = false;
+    released = now;
+    return click;
+  }
+};
+
 // Independent of the current screen. In particular, blanking never closes
 // a conversation or moves its scroll position.
 struct DisplayIdle {
