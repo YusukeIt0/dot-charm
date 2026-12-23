@@ -49,6 +49,7 @@ class Cache {
   struct Entry { uint32_t sequence = 0; Picture picture; };
   Entry saved[capacity];
   Request queue[capacity];
+  uint32_t unsaved = 0;
 
   template<class T>
   static T& oldest(T (&items)[capacity]) {
@@ -58,14 +59,27 @@ class Cache {
   }
 
 public:
+  unsigned count() const {
+    unsigned n = 0;
+    for (const auto& item : saved) if (item.sequence) ++n;
+    return n;
+  }
   bool empty() const {
-    for (const auto& item : saved) if (item.sequence) return false;
+    if (count()) return false;
     for (const auto& r : queue) if (r.sequence) return false;
     return true;
   }
   const Frame* find(uint32_t id) const {
     for (const auto& item : saved) if (item.sequence == id) return item.picture.get();
     return nullptr;
+  }
+  bool keep(uint32_t id, Picture picture) {
+    if (!id || !picture || find(id)) return false;
+    auto& item = oldest(saved);
+    if (id <= item.sequence) return false;
+    item.sequence = id;
+    item.picture = std::move(picture);
+    return true;
   }
   bool pending(uint32_t id) const {
     for (const auto& r : queue) if (id && r.sequence == id) return true;
@@ -84,6 +98,7 @@ public:
     bool changed = false;
     for (auto& item : saved) {
       if (item.sequence && (!first || item.sequence < first)) {
+        if (unsaved == item.sequence) unsaved = 0;
         item = Entry{};
         changed = true;
       }
@@ -107,11 +122,7 @@ public:
     for (auto& r : queue) {
       if (!r.sequence || r.sequence != sent.sequence || strcmp(r.token.value, sent.token.value)) continue;
       if (status == 200 && picture) {
-        auto& item = oldest(saved);
-        if (r.sequence > item.sequence) {
-          item.sequence = r.sequence;
-          item.picture = std::move(picture);
-        }
+        if (keep(r.sequence, std::move(picture))) unsaved = r.sequence;
       } else if ((status == 0 || status == 202 || status == 409 || status >= 500) && r.retries < 5) {
         r.next = now + (1000u << r.retries++);
         return false;
@@ -120,6 +131,15 @@ public:
       return true; // Replace the loading indicator or remove it on failure.
     }
     return false;
+  }
+
+  // The worker cannot start the next download until this copy is consumed.
+  // Publishing pixels never has to wait for recording or a reply to finish.
+  template<class Save>
+  void saveReady(bool pause, Save save) {
+    if (pause || !unsaved) return;
+    save(unsaved);
+    unsaved = 0;
   }
 };
 } // namespace watchimage

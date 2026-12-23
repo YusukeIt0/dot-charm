@@ -17,6 +17,7 @@ const (
 	tableAt      = 0x8000
 	fontAt       = 0x10000
 	emojiAt      = 0x850000
+	imageAt      = emojiAt - 7*8192
 	historyAt    = 0x9a0000
 	settingsAt   = 0x9d0000
 	appAt        = 0xa10000
@@ -93,7 +94,7 @@ func loadFirmware(dir string) (firmware, error) {
 		return f, errUnsafe
 	}
 	if digest(f.table) != tableDigest || len(f.loader) > tableAt || len(f.app) > appSize ||
-		len(f.font) < 17 || len(f.font) > emojiAt-fontAt || !bytes.Contains(f.app, f.font[:16]) ||
+		len(f.font) < 17 || len(f.font) > imageAt-fontAt || !bytes.Contains(f.app, f.font[:16]) ||
 		!bytes.HasPrefix(f.loader, []byte{0xe9, 3, 2, 0x4f}) {
 		return f, errUnsafe
 	}

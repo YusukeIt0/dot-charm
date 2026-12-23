@@ -60,6 +60,7 @@ func TestWirelessMigration(t *testing.T) {
 	copy(b[fontAt:], f.font)
 	copy(b[settingsAt:], []byte("preferences and Wi-Fi"))
 	copy(b[historyAt:], []byte("history"))
+	copy(b[imageAt:], []byte("saved image or unknown data"))
 	copy(b[emojiAt:], []byte("private emoji cache or unknown data"))
 	copy(b[cacheAt:], []byte("newer Pet"))
 	copy(b[cacheAt+profileSize:], []byte("previous Pet"))

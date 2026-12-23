@@ -5,6 +5,11 @@ from pathlib import Path
 from struct import pack, unpack_from
 import sys
 
+if __package__:
+    from .check_build import FONT, IMAGES
+else:
+    from check_build import FONT, IMAGES
+
 STAMP = b"DotCharm/S3OTA1:"
 CAPACITY = 0x170000
 LOADER = "2a71d69b471e20c2bac7fb469f3c6a807b3ebee780e348e5889db0da849ca363"
@@ -14,8 +19,8 @@ TABLE = "434ddb245ea9e513539e7733fffd545cf35cf9e34e6c5739ff6f8014a17bdb4e"
 def verify(folder, runtime):
     app = (folder / "firmware.bin").read_bytes()
     font = (runtime / "font.bin").read_bytes()
-    if len(font) > 0x850000 - 0x10000:
-        raise ValueError("Font overlaps emoji storage")
+    if len(font) > IMAGES - FONT:
+        raise ValueError("Font overlaps image storage")
     atlas = (runtime / "atlas.bin").read_bytes()
     if sha256((folder / "bootloader.bin").read_bytes()).hexdigest() != LOADER or \
             sha256((folder / "partitions.bin").read_bytes()).hexdigest() != TABLE:

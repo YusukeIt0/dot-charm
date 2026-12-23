@@ -28,6 +28,7 @@ func allowed(addr, size int) bool {
 	case appAt:
 		return size <= appSize
 	case fontAt:
+		// A pending recovery from an older installer may cover the former font tail.
 		return size <= emojiAt-fontAt
 	case selectorAt:
 		return size == selectorSize
@@ -46,7 +47,7 @@ func (h history) save(snapshot []byte, p plan) error {
 	header[0] = byte(len(p.writes))
 	for i, b := range p.writes {
 		length := rounded(len(b.data))
-		if !allowed(b.offset, length) {
+		if !allowed(b.offset, length) || (b.offset == fontAt && length > imageAt-fontAt) {
 			return errUnsafe
 		}
 		binary.LittleEndian.PutUint32(header[1+8*i:], uint32(b.offset))
