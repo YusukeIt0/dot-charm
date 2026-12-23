@@ -1,6 +1,6 @@
 # Developing Dot charm
 
-[Overview](../README.md) · [User guide](guide.md) · [Mac development](../mac/README.md#development) · [Checks](#pull-request-checks) · [Build](#build-for-a-watch) · [Hardware](#hardware-precautions) · [License](#license)
+[Overview](../README.md) · [User guide](../README.md#user-guide) · [Mac development](../mac/README.md#development) · [Checks](#pull-request-checks) · [Build](#build-for-a-watch) · [Hardware](#hardware-precautions) · [License](#license)
 
 Run the commands in this document from the repository root. You can run the checks and build the watch software without a device. For a paired watch, use the [Mac installer](../mac/README.md#set-up-the-stopwatch-over-usb). A standalone build has no pairing credentials.
 
@@ -103,11 +103,11 @@ The build converts each glyph to a 34 px, four-level coverage mask. It compresse
 
 Outside recognized emoji sequences in conversations, the renderer maps one Unicode scalar at a time with support for variation selectors. General complex-script shaping is unsupported. An outline square represents an unsupported character. The original text stays intact.
 
-The real-time clock stores UTC. The automatic setting and selected city persist on the watch. Older previews with either automatic switch disabled start in manual mode. The build derives local offsets from pinned IANA data through early January 2038, limited by the SDK's signed 32-bit time. Changes to future daylight saving rules require updated zone data and a rebuild. [Setting the date and time](guide.md#date-and-time)
+The real-time clock stores UTC. The automatic setting and selected city persist on the watch. Older previews with either automatic switch disabled start in manual mode. The build derives local offsets from pinned IANA data through early January 2038, limited by the SDK's signed 32-bit time. Changes to future daylight saving rules require updated zone data and a rebuild. [Setting the date and time](../README.md#date-and-time)
 
 ## Wi-Fi updates (development builds)
 
-The standard preview uses USB. Wireless updates require a compatible USB installation and a signed watch release. Public distribution and recovery on a physical watch require separate verification. See [wireless watch builds and recovery](../mac/README.md#wireless-watch-builds) for the installer, verification, signing and hardware tests. See [updating a paired watch](guide.md#updates) for the watch and Mac controls.
+The standard preview uses USB. Wireless updates require a compatible USB installation and a signed watch release. Public distribution and recovery on a physical watch require separate verification. See [wireless watch builds and recovery](../mac/README.md#wireless-watch-builds) for the installer, verification, signing and hardware tests. See [updating a paired watch](../README.md#update-over-wi-fi) for the watch and Mac controls.
 
 > [!WARNING]
 > **Never use the single-slot addresses or commands below on a wireless installation.** They can overwrite the second application slot and destroy pairing data. Use the [Mac installer and recovery procedure](../mac/README.md#wireless-watch-builds).
@@ -161,7 +161,7 @@ A dedicated 192 KiB partition stores question and reply pairs, incoming messages
 
 ### Wi-Fi settings
 
-Updates preserve the [saved networks](guide.md#reconnecting) and their order. The watch can use the original single entry immediately. The next change writes a versioned 972-byte list to the same key. If the stored data cannot be read or validated, the watch blocks list changes. Stop the update and retain the existing settings for recovery.
+Updates preserve the [saved networks](../README.md#reconnecting) and their order. The watch can use the original single entry immediately. The next change writes a versioned 972-byte list to the same key. If the stored data cannot be read or validated, the watch blocks list changes. Stop the update and retain the existing settings for recovery.
 
 ## Checking a physical watch
 
