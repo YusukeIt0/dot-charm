@@ -28,7 +28,7 @@ The Mac app and a new StopWatch installation use the Mac’s first preferred lan
 
 The home screen centers Wi-Fi and battery icons above the local date, weekday, time and companion. A slash marks a disconnected network. The battery shows an estimated level, turns red below 20% and shows a lightning bolt while charging. A dash indicates an unavailable reading.
 
-**Early battery check.** In [one standby test on Watch 15](https://github.com/YusukeIt0/dot-charm/issues/92#issuecomment-7973471342) with Wi-Fi and new message delivery enabled, the clock was still visible about 4 hours 7 minutes after unplugging USB. The battery icon indicated roughly 38% remaining. We did not record the starting charge, so total runtime is still unknown.
+**Early battery checks.** Both runs started at 100% with Wi-Fi and new message delivery on. On [Watch 15](https://github.com/YusukeIt0/dot-charm/issues/92#issuecomment-7973471342), the owner confirmed the starting charge and the battery icon showed about 38% after 4 hours 7 minutes with the clock on. A [Watch 22 test build](https://github.com/YusukeIt0/dot-charm/issues/92#issuecomment-7983267587) logged an estimated 46% after 4 hours with one-minute auto-off and some screen activity. The builds and measurement methods differed, so these readings cannot isolate the effect of auto-off or predict total runtime.
 
 Hang the watch from its strap or turn it upright. A steady tilt of about 25° from flat is enough. The screen and touch controls turn together by 180° after about a third of a second. The buttons keep their functions. Laying it flat or on its side keeps the last orientation. Rotation pauses during touch, button presses, microphone use and touch calibration.
 
