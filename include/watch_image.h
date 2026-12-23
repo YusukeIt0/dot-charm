@@ -16,6 +16,7 @@ struct Token {
   }
 };
 
+unsigned begin();
 // Call on the display loop immediately after committing a new history row.
 void attach(const Token& token);
 bool pending(uint32_t sequence);

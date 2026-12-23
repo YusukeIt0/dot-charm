@@ -1,9 +1,14 @@
 #include <Arduino.h>
-#include "image_cache.h"
+#include "picture_store.h"
+#include "picture_codec.h"
+#include "charm_font.h"
+#include "emoji_cache.h"
 #include "watch_history.h"
 #include "watch_pet.h"
 #include "watch_transport.h"
 #include <atomic>
+#include <esp_partition.h>
+#include <mbedtls/sha256.h>
 #include <time.h>
 
 namespace watchimage {
@@ -11,6 +16,39 @@ namespace {
 Cache cache;
 bool busy = false;
 std::atomic<bool> done{false};
+
+static_assert(0x10000 + charm::fontBytes <= pictureStart &&
+              pictureStart + pictureSlots * pictureBytes == emoji::first, "picture storage bounds");
+struct Flash {
+  const esp_partition_t* part = nullptr;
+  bool locate() {
+    part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, esp_partition_subtype_t(0x40), "typeface");
+    uint8_t id[sizeof(charm::fontId)];
+    return part && part->address == 0x10000 && part->size == emoji::end - part->address &&
+        !part->encrypted && esp_partition_read(part, 0, id, sizeof(id)) == ESP_OK &&
+        !memcmp(id, charm::fontId, sizeof(id));
+  }
+  size_t offset(size_t i) const { return pictureStart - part->address + i * pictureBytes; }
+  bool read(size_t i, PictureRecord& r) {
+    return i < pictureSlots && esp_partition_read(part, offset(i), &r, sizeof(r)) == ESP_OK;
+  }
+  bool write(size_t i, const PictureRecord& r) {
+    return i < pictureSlots && esp_partition_write(part, offset(i), &r, sizeof(r)) == ESP_OK;
+  }
+  bool erase(size_t i) {
+    return i < pictureSlots && esp_partition_erase_range(part, offset(i), pictureBytes) == ESP_OK;
+  }
+  bool digest(const void* data, size_t n, uint8_t* hash) {
+    return mbedtls_sha256_ret(static_cast<const uint8_t*>(data), n, hash, 0) == 0;
+  }
+} flash;
+
+struct Storage {
+  PictureStore store;
+  uint8_t jpeg[sizeof(PictureRecord::pixels)];
+  size_t length;
+};
+Storage* storage = nullptr;
 
 // Only one transfer may allocate a fifth frame. The worker owns its copy
 // until done, and never touches history or the frames being drawn.
@@ -47,10 +85,26 @@ void fetch(void*) {
   auto c = watchnet::client("/v1/image", &headers);
   status = c ? receive(c, headers) : 0;
   if (c) esp_http_client_cleanup(c);
+  if (storage && received)
+    storage->length = compressPicture(*received, storage->jpeg, sizeof(storage->jpeg));
   done = true;
   vTaskDelete(nullptr);
 }
 } // namespace
+
+unsigned begin() {
+  const auto* h = device::history();
+  if (!h || !watchpet::paired() || !flash.locate()) return 0;
+  void* memory = ps_malloc(sizeof(Storage));
+  if (!memory) return 0;
+  storage = new (memory) Storage{};
+  if (!storage->store.open(flash, watchpet::identity(), *h, cache, expandPicture)) {
+    storage->~Storage();
+    free(storage);
+    storage = nullptr;
+  }
+  return cache.count();
+}
 
 void attach(const Token& token) {
   if (!token.value[0] || !watchpet::paired()) return;
@@ -76,8 +130,17 @@ bool poll(uint32_t now, bool online, bool pause) {
   const auto* h = watchpet::paired() ? device::history() : nullptr;
   uint32_t first = h && h->bytes() ? h->at(0).header.sequence : 0;
   bool changed = cache.prune(first, now);
-  if (busy && done) {
-    changed |= cache.finish(sent, now, status, std::move(received));
+  if (busy && done && !pause) {
+    const bool finished = cache.finish(sent, now, status, std::move(received));
+    changed |= finished;
+    if (storage && storage->length) {
+      if (h && finished && status == 200 && cache.find(sent.sequence)) {
+        bool saved = storage->store.save(flash, *h, sent.sequence, storage->jpeg, storage->length);
+        if (Serial) Serial.printf("charm: picture_saved=%u\n", unsigned(saved));
+      }
+      charm::clearBytes(storage->jpeg, sizeof(storage->jpeg));
+      storage->length = 0;
+    }
     sent = Request{};
     busy = false;
     done = false;

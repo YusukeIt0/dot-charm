@@ -7,7 +7,8 @@ from struct import pack_into
 from tempfile import TemporaryDirectory
 import unittest
 
-from tools.check_build import APP, FONT, HISTORY, LAYOUT, TABLE, check_build
+from tools.check_build import APP, FONT, HISTORY, IMAGES, LAYOUT, TABLE, check_build
+from tools.watch_update import verify
 
 
 class BuildChecks(unittest.TestCase):
@@ -90,11 +91,20 @@ class BuildChecks(unittest.TestCase):
             for offset, data in check_build(self.root):
                 self.assertTrue(offset + len(data) <= HISTORY or offset >= 0x9d6000)
 
-    def test_font_cannot_overwrite_history(self):
-        with self.font.open("r+b") as font:
-            font.truncate(HISTORY - FONT + 1)
+    def test_font_stops_before_image_storage(self):
+        self.assertEqual(IMAGES, 0x842000)
+        payload = bytes(IMAGES - FONT - 16)
+        identity = sha256(payload).digest()[:16]
+        self.font.write_bytes(identity + payload)
+        self.app.write_bytes(b"\xe9" + identity)
+        with redirect_stdout(StringIO()):
+            check_build(self.root)
+        with self.font.open("ab") as font:
+            font.write(b"x")
         with self.assertRaisesRegex(ValueError, "size"):
             check_build(self.root)
+        with self.assertRaisesRegex(ValueError, "image storage"):
+            verify(self.app.parent, self.font.parent)
 
     def test_application_must_fit(self):
         with self.app.open("r+b") as app:

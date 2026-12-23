@@ -316,6 +316,7 @@ charm::Conversation* chat = nullptr;
 charm::Scroll scroll;
 charm::ImageTap imageTap;
 uint32_t enlarged = 0;
+unsigned restoredPictures = 0;
 
 bool hasImage(uint32_t sequence) {
   int width, height;
@@ -1269,6 +1270,7 @@ void setup() {
   // Mount once before the first clock frame, including after an update.
   if (const auto* history = device::history())
     unread = history->newestUnread(persistent ? prefs.getUInt("readThrough", 0) : 0);
+  restoredPictures = watchimage::begin();
   draw(millis());
 #ifdef CHARM_WIRELESS
   wireless::booted(validProfile && persistent && device::history() && M5.Touch.isEnabled() &&
@@ -1426,6 +1428,7 @@ void loop() {
     if (Serial) Serial.printf("charm: reset=%d ioe_ready=%d ioe_wait_ms=%lu\n",
       int(esp_reset_reason()), expanderReady, static_cast<unsigned long>(expanderWaitMs));
     if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
+    if (Serial) Serial.printf("charm: pictures_restored=%u\n", restoredPictures);
     if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u paired=%d cache=%d fetch=%u voice=%u saved=%u imu=%d flip=%d\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, petAvailable(),

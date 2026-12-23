@@ -96,7 +96,7 @@ Keep the Mac app running. Messages appear in the same conversation as voice repl
 
 A reply or a requested follow-up can include one private PNG, JPEG or WebP file. The Mac accepts the text first. It fetches the attachment independently and fits it within 320 × 320 pixels. The watch retrieves only the resized pixels over the paired connection. A failed image transfer never resends the question.
 
-The Mac limits each download to 8 MiB and 12 seconds, each side to 4,096 pixels and each image to 8,388,608 pixels. It processes up to two downloads at a time and keeps up to 32 resized images in memory for up to 30 minutes during the active connection. The watch keeps the [four most recent pictures](../README.md#pictures-in-replies) in memory. Dot charm does not save the images to disk. The original conversation and files may remain in ChatGPT.
+The Mac limits each download to 8 MiB and 12 seconds, each side to 4,096 pixels and each image to 8,388,608 pixels. It processes up to two downloads at a time and keeps up to 32 resized images in memory for up to 30 minutes during the active connection. The watch saves compressed copies of the [four most recent pictures](../README.md#pictures-in-replies) in local flash for offline viewing after a restart. Private USB recovery files can include those pictures. The original conversation and files may remain in ChatGPT.
 
 For longer tasks, Dot can ask a question or request approval. Answer by holding blue again. If a service needs approval elsewhere, follow Dot’s instructions there. Pairing alone never grants permission. Dot and the service handle consent, cancellation and status checks.
 

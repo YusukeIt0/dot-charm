@@ -59,7 +59,9 @@ The history is local to this watch. Anyone holding an unlocked watch can read it
 
 Ask Dot for a picture. A small ring spins below the reply while the picture loads. Tap the picture to open it. Tap anywhere to return to the same place. You can still scroll by dragging over a picture. A picture can also arrive later with a follow-up.
 
-The watch keeps up to four recently received pictures in memory while their messages remain in history. You can open them offline. A restart clears the pictures and keeps the text. Text also stays readable when a picture cannot load. Anyone with the watch can see the pictures while they are available.
+The watch keeps up to four recent pictures with their messages. Open the conversation to see them offline, even after a restart or an update. New text does not displace a picture while its message is still in history. After a restart, the saved copy may show less detail. Pictures lost before this update cannot be recovered.
+
+Only pictures saved for the current pairing appear. If a download or save fails, the text stays readable. A picture that could not be saved may disappear on restart. Anyone with an unlocked watch can see the pictures. Flash memory and private USB recovery copies can contain image data even after a picture leaves the conversation.
 
 Update both the watch and Mac app for pictures. Older versions continue to show the text. If Dot still offers only text, refresh the [Dot charm tools](mac/README.md#connect-to-dot). ChatGPT may ask before sending a picture.
 
@@ -192,7 +194,9 @@ Inspect the specific board, flash capacity, security state, existing table and c
 
 The two Pet cache slots occupy 0xe00000 through 0xffffff. The USB installer checks that this area is unused before adding the partition. The device downloads a new image into the inactive slot and verifies it before marking it complete. Use the Mac installer for a paired watch. A standalone build has no pairing credentials.
 
-The last 336 sectors of the typeface partition, `[0x850000, 0x9a0000)`, are reserved for pairing-specific emoji. The Noto file must end before that region. The cache ignores unknown, incomplete, corrupt or foreign sectors. A full cache never evicts an image used by retained history. Changing pairing prevents reuse of old images and may reduce available capacity.
+The font must end by `0x842000`. The next 14 sectors, `[0x842000, 0x850000)`, hold seven rotating 8 KiB picture records. Four recent pictures can be visible at once. The extra slots let the watch write and verify a replacement before retiring an older copy. Each record stores a compressed image, a pairing fingerprint, a message sequence, a digest of the original history row and checksums. No link or download token is saved. Opening the conversation and restarting require no picture writes. Never clear an unknown sector to make space.
+
+The last 336 sectors of the typeface partition, `[0x850000, 0x9a0000)`, are reserved for pairing-specific emoji. The emoji cache ignores unknown, incomplete, corrupt or foreign sectors. A full cache never evicts an emoji used by retained history. Changing pairing prevents reuse of old images and may reduce available capacity.
 
 The table reserves `0x9a0000` through `0x9cffff` for history in the unused tail of the former font area. The application and settings offsets are unchanged. Verify the installed table and the old and new font sizes before switching. Stop if the old font overlaps this range, if its contents cannot be accounted for or if any existing settings cannot be retained. Keep the preceding table with the previous application for rollback. When the installed font already matches, only the application and table need replacement, in that order. Verify both before restarting. Never erase the settings or a previously initialized history partition.
 

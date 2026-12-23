@@ -83,6 +83,20 @@ class History {
 
   uint32_t latestSequence() const { return ready ? latest : 0; }
 
+  // Use the exact journal bytes, including the timestamp and inbox identifiers,
+  // to bind a picture to its original row without copying the conversation.
+  const uint8_t* record(uint32_t sequence, size_t& length) const {
+    for (size_t offset = 0; offset < bytes();) {
+      const auto turn = at(offset);
+      if (turn.header.sequence == sequence) {
+        length = turn.bytes();
+        return data + offset;
+      }
+      offset += turn.bytes();
+    }
+    return nullptr;
+  }
+
   // The journal itself is the source of unread messages. A power cut after
   // committing a row needs no additional write to restore its indicator.
   uint32_t newestUnread(uint32_t readThrough) const {

@@ -182,10 +182,24 @@ func TestRefuseUnsafeWrites(t *testing.T) {
 	if len(dev.writes) != 0 || h.pending() {
 		t.Fatal("unexpected write")
 	}
-	for _, b := range []block{{settingsAt, []byte{1}}, {historyAt, []byte{2}}, {fontAt, make([]byte, emojiAt-fontAt+1)}} {
+	for _, b := range []block{{settingsAt, []byte{1}}, {historyAt, []byte{2}}, {fontAt, make([]byte, imageAt-fontAt+1)}} {
 		if h.save(dev.flash, plan{writes: []block{b}}) == nil {
-			t.Fatal("unprotected settings or history")
+			t.Fatal("unprotected settings, history or images")
 		}
+	}
+}
+func TestFontBoundary(t *testing.T) {
+	if imageAt != 0x842000 || !allowed(fontAt, emojiAt-fontAt) || allowed(fontAt, emojiAt-fontAt+4096) {
+		t.Fatal("unexpected image boundary or legacy recovery range")
+	}
+	h := history{base: filepath.Join(t.TempDir(), "watch")}
+	dev := &memoryWatch{flash: emptyFlash()}
+	copy(dev.flash[imageAt:], "saved image")
+	p := plan{writes: []block{{fontAt, make([]byte, imageAt-fontAt)}}}
+	reset := true
+	r, err := writeAndVerify(dev, p, dev.flash, h, "watch", &reset)
+	if err != nil || r.State != "installed" || !bytes.HasPrefix(dev.flash[imageAt:], []byte("saved image")) {
+		t.Fatal("font write damaged image storage", err)
 	}
 }
 func TestRestoreInterruptedInstall(t *testing.T) {
