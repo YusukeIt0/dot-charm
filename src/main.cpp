@@ -4,6 +4,7 @@
 #include "connectivity.h"
 #include "clock_editor.h"
 #include "display_startup.h"
+#include "display_idle.h"
 #include "interface.h"
 #include "orientation.h"
 #include "settings_summary.h"
@@ -59,10 +60,12 @@ bool petAvailable() { return charm_atlas_bytes == 13 * 192 * 208 * 2; }
 const uint16_t* artwork() { return reinterpret_cast<const uint16_t *>(charm_atlas); }
 #endif
 charm::Interface ui;
+charm::DisplayIdle displayIdle;
+bool redReady = false;
 M5Canvas frame(&M5.Display);
 Preferences prefs;
 bool persistent = false;
-bool vibrationSaveFailed = false;
+bool settingSaveFailed = false;
 bool clockSet = false;
 constexpr uint16_t mint = 0x7f79, pale = 0xe73c, ink = 0x0944, gray = 0x2945;
 constexpr int center = 233;
@@ -222,6 +225,13 @@ void settingsIcon(Screen target, int x, int y) {
       stroke(13*side, -9, 15*side, 0);
       stroke(15*side, 0, 13*side, 9);
     }
+  } else if (target == Screen::Display) {
+    frame.fillRoundRect(x - 14, y - 10, 29, 20, 4, TFT_WHITE);
+    frame.fillRoundRect(x - 12, y - 8, 25, 16, 2, gray);
+    stroke(-6, 13, 6, 13);
+  } else if (target == Screen::AutoOff) {
+    frame.fillSmoothCircle(x, y, 12, TFT_WHITE);
+    frame.fillSmoothCircle(x + 5, y - 4, 11, gray);
   } else if (target == Screen::Size) {
     auto letter = [&](int left, int w, int h) {
       stroke(left, 9, left + w / 2, 9 - h);
@@ -252,25 +262,32 @@ void drawSwitch(int x, int y, bool enabled) {
 void drawSettings(int pose) {
   using Menu = charm::SettingsMenu;
   using Text = charm::SettingsText;
-  companion(53, 82, pose);
-  label(vibrationSaveFailed ? SaveFailed : Settings, center, 102);
+  const auto& display = charm::displayCopy[ui.language];
+  const bool sub = ui.screen == Screen::Display;
+  if (sub) companion(68, 104, pose);
+  else companion(53, 82, pose);
+  if (settingSaveFailed) label(SaveFailed, center, sub ? 133 : 102);
+  else if (sub) textLine(display.title, center, 133, 30);
+  else label(Settings, center, 102);
   const auto& copy = labels[ui.language];
   char ssid[36];
   const char* network = copy[device::link == device::Link::Joining ? Joining : Offline].text;
-  if (connected()) {
+  if (!sub && connected()) {
     charm::networkSummary(ssid, device::activeName.c_str(), typeface, ui.language);
     network = *ssid ? ssid : copy[Connected].text;
   }
   const auto page = ui.settingsPage;
-  for (int row = 0; row < Menu::count(page); ++row) {
-    const int y = Menu::rowY(row);
+  for (int row = 0; row < (sub ? 2 : Menu::count(page)); ++row) {
+    const int y = sub ? Menu::displayRowY(row) : Menu::rowY(row);
     const int radius = Menu::pitch / 2 - 5;
     frame.fillSmoothRoundRect(Menu::left, y - radius, Menu::width, 2*radius+1, radius, gray);
-    const auto target = Menu::target(page, row);
+    const auto target = sub ? (row ? Screen::AutoOff : Screen::Size) : Menu::target(page, row);
     settingsIcon(target, 95, y);
     const char *title, *value;
     switch (target) {
       case Screen::WiFi: title = "Wi-Fi"; value = network; break;
+      case Screen::Display: title = display.title; value = ""; break;
+      case Screen::AutoOff: title = display.autoOff; value = display.choices[ui.autoOff]; break;
       case Screen::Clock:
         title = copy[DateTime].text;
         value = charm::clockMode(ui.language, device::automatic);
@@ -296,6 +313,10 @@ void drawSettings(int pose) {
     frame.drawWideLine(376, y - 5, 381, y, 0.8f, pale);
     frame.drawWideLine(381, y, 376, y + 5, 0.8f, pale);
   }
+  if (sub) {
+    label(Back, center, Menu::displayBackY, mint);
+    return;
+  }
   const auto& speech = voice::copy[ui.language];
   textLine(page ? "<" : ">", page ? 160 : 306, Menu::pagerY);
   textLine(page ? "2/2" : "1/2", center, Menu::pagerY, 26, pale);
@@ -303,12 +324,16 @@ void drawSettings(int pose) {
   textLine("Whisper small", center, 428, 18, TFT_WHITE, TFT_BLACK, 182);
 }
 
-void item(int y, int index, bool selected = false, int locale = -1) {
+void itemBackground(int y, bool selected) {
   frame.fillRoundRect(64, y - 29, 338, 59, 27, gray);
   if (selected) {
     frame.drawRoundRect(64, y - 29, 338, 59, 27, mint);
     frame.fillCircle(370, y, 6, mint);
   }
+}
+
+void item(int y, int index, bool selected = false, int locale = -1) {
+  itemBackground(y, selected);
   label(index, center, y, selected ? mint : TFT_WHITE, gray, locale);
 }
 
@@ -1009,7 +1034,21 @@ void draw(uint32_t now) {
       break;
     }
     case Screen::Conversation: drawConversation(now); break;
+    case Screen::Display:
     case Screen::Settings: drawSettings(pose); break;
+    case Screen::AutoOff: {
+      const auto& display = charm::displayCopy[ui.language];
+      companion(49, 74, pose);
+      textLine(display.autoOff, center, 95, 30, TFT_WHITE, TFT_BLACK, 314);
+      for (int row = 0; row < 4; ++row) {
+        const int y = charm::SettingsMenu::autoOffRowY(row);
+        const bool selected = row == ui.autoOff;
+        itemBackground(y, selected);
+        textLine(display.choices[row], center, y, 27, selected ? mint : TFT_WHITE, gray, 246);
+      }
+      label(Back, center, charm::SettingsMenu::displayBackY, mint);
+      break;
+    }
     case Screen::Language:
       companion(50, 83, pose);
       label(Language, center, 106);
@@ -1084,6 +1123,29 @@ void draw(uint32_t now) {
 }
 
 charm::PanelTouch panel;
+
+// PM1 BTN_CFG_1 bit 0 disables just the single-click reset. Leave the
+// double-click shutdown, download mode and all button timings alone.
+bool enableRedButton() {
+  if (M5.getBoard() != m5::board_t::board_M5StopWatch) return false;
+  auto& pm = M5.Power.M5pm1;
+  if (!pm.isEnabled()) return false;
+  constexpr uint8_t config = 0x49, singleResetDisable = 0x01;
+  for (int attempt = 0; attempt < 3; ++attempt) {
+    uint8_t value = 0;
+    if (pm.bitOn(config, singleResetDisable) && pm.readRegister(config, &value, 1) &&
+        (value & singleResetDisable)) {
+      // Discard the click that powered up the watch. M5.update consumes
+      // subsequent click flags and reports them on BtnPWR.
+      pm.getPekPress();
+      pm.wasPekDoubleClicked();
+      return true;
+    }
+    delay(10);
+  }
+  return false;
+}
+
 void updateOrientation(uint32_t now) {
   if (!M5.Imu.isEnabled() ||
       !orientation.due(now, ui.screen, M5.Touch.getCount() != 0,
@@ -1219,6 +1281,35 @@ void handleInput(uint32_t now) {
     }
   }
 }
+
+void displayInput(uint32_t now) {
+  const bool red = redReady && M5.BtnPWR.wasClicked() && !M5.Power.M5pm1.wasPekDoubleClicked();
+  const bool buttons = M5.BtnA.isPressed() || M5.BtnB.isPressed();
+  bool busy = ui.buttonHeld || ui.yellowPending || ui.waitForRelease ||
+              ui.screen == Screen::Level || ui.screen == Screen::Calibrate ||
+              voice::isRecording() || voice::active(voice::state());
+#ifdef CHARM_WIRELESS
+  busy |= wireless::state() == wireless::Installing || wireless::state() == wireless::Restart;
+#endif
+  const bool wasDark = displayIdle.dark;
+  if (displayIdle.accept(now, ui.autoOff, red, buttons, M5.Touch.getCount() != 0, busy)) {
+    updateOrientation(now);
+    handleInput(now);
+  } else if (!wasDark && displayIdle.dark) {
+    panel.active = false;
+    scroll.stop();
+    imageTap.target = 0;
+    keyboard.cancel();
+    controlFeedback = false;
+    // The StopWatch framebuffer forwards brightness but not panel sleep.
+    // Clear it once so neither a stale frame nor a password flashes on wake.
+    M5.Display.fillScreen(TFT_BLACK);
+    M5.Display.sleep();
+  } else if (wasDark && !displayIdle.dark) {
+    M5.Display.wakeup();
+    redraw = true;
+  }
+}
 }  // namespace
 
 void setup() {
@@ -1266,6 +1357,7 @@ void setup() {
       alignment = stored;
     ui.language = prefs.getUChar("language", ui.language) % 9;
     ui.size = prefs.getUChar("size", 1) % 3;
+    ui.autoOff = charm::loadTimeout(prefs);
     ui.loadVibration(prefs);
   }
   device::begin(persistent ? &prefs : nullptr);
@@ -1276,6 +1368,8 @@ void setup() {
     unread = history->newestUnread(persistent ? prefs.getUInt("readThrough", 0) : 0);
   restoredPictures = watchimage::begin();
   draw(millis());
+  redReady = enableRedButton();
+  displayIdle.lastInput = millis();
 #ifdef CHARM_WIRELESS
   wireless::booted(validProfile && persistent && device::history() && M5.Touch.isEnabled() &&
                    (watchpet::paired() || !wireless::profile.credentials.host[0]));
@@ -1299,12 +1393,13 @@ void loop() {
   const auto oldSync = device::sync;
   const auto oldPet = watchpet::pixels();
   const bool wasInverted = orientation.inverted;
-  updateOrientation(now);
-  handleInput(now);
+  displayInput(now);
   if (before.screen != ui.screen || before.settingsPage != ui.settingsPage)
-    vibrationSaveFailed = false;
+    settingSaveFailed = false;
   if (ui.vibration != before.vibration)
-    vibrationSaveFailed = !ui.saveVibration(persistent ? &prefs : nullptr, before.vibration);
+    settingSaveFailed = !ui.saveVibration(persistent ? &prefs : nullptr, before.vibration);
+  if (ui.autoOff != before.autoOff)
+    settingSaveFailed = !charm::saveTimeout(persistent ? &prefs : nullptr, ui.autoOff, before.autoOff);
   const bool idle = !ui.buttonHeld && !ui.yellowPending && !ui.waitForRelease && !M5.Touch.getCount();
   const bool atHome = ui.screen == Screen::Home && idle;
   bool canInstall = atHome;
@@ -1316,9 +1411,17 @@ void loop() {
   const bool retry = wireless::canRetry(ui.screen == Screen::Update, idle);
   canInstall = atHome || retry;
   wireless::poll(connected(), updateBusy(), atHome, retry);
-  if (wireless::state() == wireless::Installing) ui.screen = Screen::Update;
+  if (wireless::state() == wireless::Installing) {
+    ui.screen = Screen::Update;
+    if (displayIdle.dark) {
+      displayIdle.wake(now);
+      M5.Display.wakeup();
+      redraw = true;
+    }
+  }
 #endif
-  const bool allowVibration = ui.vibration && !ui.buttonHeld && ui.screen != Screen::Update;
+  const bool updateVisible = ui.screen == Screen::Update && !displayIdle.dark;
+  const bool allowVibration = ui.vibration && !ui.buttonHeld && !updateVisible;
   if (!allowVibration) feedback::vibration(false);
   const auto& contact = M5.Touch.getDetail();
   const bool openedMenu = ui.screen != before.screen && (contact.wasPressed() || contact.wasReleased()) &&
@@ -1385,9 +1488,10 @@ void loop() {
     redraw = true;
   }
   const bool pauseInbox = charm::voiceBlocksInbox(voice::state(), voice::isRecording()) ||
-      ui.screen == Screen::Level || ui.screen == Screen::Update ||
+      ui.screen == Screen::Level || updateVisible ||
       device::sync == device::Sync::Busy || watchpet::fetching();
   if (inbox::poll(connected(), pauseInbox)) {
+    displayIdle.received();
     if (allowVibration) feedback::vibration(true);
     unread = device::history()->latestSequence();
     if (ui.screen == Screen::Conversation) openConversation(true);
@@ -1399,16 +1503,18 @@ void loop() {
     redraw = true;
   }
   if (emoji::poll(now, connected(), pauseImages)) redraw = true;
-  feedback::setLight(voice::lightFor(voice::state(), voice::isRecording()));
+  feedback::setLight(voice::lightFor(voice::state(), voice::isRecording(), displayIdle.notified));
   if (ui.screen == Screen::Level) level = max(level * 3 / 4, voice::amplitude());
   // A full transfer stalls input polling. Static menus only need a frame
   // when their content or orientation changes.
   const bool staticMenu = ui.screen == Screen::Settings || ui.screen == Screen::Language ||
-                          ui.screen == Screen::Size;
-  if (ui.screen != before.screen || ui.page != before.page || ui.settingsPage != before.settingsPage ||
+                          ui.screen == Screen::Size || ui.screen == Screen::Display ||
+                          ui.screen == Screen::AutoOff;
+  if (!displayIdle.dark &&
+      (ui.screen != before.screen || ui.page != before.page || ui.settingsPage != before.settingsPage ||
       redraw || ui.listPage != before.listPage || oldCount != device::found ||
       oldLink != device::link || oldSync != device::sync || oldPet != watchpet::pixels() ||
-      (!staticMenu && now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u))) {
+      (!staticMenu && now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u)))) {
     draw(now);
     if (Serial && wasInverted != orientation.inverted)
       Serial.printf("charm: flip=%d rotation_ms=%lu\n", orientation.inverted,
@@ -1434,6 +1540,9 @@ void loop() {
       int(esp_reset_reason()), expanderReady, static_cast<unsigned long>(expanderWaitMs));
     if (Serial) Serial.printf("charm: history=%s\n", device::history() ? "ready" : "unavailable");
     if (Serial) Serial.printf("charm: pictures_restored=%u\n", restoredPictures);
+    if (Serial) Serial.printf("charm: red=%d dark=%d timeout_s=%lu indicator=%d\n",
+      redReady, displayIdle.dark, static_cast<unsigned long>(charm::DisplayIdle::timeout(ui.autoOff) / 1000),
+      displayIdle.notified);
     if (Serial) Serial.printf("charm: ready board=%d %dx%d touch=%d prefs=%d pet=%d screen=%d clock=%s link=%d sync=%d language=%u paired=%d cache=%d fetch=%u voice=%u saved=%u imu=%d flip=%d\n",
       static_cast<int>(M5.getBoard()), M5.Display.width(), M5.Display.height(),
       M5.Touch.isEnabled(), persistent, petAvailable(),

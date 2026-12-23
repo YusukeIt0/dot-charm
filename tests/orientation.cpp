@@ -112,9 +112,18 @@ void touch(int extent, bool flipped, int scale) {
       assert(!ui.navigateOnPress(p.x, p.y));
       ui.tap(p.x, p.y);
       assert(ui.screen == SettingsMenu::target(page, row) && ui.vibration == !toggle);
-      if (ui.screen == Screen::Language || ui.screen == Screen::Size) {
-        p = tap(233, Interface::settingsBackY);
-        assert(ui.navigateOnPress(p.x, p.y) == (ui.screen == Screen::Size));
+      if (ui.screen == Screen::Display) {
+        p = tap(233, 277);
+        ui.tap(p.x, p.y);
+        assert(ui.screen == Screen::AutoOff);
+        p = tap(233, 344);
+        assert(!ui.navigateOnPress(p.x, p.y));
+        ui.tap(p.x, p.y);
+        assert(ui.autoOff == 3 && ui.screen == Screen::Display);
+      }
+      if (ui.screen == Screen::Language || ui.screen == Screen::Display) {
+        p = tap(233, ui.screen == Screen::Display ? SettingsMenu::displayBackY : Interface::settingsBackY);
+        assert(ui.navigateOnPress(p.x, p.y) == (ui.screen == Screen::Display));
         assert(!ui.navigateOnPress(233, 172));
         ui.tap(p.x, p.y);
         assert(ui.screen == Screen::Settings && ui.settingsPage == page);

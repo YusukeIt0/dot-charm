@@ -5,9 +5,9 @@ namespace voice {
 
 enum class Light { Off, Steady, Pulse };
 
-inline Light lightFor(State state, bool recording) {
+inline Light lightFor(State state, bool recording, bool newWhileDark = false) {
   if (active(state)) return Light::Pulse;
-  return recording && state == Idle ? Light::Steady : Light::Off;
+  return (recording && state == Idle) || newWhileDark ? Light::Steady : Light::Off;
 }
 
 struct LightStep {

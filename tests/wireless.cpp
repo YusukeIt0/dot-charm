@@ -125,6 +125,9 @@ int main() {
   assert(!imageMatches(bytes,sizeof(bytes),marker,build+1));
   static_assert(sizeof(wireless::copy)/sizeof(wireless::copy[0])==9,"locales");
   assert(charm::SettingsMenu::count(0) == 3 && charm::SettingsMenu::count(1) == 3);
+  assert(charm::SettingsMenu::target(0, 1) == charm::Screen::Display);
+  assert(charm::SettingsMenu::target(1, 0) == charm::Screen::Clock);
+  assert(charm::SettingsMenu::target(1, 1) == charm::Screen::Language);
   for (int row = 0; row < 3; ++row) {
     charm::Interface ui;
     ui.screen = charm::Screen::Settings;
