@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1120" height="526" viewBox="0 0 1120 526" role="img" aria-labelledby="title desc">
+  <title id="title">From a voice request to a picture</title>
+  <desc id="desc">On the left, the calico Pet listens above a mint sound wave. On the right, the question Draw an orange appears in the conversation. Dot replies Here you go! with a drawing of a smiling orange.</desc>
+  <defs>
+    <linearGradient id="background" x1=".1" y1="0" x2=".92" y2="1">
+      <stop stop-color="#162738"/><stop offset=".48" stop-color="#25354d"/><stop offset="1" stop-color="#164047"/>
+    </linearGradient>
+    <linearGradient id="sky" x2=".2" y2="1">
+      <stop stop-color="#91d8ff"/><stop offset="1" stop-color="#fffbcb"/>
+    </linearGradient>
+    <radialGradient id="orange" cx=".32" cy=".26" r=".78">
+      <stop stop-color="#ffdf64"/><stop offset=".52" stop-color="#ffac23"/><stop offset="1" stop-color="#f06519"/>
+    </radialGradient>
+    <g id="screen">
+      <circle cx="233" cy="233" r="239" fill="#0c131f"/>
+      <circle cx="233" cy="233" r="233" fill="black" stroke="#798591" stroke-width="1.5"/>
+    </g>
+    <g id="eye" fill="#312329">
+      <ellipse rx="9" ry="12"/><circle cx="-2" cy="-4" r="3" fill="white"/>
+    </g>
+    <g id="cat" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M48 68C105 98 118 48 103 29" fill="none" stroke="#eb9140" stroke-width="26"/>
+      <path d="M105 32q4 8 3 16" stroke="#fff2d8" stroke-width="25" fill="none"/>
+      <path d="M-55 24Q-74 59-58 86Q-76 107-49 109H50Q76 107 58 86Q72 57 52 24Z" fill="#f3af56"/>
+      <ellipse cy="64" rx="43" ry="45" fill="#ffefd7"/>
+      <path d="M-32 76Q-47 97-32 110H-7L-4 76M32 76Q47 97 32 110H7L4 76" fill="#fff6e5" stroke="#e6ba8e" stroke-width="3"/>
+      <path d="M-54 26Q0 48 54 26L44 52Q0 72-44 52Z" fill="#5dcdb1"/>
+      <circle cy="56" r="12" fill="#ffcd55" stroke="#b07228" stroke-width="3"/>
+      <path d="M-84-29L-86-96Q-86-115-67-105L-26-80Q0-87 26-80L68-105Q87-115 86-95L83-29C110 42 47 47 0 47S-110 42-84-29Z" fill="#fff3dc"/>
+      <path d="M-84-29L-86-96Q-86-115-67-105L-26-80L-6-83Q-3-43-22-27Q-45-8-89-10Z" fill="#ffa643"/>
+      <path d="M26-80L68-105Q87-115 86-95L83-29L89-11Q51-4 35-24Q18-43 13-82Z" fill="#5a4542"/>
+      <path d="M-74-59L-75-95L-45-77Z M74-59L75-95L45-77Z" fill="#f89186"/>
+      <path d="M-43-72l8 14m8-19 5 12" stroke="#d87325" stroke-width="7"/>
+      <g fill="#fcaa98"><ellipse cx="-58" cy="9" rx="15" ry="7"/><ellipse cx="58" cy="9" rx="15" ry="7"/></g>
+      <use xlink:href="#eye" x="-37" y="-9"/><use xlink:href="#eye" x="37" y="-9"/>
+      <path d="M-5 2h10L0 7Z" stroke="#432d27" stroke-width="5"/>
+      <path d="M-13 10q7 10 13-2q6 12 13 2" fill="none" stroke="#432d27" stroke-width="4"/>
+      <path d="M-75 0l-21-4m22 15-20 5M75 0l21-4M74 11l20 5" fill="none" stroke="#b88463" stroke-width="4"/>
+    </g>
+    <g id="picture">
+      <rect width="180" height="180" fill="url(#sky)"/>
+      <path d="M0 39Q6 25 17 30C22 8 53 11 55 31Q71 28 73 39ZM133 67Q136 56 148 58Q160 32 180 53V67Z" fill="#fff" opacity=".85"/>
+      <path d="M0 112Q38 117 77 104T180 107V180H0Z" fill="#8dcd75"/>
+      <path d="M0 124Q47 109 100 125T180 120V180H0Z" fill="#cde67d"/>
+      <ellipse cx="90" cy="147" rx="62" ry="10" fill="#6b9b57" opacity=".55"/>
+      <ellipse cx="88" cy="99" rx="55" ry="52" fill="url(#orange)"/>
+      <path d="M88 56Q86 40 76 35" stroke="#825037" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <path d="M87 47Q86 16 139 21Q119 54 87 47" fill="#287e58"/>
+      <path d="M87 47Q86 16 139 21Q108 28 87 47" fill="#4eb66a"/>
+      <path d="M50 78Q55 68 65 65" stroke="#fff7bf" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <g fill="#5c302c">
+        <ellipse cx="67" cy="101" rx="4.5" ry="6"/><ellipse cx="108" cy="101" rx="4.5" ry="6"/>
+      </g>
+      <path d="M80 108Q87 121 95 108" fill="none" stroke="#5c302c" stroke-width="4" stroke-linecap="round"/>
+      <g fill="#fa7062"><ellipse cx="57" cy="111" rx="8" ry="4"/><ellipse cx="118" cy="111" rx="8" ry="4"/></g>
+      <circle cx="159" cy="159" r="15" fill="#292829"/>
+      <path d="M151 156v-5h5m6 0h5v5m0 6v5h-5m-6 0h-5v-5" fill="none" stroke="white" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="1120" height="526" rx="28" fill="url(#background)"/>
+  <path d="M534 263h50m-19-19 19 19-19 19" stroke="#95e8db" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="500" text-anchor="middle">
+    <g transform="translate(38 30)">
+      <use xlink:href="#screen"/>
+      <circle cx="233" cy="233" r="225" fill="none" stroke="#7befce" stroke-width="3" stroke-dasharray="1270 144" transform="rotate(-54 233 233)"/>
+      <text x="233" y="71" fill="#7befce" font-size="26">Listening</text>
+      <use xlink:href="#cat" transform="translate(233 194) scale(.945)"/>
+      <path d="M161 336v12m12-16v20m12-25v30m12-28v26m12-34v42m12-38v34m12-43v52m12-46v40m12-32v24m12-32v40m12-33v26m12-23v20m12-16v12" stroke="#7befce" stroke-width="7" stroke-linecap="round"/>
+      <text x="233" y="396" fill="#e7e7e7" font-size="23">Release to send</text>
+    </g>
+    <g transform="translate(616 30)">
+      <use xlink:href="#screen"/>
+      <use xlink:href="#cat" transform="translate(233 25) scale(.16)"/>
+      <text x="233" y="65" fill="#7befce" font-size="20">History</text>
+      <rect x="169" y="76" width="227" height="52" rx="21" fill="#7befce"/>
+      <text x="185" y="111" text-anchor="start" fill="#0a2821" font-size="26">Draw an orange.</text>
+      <rect x="70" y="138" width="222" height="241" rx="21" fill="#292829"/>
+      <text x="86" y="173" text-anchor="start" fill="#fff" font-size="26">Here you go!</text>
+      <use xlink:href="#picture" x="91" y="189"/>
+    </g>
+  </g>
+</svg>
