@@ -4,7 +4,7 @@
 
 Take [your Dot in ChatGPT](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) with you on an [M5Stack StopWatch](https://shop.m5stack.com/products/m5stack-stopwatch-dev-kit-esp32-s3).
 
-https://github.com/user-attachments/assets/c6db0a68-7a8d-4322-955c-0863a2d203e0
+https://github.com/user-attachments/assets/5db81c54-1b5a-4b18-b8a9-8050c805f5c8
 
 **Your own animated Pet greets you on the clock.**
 
