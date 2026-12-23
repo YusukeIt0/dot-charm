@@ -1,10 +1,41 @@
 #pragma once
 #include <stdint.h>
+#include <stdlib.h>
+#include "controls.h"
 
 namespace charm {
 enum class Screen { Home, Conversation, Settings, Size, Language, WiFi, Level,
                     Password, Connection, Forget, Clock, Region, Cities, Calibrate,
                     CityMenu, EditDate, EditTime, Update };
+
+// Decide once on release, even when a swipe starts on a switch or Back.
+struct PanelTouch {
+  Screen origin = Screen::Home;
+  int x = 0, y = 0;
+  bool active = false, moved = false;
+
+  void begin(Screen screen, int left, int top) {
+    origin = screen;
+    x = left;
+    y = top;
+    active = true;
+    moved = false;
+  }
+  void move(int left, int top) {
+    if (abs(left - x) >= 24 || abs(top - y) >= 24) moved = true;
+  }
+  enum Action { None, Tap, Previous, Next };
+  Action release(Screen screen, int left, int top) {
+    if (!active) return None;
+    active = false;
+    if (origin != screen) return None;
+    move(left, top);
+    if (!moved) return Tap;
+    const int dx = left - x, dy = top - y;
+    if (abs(dx) < 56 || 2 * abs(dx) < 3 * abs(dy)) return None;
+    return dx < 0 ? Next : Previous;
+  }
+};
 
 struct SettingsMenu {
   static constexpr int left = 61, width = 344, top = 126, pitch = 67, pagerY = 354;
@@ -46,6 +77,7 @@ struct Interface {
   uint8_t size = 1;
   uint8_t page = 0;
   uint8_t settingsPage = 0;
+  int listPage = 0;
   bool vibration = true;
 
   template<class Store>
@@ -135,20 +167,10 @@ struct Interface {
     return y >= settingsBackY - 25 && y <= settingsBackY + 25 && x >= 143 && x <= 323;
   }
 
-  // Only navigation can fire on contact. Never commit a setting, join a
-  // network or discard credentials before the finger lifts.
+  // Paged screens must wait for release, including their navigation rows.
   bool navigateOnPress(int x, int y) const {
     switch (screen) {
-      case Screen::Settings: {
-        const int row = SettingsMenu::rowAt(settingsPage, x, y);
-        return SettingsMenu::arrowAt(settingsPage, x, y) ||
-               (row >= 0 && SettingsMenu::target(settingsPage, row) != Screen::Settings);
-      }
-      case Screen::Language:
       case Screen::Size: return settingsBack(x, y);
-      case Screen::WiFi:
-      case Screen::Region:
-      case Screen::Cities: return y >= 370;
       case Screen::Connection:
       case Screen::Forget:
       case Screen::Clock:
@@ -156,6 +178,16 @@ struct Interface {
       case Screen::EditDate:
       case Screen::EditTime: return y >= 375;
       default: return false;
+    }
+  }
+
+  void turnPage(int delta, int count = 0) {
+    if (screen == Screen::Settings) {
+      if (settingsPage + delta >= 0 && settingsPage + delta < 2) settingsPage += delta;
+    } else if (screen == Screen::Language) {
+      if (page + delta >= 0 && page + delta < 3) page += delta;
+    } else if (screen == Screen::WiFi || screen == Screen::Region || screen == Screen::Cities) {
+      if (count > 3) listPage = pageStep(listPage, count, delta);
     }
   }
 
@@ -168,7 +200,7 @@ struct Interface {
     if (screen == Screen::Settings) {
       using Menu = SettingsMenu;
       if (Menu::arrowAt(settingsPage, x, y)) {
-        settingsPage = 1 - settingsPage;
+        turnPage(settingsPage ? -1 : 1);
         return;
       }
       const int row = Menu::rowAt(settingsPage, x, y);
@@ -184,8 +216,8 @@ struct Interface {
       return;
     }
     if (screen == Screen::Language && y >= languagePagerY - 22 && y <= languagePagerY + 22) {
-      if (x >= 120 && x <= 200 && page > 0) --page;
-      if (x >= 266 && x <= 346 && page < 2) ++page;
+      if (x >= 120 && x <= 200) turnPage(-1);
+      if (x >= 266 && x <= 346) turnPage(1);
       return;
     }
     const int start = screen == Screen::Language ? 132 : 150;

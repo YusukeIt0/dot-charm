@@ -31,6 +31,8 @@ Hang the watch from its strap or turn it upright. A steady tilt of about 25° fr
 
 Press both buttons together to open settings. Either button can lead by up to 150 ms while the presses overlap. Release both before the next action. Swiping down no longer opens settings.
 
+On any screen with page arrows, swipe left for the next page or right for the previous one. The arrows still work. You can start over a row or switch without selecting it. Settings and Language stop at the ends. Wi-Fi, region and city lists wrap around.
+
 The first settings page shows Wi-Fi, Date & time and, on wireless builds, Update. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis. Tap the right arrow to reach Language, Text size and Vibration. The left arrow takes you back. Choosing a language or text size returns you to the same page.
 
 The watch vibrates twice when it saves a new message or follow-up. Tap anywhere on the **Vibration** row and lift your finger to switch it off or on. It starts on and remembers your choice across restarts and updates. The mint ring still shows unread messages when vibration is off.

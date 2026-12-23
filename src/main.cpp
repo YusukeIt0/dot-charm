@@ -487,7 +487,7 @@ uint32_t flashStart = 0;
 bool controlFeedback = false;
 String selected;
 bool unsecured = false, supported = true, inRange = false, forgetFailed = false;
-int listPage = 0, region = 0;
+int region = 0;
 bool redraw = false;
 
 void button(int x, int y, int w, int index, bool active = false) {
@@ -507,7 +507,7 @@ void pageBar(int count) {
   const int pages = charm::pageCount(count);
   if (pages > 1) {
     char num[16];
-    snprintf(num, sizeof(num), "%d/%d", listPage + 1, pages);
+    snprintf(num, sizeof(num), "%d/%d", ui.listPage + 1, pages);
     textLine("<", 124, 339);
     textLine(num, center, 339, 26, pale);
     textLine(">", 342, 339);
@@ -538,7 +538,7 @@ void drawWifi() {
           device::networks.failed ? ScanFailed : Empty,
           center, 218);
   for (int row = 0; row < 3; ++row) {
-    int idx = listPage * 3 + row;
+    int idx = ui.listPage * 3 + row;
     if (idx >= device::found) break;
     const auto& network = device::networks.rows[idx];
     int y = 161 + row * 58;
@@ -746,7 +746,7 @@ void drawCityMenu() {
 int listCount() {
   if (ui.screen == Screen::WiFi) return device::found;
   if (ui.screen == Screen::Region) return charm::regionCount;
-  return charm::regions[region].count;
+  return ui.screen == Screen::Cities ? charm::regions[region].count : 0;
 }
 
 void drawZones() {
@@ -755,7 +755,7 @@ void drawZones() {
   else if (regions) label(PickRegion, center, 65);
   else textLine(charm::regions[region].name, center, 65, 27);
   for (int row = 0; row < 3; ++row) {
-    int pos = listPage * 3 + row;
+    int pos = ui.listPage * 3 + row;
     if (pos >= listCount()) break;
     int y = 128 + row * 70;
     int id = regions ? -1 : charm::cities[charm::regions[region].start + pos];
@@ -785,7 +785,7 @@ tm editableTime() {
 void tapClock(int x, int y) {
   if (y >= 375) {
     if (ui.screen == Screen::CityMenu && x >= 301) {
-      listPage = 0;
+      ui.listPage = 0;
       ui.screen = Screen::Region;
     } else ui.screen = ui.screen == Screen::Clock ? Screen::Settings : Screen::Clock;
     return;
@@ -947,13 +947,13 @@ void tapPanel(int x, int y) {
     if (y >= 370) {
       ui.screen = ui.screen == Screen::WiFi ? Screen::Settings :
                   ui.screen == Screen::Region ? Screen::CityMenu : Screen::Region;
-      listPage = ui.screen == Screen::Region ? region / 3 : 0;
+      ui.listPage = ui.screen == Screen::Region ? region / 3 : 0;
     } else if (y >= 312) {
-      if (x < 184 || x > 282) listPage = charm::pageStep(listPage, listCount(), x < center ? -1 : 1);
+      if (x < 184 || x > 282) ui.turnPage(x < center ? -1 : 1, listCount());
     } else if (ui.screen != Screen::WiFi) {
       if (abs(x - center) > 167 || y < 98 || y > 298) return;
       int row = (y - 93) / 70;
-      int pos = listPage * 3 + row;
+      int pos = ui.listPage * 3 + row;
       if (abs(y - 128 - row * 70) > 30 || pos >= listCount()) return;
       if (ui.screen == Screen::Cities)
         chooseCity(charm::cities[charm::regions[region].start + pos]);
@@ -961,13 +961,13 @@ void tapPanel(int x, int y) {
       else {
         region = pos;
         ui.screen = Screen::Cities;
-        listPage = 0;
+        ui.listPage = 0;
       }
     } else if (y >= 76 && y < 134 && abs(x - center) <= 159) {
       device::scan();
-      listPage = 0;
+      ui.listPage = 0;
     } else if (y >= 134 && abs(x - center) < 178) {
-      int pos = listPage * 3 + (y - 134) / 59;
+      int pos = ui.listPage * 3 + (y - 134) / 59;
       if (pos >= listCount() || y >= 311) return;
       const auto& network = device::networks.rows[pos];
       selected = network.name;
@@ -1083,8 +1083,7 @@ void draw(uint32_t now) {
   }
 }
 
-int startX = 0, startY = 0;
-bool touching = false;
+charm::PanelTouch panel;
 void updateOrientation(uint32_t now) {
   if (!M5.Imu.isEnabled() ||
       !orientation.due(now, ui.screen, M5.Touch.getCount() != 0,
@@ -1103,13 +1102,13 @@ void updateOrientation(uint32_t now) {
 void handleInput(uint32_t now) {
 #ifdef CHARM_WIRELESS
   if (wireless::state() == wireless::Installing || wireless::state() == wireless::Restart) {
-    touching = false;
+    panel.active = false;
     ui.screen = Screen::Update;
     return;
   }
 #endif
   if (ui.buttons(now, M5.BtnA.isPressed(), M5.BtnB.isPressed())) {
-    touching = false;
+    panel.active = false;
     scroll.stop();
     imageTap.target = 0;
     keyboard.cancel();
@@ -1163,7 +1162,7 @@ void handleInput(uint32_t now) {
     ui.screen = Screen::Calibrate;
     step = 0;
     readyAt = now + 250;
-    touching = false;
+    panel.active = false;
     return;
   }
   if (ui.screen == Screen::Password && supported && !unsecured) {
@@ -1202,17 +1201,21 @@ void handleInput(uint32_t now) {
     pressedOffer = ui.screen == Screen::Update ? displayedOffer : 0;
 #endif
     if (ui.navigateOnPress(x, y)) {
-      touching = false;  // The release must not activate the next screen.
+      panel.active = false;  // The release must not activate the next screen.
       tapPanel(x, y);
       return;
     }
-    touching = true;
-    startX = x;
-    startY = y;
+    panel.begin(ui.screen, x, y);
+  } else if (panel.active && detail.isPressed()) {
+    panel.move(x, y);
   }
-  if (touching && detail.wasReleased()) {
-    touching = false;
-    if (abs(x - startX) < 24 && abs(y - startY) < 24) tapPanel(startX, startY);
+  if (detail.wasReleased()) {
+    using Touch = charm::PanelTouch;
+    auto action = panel.release(ui.screen, x, y);
+    if (action == Touch::Tap) tapPanel(panel.x, panel.y);
+    else if (action == Touch::Previous || action == Touch::Next) {
+      ui.turnPage(action == Touch::Next ? 1 : -1, listCount());
+    }
   }
 }
 }  // namespace
@@ -1316,7 +1319,7 @@ void loop() {
 #endif
   const bool allowVibration = ui.vibration && !ui.buttonHeld && ui.screen != Screen::Update;
   if (!allowVibration) feedback::vibration(false);
-  const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasPressed() &&
+  const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasReleased() &&
                           (ui.screen == Screen::Settings || before.screen == Screen::Settings);
   if (before.screen == Screen::Level && ui.screen != Screen::Level) {
     const auto duration = now - before.recordingSince;
@@ -1342,7 +1345,7 @@ void loop() {
       keyboard.clear();
     }
     if (ui.screen == Screen::WiFi) {
-      listPage = 0;
+      ui.listPage = 0;
       device::scan();
     }
     if (ui.screen == Screen::Level) {
@@ -1401,7 +1404,7 @@ void loop() {
   const bool staticMenu = ui.screen == Screen::Settings || ui.screen == Screen::Language ||
                           ui.screen == Screen::Size;
   if (ui.screen != before.screen || ui.page != before.page || ui.settingsPage != before.settingsPage ||
-      redraw || oldCount != device::found ||
+      redraw || ui.listPage != before.listPage || oldCount != device::found ||
       oldLink != device::link || oldSync != device::sync || oldPet != watchpet::pixels() ||
       (!staticMenu && now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u))) {
     draw(now);

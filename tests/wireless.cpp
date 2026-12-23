@@ -129,13 +129,13 @@ int main() {
     charm::Interface ui;
     ui.screen = charm::Screen::Settings;
     int y = charm::SettingsMenu::rowY(row);
-    assert(ui.navigateOnPress(200, y));
+    assert(!ui.navigateOnPress(200, y));
     ui.tap(200, y);
     assert(ui.screen == charm::SettingsMenu::target(0, row) && ui.vibration);
     if (row == 2) assert(ui.screen == charm::Screen::Update);
     ui.screen = charm::Screen::Settings;
     ui.tap(306, 354);
-    assert(ui.navigateOnPress(200, y) == (row != 2));
+    assert(!ui.navigateOnPress(200, y));
     ui.tap(200, y);
     assert(ui.screen == charm::SettingsMenu::target(1, row));
     assert(ui.vibration == (row != 2));
