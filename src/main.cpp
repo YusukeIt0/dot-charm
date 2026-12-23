@@ -1214,6 +1214,7 @@ void handleInput(uint32_t now) {
     auto action = panel.release(ui.screen, x, y);
     if (action == Touch::Tap) tapPanel(panel.x, panel.y);
     else if (action == Touch::Previous || action == Touch::Next) {
+      if (ui.screen == Screen::Region || ui.screen == Screen::Cities) clockError = -1;
       ui.turnPage(action == Touch::Next ? 1 : -1, listCount());
     }
   }
@@ -1319,7 +1320,8 @@ void loop() {
 #endif
   const bool allowVibration = ui.vibration && !ui.buttonHeld && ui.screen != Screen::Update;
   if (!allowVibration) feedback::vibration(false);
-  const bool openedMenu = ui.screen != before.screen && M5.Touch.getDetail().wasReleased() &&
+  const auto& contact = M5.Touch.getDetail();
+  const bool openedMenu = ui.screen != before.screen && (contact.wasPressed() || contact.wasReleased()) &&
                           (ui.screen == Screen::Settings || before.screen == Screen::Settings);
   if (before.screen == Screen::Level && ui.screen != Screen::Level) {
     const auto duration = now - before.recordingSince;
