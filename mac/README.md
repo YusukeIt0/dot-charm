@@ -1,5 +1,7 @@
 # Dot charm for Mac
 
+[Overview](../README.md) · [User guide](../README.md#user-guide) · [Set up](#set-up) · [Connect to Dot](#connect-to-dot) · [Development](#development)
+
 This preview sets up a separate Tailscale device named **dot-charm**. The watch does not need a Tailscale client. The app does not read or edit other apps’ settings, use a system Tailscale socket or run the Tailscale CLI. No developer-operated relay is involved.
 
 ## Set up
@@ -140,7 +142,7 @@ Sign-in and permission links travel from the helper to the app through a pipe. T
 
 ## Development
 
-Use an Apple silicon Mac, macOS 14 or later, Xcode command line tools with Swift 6, and Go 1.27.5 and CMake 3.21 or later. Activate the [watch build environment](../README.md#pull-request-checks) and run the font preparation step in [Build for a watch](../README.md#build-for-a-watch). Then run the following commands from the repository root.
+Use an Apple silicon Mac, macOS 14 or later, Xcode command line tools with Swift 6, and Go 1.27.5 and CMake 3.21 or later. Activate the [watch build environment](../docs/development.md#pull-request-checks) and run the font preparation step in [Build for a watch](../docs/development.md#build-for-a-watch). Then run the following commands from the repository root.
 
 ```sh
 mac/check.sh

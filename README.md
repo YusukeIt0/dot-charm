@@ -1,230 +1,264 @@
-# Dot charm
+# <img src="assets/readme/icon.svg" alt="" width="40" align="top"> Dot charm
 
-An independent voice-first interface for the M5Stack StopWatch. The device UI pairs a local companion sprite with a round conversation display. No glasses or phone companion app is required for device setup.
+**Your Dot, small enough to carry.**
 
-Set up the C152 StopWatch with the [Mac app](mac/README.md). Connect the watch to Wi-Fi. Hold blue, wait for **Listening**, speak and release to send. Read your question and Dot’s reply on the watch. Keep the Mac online with Dot charm connected.
+Dot charm brings [your Dot in ChatGPT](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) to an [M5Stack StopWatch](https://shop.m5stack.com/products/m5stack-stopwatch-dev-kit-esp32-s3). Talk to Dot and read replies on the round screen without taking out your phone.
 
-## Mac companion
+[Getting started](#getting-started) · [User guide](#user-guide)
 
-The [Mac setup preview](mac/README.md) detects Tailscale and USB devices. It prepares an independent network connection and can install or update StopWatch firmware over USB. It can request a reply and an optional Pet sheet from your Dot via a private OpenAI tunnel. The USB installer pairs the watch with the Mac. Join Wi-Fi on the watch to get your Pet automatically. The watch keeps the last complete image offline. After changing your Pet in Dot, use [Settings → Update Pet](mac/README.md#update-pet) on the connected Mac.
+https://github.com/user-attachments/assets/5db81c54-1b5a-4b18-b8a9-8050c805f5c8
 
-The Mac app and a new StopWatch installation use the Mac’s first preferred language, with English as the fallback. Updates keep the watch’s current language.
+## Your Pet comes with you
 
-## Controls
+The Pet you chose for your Dot comes to life on the clock. Hang the charm from its strap and the screen flips to stay upright.
 
-| Input | Result |
+<p align="center">
+  <img src="assets/readme/your-pet.svg" alt="Illustrated examples of the clock with three different Pets, a rabbit, a calico cat and a bird" width="760">
+</p>
+
+## Talk to Dot
+
+Before heading out, ask Dot, “What do I need to make pancakes?” At the store, you can check the list on your charm even without Wi-Fi.
+
+Pictures appear right in the conversation. Tap one for a closer look.
+
+<p align="center">
+  <img src="assets/readme/conversation.svg" alt="Illustrated conversation showing the Pet listening and Dot replying to “Draw an orange” with a smiling orange" width="560">
+</p>
+
+**New messages.** A mint ring around the clock means you have unread messages. If the screen is off, a green light comes on.
+
+**Your Mac can stay home.** Keep it awake and online with Dot charm running. You can talk to Dot from another Wi-Fi network.
+
+## Getting started
+
+**Coming soon.** We’re preparing the first public version and deciding how to distribute it.
+
+For the preview, you’ll need an [M5Stack StopWatch (C152)](https://docs.m5stack.com/en/core/StopWatch), a USB data cable, 2.4 GHz Wi-Fi and an Apple silicon Mac running macOS 14 or later.
+
+Installation replaces the factory watch app. Before you start, check the account requirements under **First setup**.
+
+## User guide
+
+<details>
+<summary><strong>First setup</strong></summary>
+
+### Check your accounts
+
+- **A Tailscale account.** The [Mac app](mac/README.md#set-up) helps you set up [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) so the watch can reach your Mac.
+- **Your Dot in ChatGPT** with access to [private OpenAI tunnels](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) and [custom plugins](mac/README.md#connect-to-dot). A Pet is optional.
+
+### Connect your watch
+
+1. **On your Mac**, open Dot charm and follow [Mac setup](mac/README.md#set-up). The app prepares its own network connection and downloads the speech model if needed.
+2. **Connect one M5Stack StopWatch C152** with a USB data cable. Follow [Set up the StopWatch over USB](mac/README.md#set-up-the-stopwatch-over-usb). Installation replaces the factory watch app and pairs the watch with your Mac. Leave the cable connected until the app confirms startup.
+3. **On the watch**, press yellow and blue together, release both, then tap **Wi-Fi**. Choose a 2.4 GHz network, enter the password if prompted and tap **Join**. Look for **Connected**.
+4. **Back on your Mac**, [save your Dot settings](mac/README.md#save-your-dot-settings) and [connect your usual Dot in ChatGPT](mac/README.md#connect-to-dot). Check that the Mac shows **Connected to Dot**.
+
+Keep your Mac awake, online and running Dot charm. You can close its window and leave it at home. The watch can use a different Wi-Fi network with internet access. You don’t need a phone app or glasses.
+
+[Ask your first question](#ask-by-voice)
+
+</details>
+
+<details>
+<summary><strong>Buttons and gestures</strong></summary>
+
+| To do this | Use |
 | --- | --- |
-| Red button, short press | Turn the screen off |
-| Any button while the screen is off | Wake the screen without performing the button’s usual action |
-| Red button, double press | Power off the watch |
-| Yellow button | Return home |
-| Blue button, short press | Switch between the clock and the conversation |
-| Blue button, hold for 350 ms | Prepare the microphone |
-| Release | Confirm the question for transcription and delivery to Dot |
-| Yellow and blue together | Open settings |
-| Drag up or down in the conversation | Read newer or older messages |
-| Settings → Wi-Fi | Pick a 2.4 GHz network or manage up to ten connections |
-| Settings → Date & time | Use automatic settings or edit the city, date and time |
+| Wake the screen | Press and release any button once |
+| Turn off just the screen | Press red once |
+| Power off the watch | Double-press red |
+| Return to the clock | Press yellow |
+| Switch between the clock and conversation | Press blue briefly |
+| Talk | Hold blue until **Listening** appears, speak, then release |
+| Open settings | Press yellow and blue together, then release both |
+| Read older or newer messages | Drag down or up in the conversation |
+| Change pages | Swipe left for the next page, right for the previous one, or tap an arrow |
 
-The home screen centers Wi-Fi and battery icons above the local date, weekday, time and companion. A slash marks a disconnected network. The battery shows an estimated level, turns red below 20% and shows a lightning bolt while charging. A dash indicates an unavailable reading.
+When the screen is dark, the first button press only wakes it. Release the button before trying the next action. Touch is ignored until the screen wakes.
 
-**Early battery checks.** Both runs started at 100% with Wi-Fi and new message delivery on. On [Watch 15](https://github.com/YusukeIt0/dot-charm/issues/92#issuecomment-7973471342), the owner confirmed the starting charge and the battery icon showed about 38% after 4 hours 7 minutes with the clock on. A [Watch 22 test build](https://github.com/YusukeIt0/dot-charm/issues/92#issuecomment-7983267587) logged an estimated 46% after 4 hours with one-minute auto-off and some screen activity. The builds and measurement methods differed, so these readings cannot isolate the effect of auto-off or predict total runtime.
+### Reading the clock
 
-Hang the watch from its strap or turn it upright. A steady tilt of about 25° from flat is enough. The screen and touch controls turn together by 180° after about a third of a second. The buttons keep their functions. Laying it flat or on its side keeps the last orientation. Rotation pauses during touch, button presses, microphone use and touch calibration.
+Your Pet appears with the local date, day and time. A slash through the Wi-Fi icon means the watch is offline. The battery icon estimates remaining charge. It turns red below 20%, shows a lightning bolt while charging and displays a dash when a reading is unavailable.
 
-Press yellow and blue together to open settings. Either button can lead by up to 150 ms while the presses overlap. Release both before the next action. Swiping down no longer opens settings.
+Hang the watch from its strap or turn it upright. Tilt it roughly 25° or more from flat and hold it steady for about a third of a second. The screen and touch controls turn together by 180°. The buttons keep their functions. Laying the watch flat or on its side keeps the last orientation. Rotation pauses while you touch the screen, press a button, use the microphone or calibrate touch.
 
-On any screen with page arrows, swipe left for the next page or right for the previous one. The arrows still work. You can start over a row or switch without selecting it. Settings and Language stop at the ends. Wi-Fi, region and city lists wrap around.
+### Ask by voice
 
-The first settings page shows Wi-Fi, Display and, on wireless builds, Update. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis. The second page has Date & time, Language and Vibration.
+If the screen is dark, press and release any button to wake it first.
 
-Open **Display** for **Text size** and **Auto-off**. The screen goes dark after one minute without input. Change this to 30 seconds, 3 minutes or **Never**. Red still turns the screen off with **Never** selected. The watch remembers the choice after a restart or update.
+1. Hold the **blue** button by itself. Wait for **Listening**.
+2. Ask one question. The shrinking mint ring shows how much of the 30 seconds is left.
+3. Release blue to send. Check the words on the screen in case the transcription missed something. Three moving dots give way to Dot’s reply.
 
-When the screen is off, touch is ignored and the watch keeps receiving messages. A new message lights the green indicator without waking the screen. Press any button once to turn the screen back on and clear the light. Release it before using the buttons again. The watch stays on the same screen, including a zoomed picture. It keeps the display on during voice input, sending, waiting for a reply, touch calibration and installation.
+**To cancel**, press yellow while still holding blue. If you cancel or reach 30 seconds, both devices discard the recording without transcribing it. Tapping the screen never starts recording.
 
-The watch vibrates twice when it saves a new message or follow-up. Tap anywhere on the **Vibration** row and lift your finger to switch it off or on. It starts on and remembers your choice across restarts and updates. The mint ring still shows unread messages when vibration is off.
+<p align="center">
+  <img src="assets/readme/how-it-works.svg" alt="The StopWatch sends your voice to your Mac. Your Mac sends text to your Dot. Replies travel back through the Mac." width="820">
+</p>
 
-Hold blue alone. Wait for **Listening**, then speak. The mint ring shrinks clockwise from the top to show how much of the 30 seconds remains. Audio can reach the paired Mac while you hold blue. Release to transcribe and send your question to Dot. Press yellow while holding blue to cancel. Cancellation and the 30-second limit discard the recording on both devices without transcription. Tapping the screen never starts recording.
+While you hold blue, audio can already reach the paired Mac. After you release it, the Mac uses Whisper small to transcribe your speech locally and sends the text to the Dot you connected. Audio stays between the watch and Mac. Dot charm does not save audio files.
 
-While the screen is on, the green light shines steadily while listening and gently pulses while sending and waiting for a reply. It turns off when the turn ends. The watch keeps its own power and download signals.
+</details>
 
-The Mac runs multilingual Whisper small locally. It sends the transcript to the Dot that accepted your connection. The audio stays between the watch and this Mac. Dot charm does not save audio files. Check the transcript on the watch because speech recognition can make mistakes. Use one question at a time.
+<details>
+<summary><strong>Messages and pictures</strong></summary>
 
-The settings menu offers Japanese, English, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. Text sizes are 26, 30 (default) and 34 pixels. In **Language** and **Text size**, tap an option to save it or **Back** to return without changing the selection. The keyboard, network names and clock share the same local font as the settings and conversation.
+**A mint ring around the clock means you have unread messages.** Press blue briefly to open the conversation. The ring clears when you reach the latest message. A follow-up quotes the original question. A message from Dot can also arrive on its own. Receiving either leaves the microphone off.
 
-## Conversation history
+The conversation opens at the latest exchange. Drag down for older messages or up to return to recent ones. Lift your finger to let the conversation coast, or touch it again to stop. A thin line on the right shows your position.
 
-A steady mint ring around the clock means you have unread messages. Press blue to read them. The ring disappears when you reach the latest message. A follow-up quotes the original question. A new message from Dot appears on its own. Receiving either leaves the microphone off. Waking to the clock clears the green light but keeps the mint ring until you see the latest message.
-
-Open the conversation to see the latest exchange. Drag down to read older messages and up to return to recent ones. Release to coast or touch to stop. A thin indicator follows the right edge while scrolling. A new watch starts empty.
-
-The watch shows your transcript and three moving dots while it waits for Dot. The answer replaces the dots. Only completed turns and received messages enter history. If the watch shows **Could not send**, delivery is uncertain. The watch does not resend the recording. Demo entries are hidden without deleting the underlying records.
-
-A dedicated 192 KiB partition stores question and reply pairs, messages from Dot, local sequence numbers and timestamps. Space is reserved for the storage engine and the next write. When the budget is exceeded, the oldest complete records are removed after the new record commits. Short messages fit in greater numbers. A single record including metadata must fit within 24 KiB. An oversized record is rejected before eviction.
-
-The history is local to this watch. Anyone holding an unlocked watch can read it. Automatic removal of older exchanges does not guarantee physical erasure of flash cells.
+A new watch starts empty. The watch saves completed exchanges and incoming messages locally. Shorter messages leave room for more history. When space runs low, the oldest complete entries make way for new ones. [How the watch stores history](docs/development.md#conversation-storage)
 
 ### Pictures in replies
 
-Ask Dot for a picture. A small ring spins below the reply while the picture loads. Tap the picture to open it. Tap anywhere to return to the same place. You can still scroll by dragging over a picture. A picture can also arrive later with a follow-up.
+Ask Dot for a picture. A small ring spins under the reply while the picture loads. **Tap the picture to enlarge it. Tap anywhere to return to the same place.** Dragging across a picture still scrolls the conversation. Pictures can also arrive in follow-ups.
 
-The watch keeps up to four recent pictures with their messages. Open the conversation to see them offline, even after a restart or an update. New text does not displace a picture while its message is still in history. After a restart, the saved copy may show less detail. Pictures lost before this update cannot be recovered.
+The watch keeps up to four recent pictures with their messages for offline viewing, including after a restart or update. New text alone won't push a picture out while its message remains in history. Only pictures saved for the current pairing appear. After a restart the saved copy can show less detail.
 
-Only pictures saved for the current pairing appear. If a download or save fails, the text stays readable. A picture that could not be saved may disappear on restart. Anyone with an unlocked watch can see the pictures. Flash memory and private USB recovery copies can contain image data even after a picture leaves the conversation.
-
-Update both the watch and Mac app for pictures. Older versions continue to show the text. If Dot still offers only text, refresh the [Dot charm tools](mac/README.md#connect-to-dot). ChatGPT may ask before sending a picture.
+If a picture fails to download or save, you can still read the text. An unsaved picture can disappear on restart. Updating cannot recover pictures that were already lost.
 
 ### Color emoji
 
-The watch saves the original text first. When it needs an emoji, it asks the paired Mac for that sequence alone. The Mac uses its system emoji face. No extra font or account is required. Update both apps for color. Either update order preserves the text. Reconnect the watch after updating an older Mac if an image is still missing.
+The watch saves the text first. For an emoji it needs, it asks the paired Mac for just that sequence. The Mac renders it with its system emoji font. No extra font or account is needed.
 
-A cached emoji can be read offline. A square marks a missing or unsupported image. Support depends on the Mac's system version. The watch keeps up to 320 distinct images for the current pairing in separate flash space. If every slot is needed by saved messages, additional images use temporary memory and may need the Mac again after a restart. The watch keeps the conversation and does not fetch the surrounding text.
+Cached emoji work offline. A square can mean the image is missing or the Mac's system version doesn't support it. The watch can keep up to 320 distinct emoji images for the current pairing. When all slots are needed by saved messages, additional images may need the Mac again after a restart. The text stays on the watch.
 
-## Wi-Fi
+</details>
 
-Open Settings → Wi-Fi. The list shows known networks in range first, followed by up to 36 other names from the passive scan. The current connection is green. Out-of-range entries appear in gray at the end. Use the arrows to move three names at a time or **Rescan** to refresh the list.
+<details>
+<summary><strong>Your Pet</strong></summary>
 
-You can rescan while connected. If **Scan failed** appears, the watch still lists your saved networks. Tap **Rescan** to try again.
+During setup, Dot charm asks the Dot you connected for its Pet. A custom Pet is optional. Once the watch is online and its clock is set, it retrieves the image automatically. Keep the Mac app running. The first connection can take up to ten minutes. The Mac confirms delivery when the watch checks back with the saved image.
 
-Select a known network and tap **Join** to switch without retyping its password. Use **Password** to enter a replacement if the old one stops working. To remove one entry, select it, tap **Forget** and confirm. This also works out of range. Removing a different network leaves the current connection alone.
+To change the face, change your Pet in the connected Dot first. Then open **Settings → Update Pet** on the Mac and choose **Update Pet**. You can return to the clock while you wait. If Dot can't verify the new Pet, the watch keeps its last good face. The face still works offline. [Pet update details](mac/README.md#update-pet)
 
-Joining a new open network requires an explicit **Join** tap. For personal WPA2/WPA3 networks, enter 8–63 printable ASCII characters. Touch a letter to preview it at the top of the screen. Slide across the seven-column keyboard to correct the selection, then lift to enter the highlighted character. Slide out of the character grid before releasing to cancel. The left arrow at the top returns to network selection.
+</details>
 
-The lower row responds on contact. **ABC** toggles case, **123** selects numbers, and the delete key erases one character. In numeric mode use **#+=** for additional symbols and **abc** to return to letters. Hold the eye to reveal the end of the passphrase. Tap **Join** to connect.
+<details>
+<summary><strong>Settings</strong></summary>
 
-If touches consistently land away from their displayed targets, press yellow and blue together and hold the Settings heading for one second. Tap the center of each of the four highlighted dots in order. A consistent set of readings applies a local correction and returns home. Inconsistent samples repeat the check. Yellow cancels without changing the saved calibration. No keyboard coordinates are logged. A network that requires a browser sign-in or enterprise credentials is outside this preview.
+[Wi-Fi](#wi-fi) · [Display and notifications](#display-and-notifications) · [Date and time](#date-and-time) · [Language](#language)
 
-The watch remembers up to ten network names and passwords locally. On startup or after losing the connection, it tries compatible networks in range in order of most recent successful use. It keeps a working connection even if a more recently used network comes back. Only a successful join with a fresh IP address changes the saved password or priority. Joining an eleventh distinct network replaces the least recently used entry.
+Press **yellow and blue together**, then release both to open settings. Either button can go down first if the presses overlap within 150 ms. Swiping down does not open settings.
 
-Firmware updates preserve the list and its order. A watch with the original single entry can use it immediately. The next change writes the versioned 972-byte list to the same key. If the stored data cannot be read or validated, the watch blocks changes to the list. Stop the update and retain the existing settings for recovery.
+| Page | Options |
+| --- | --- |
+| 1 | **Wi-Fi**, **Display**, **Update** on watches set up for wireless updates |
+| 2 | **Date & time**, **Language**, **Vibration** |
 
-Forgetting a network does not securely erase the entire flash. On a device without flash encryption, someone with physical access may read saved credentials. Keep flash dumps private. USB status excludes network names and secrets.
+Where you see page arrows, you can also swipe across a row or switch without selecting it. Settings and Language stop at the first and last pages. Wi-Fi, region and city lists wrap around.
 
-## Date and time
+### Display and notifications
 
-**Automatic** is on by default. The watch shows local time, date and city. After connecting, it requests UTC from [Google Public NTP](https://developers.google.com/time/faq) and a time zone from the [World Time API by Time.Now](https://time.now) over HTTPS. The latter sees the public IP of the connection. The watch sends no Wi-Fi credentials, access point list, coordinates or audio to these services. Updates run in the background after reconnecting and every six hours. A failed update is retried after five minutes.
+- **Display → Auto-off** offers **30 sec**, **1 min** (default), **3 min** and **Never**. A short press of red still works with **Never**. The screen stays on during voice input, sending, waiting for a reply, touch calibration and installation.
+- **Display → Text size** offers **Small** (26 px), **Medium** (30 px, default) and **Large** (34 px).
+- **Vibration** is on by default. The watch vibrates twice when it saves a new message or follow-up. Tap anywhere on the row and lift your finger to toggle it. The unread ring works even with vibration off.
 
-If roaming or a VPN causes a wrong time zone, switch **Automatic** off and select **City**. Changing the city preserves UTC and adjusts the local date and time. Tap the ellipsis for the full list by region or UTC. The first page shows three shortcuts and includes the current selection. City names use local translations where available.
+The watch remembers your choices after a restart or update. [See the battery tests](#battery-tests).
 
-In manual mode, use **Date** or **Time**, tap the arrows and choose **Done** to save. **Back** discards the edit. If the city is unknown, select it first. The supported editing years are 2025–2037. During daylight saving changes, a nonexistent time is rejected and a repeated time uses the current offset when possible. Turning **Automatic** back on resumes both network updates and keeps the previous clock until a new reading arrives.
+| Green light | What it means |
+| --- | --- |
+| Screen off, light on | A message arrived. Press any button to wake the screen and clear the light. Your place is preserved, even in an enlarged picture. |
+| Screen on, steady light during a question | Listening |
+| Screen on, gently pulsing during a question | Sending or waiting for a reply |
 
-The switch and city persist on the watch. An older preview with either automatic setting disabled starts in manual mode. The RTC stores UTC and keeps time offline while powered. The build derives local offsets from the pinned IANA data through early January 2038, limited by the SDK's signed 32-bit time. Changes to future daylight saving rules require updated zone data and a rebuild.
+Waking the screen leaves the unread ring in place until you view the latest message. The light goes out when a voice exchange ends. The watch also has its own power and download signals.
 
-## Pull request checks
+### Wi-Fi
 
-Use a Git checkout, Python 3.12, curl, a C++11 compiler and zlib development headers. Run the same check locally as on GitHub.
+Open **Settings → Wi-Fi**. The row in Settings shows the current network or connection state. Long names end in an ellipsis. The list shows saved networks in range first, followed by up to 36 other names from a passive scan. Green marks the current connection. Saved networks out of range appear in gray at the end.
 
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python tools/verify.py
-```
+- **Find a network.** Swipe or use the arrows to move three names at a time. Tap **Rescan** to refresh, even while connected.
+- **Join a network.** Select it and tap **Join**. A new open network also needs an explicit tap on **Join**. Personal WPA2/WPA3 passwords must contain 8–63 printable ASCII characters. Browser sign-in and enterprise credentials are unsupported in the preview.
+- **Switch networks.** Choose a known network and tap **Join**. If its password changed, tap **Password** to replace it.
+- **Forget a network.** Select it, tap **Forget** and confirm. This works even when it's out of range. Removing a different network leaves your current connection alone.
 
-The required job always validates the workflow files and the structured review schema. To run those checks locally, install `check-jsonschema==0.38.2`, run `check-jsonschema --builtin-schema vendor.github-workflows .github/workflows/*.yml` and then `python -m tools.review_config`.
+#### Entering a password
 
-[Check selection](tools/ci_scope.py) compares the checked-out pull request merge with its base. Only ordinary edits to the two review workflows, `tools/review.py`, `tests/test_review.py` and the body of **Independent review** below qualify for review tests alone. The job runs `python -m unittest discover -v -s tests -p test_review.py` without installing build tools or downloading the font. Mixed changes, additions, removals, shared CI edits, manual runs and missing or ambiguous evidence use the full suite.
+Touch a character to preview it above the seven-column keyboard. Slide to correct the selection, then lift to enter it. Slide outside the grid before lifting to cancel. The upper left arrow returns to the network list.
 
-The full runner copies source files into a temporary directory. It includes new non-ignored tests and leaves your local Pet, recovery files and firmware untouched. It tests the build validator, downloads the pinned public font, checks its SHA-256, generates assets, runs the host tests and builds the default and wireless firmware. The final check validates the partition layout, capacity and the pairing of application and font. It never uploads a binary or flashes a device. Pass `--font /path/to/NotoSansCJKjp-Medium.otf` to use a matching local copy.
+The bottom row responds as soon as you touch it. **ABC** changes case, **123** shows numbers and **#+=** shows more symbols. Use **abc** to return to letters. The delete key removes one character. Hold the eye to reveal the end of the password. Tap **Join** when done.
 
-### Extending the checks
+#### Reconnecting
 
-- Add a standalone C++ program with a `main` under `tests/`. Every `.cpp` there is compiled separately with warnings as errors. Use headers for shared helpers.
-- Put Python `unittest` cases in `tests/test_*.py`. Use packages for nested Python suites. Both suites must contain tests.
-- Keep shared build steps in [tools/verify.py](tools/verify.py). [GitHub Actions](.github/workflows/checks.yml) runs it for the full suite and on manual request. A new commit cancels an outdated run on the same PR.
-- Main requires the `StopWatch checks` result. Keep that job name stable and avoid filters that leave a required check pending. If a new job must replace it, run both first, verify the new result, update the rule, then retire the old job. Keep physical observations separate from automated checks.
+The watch remembers up to ten networks and their passwords. At startup or after losing a connection, it tries compatible networks in range, starting with the most recently used. It keeps a working connection when another saved network returns. A new password or priority takes effect only after a successful connection with a fresh IP address. Joining an eleventh network replaces the least recently used one.
 
-### Independent review
+### Date and time
 
-New public issues and ready pull requests to `main` get a static review from **charmsweeper**. New PR commits request a fresh review. Maintainers with write access can comment `/charm review` to repeat it after edits or new evidence. The result updates one comment. Never post credentials, personal data, private artwork, recordings or flash backups.
+Open **Settings → Date & time**. **Automatic** is on by default. The watch shows local time, date and city, and keeps time offline while powered.
 
-When there are findings, the comment starts with severity counts. **High** covers data loss, privacy or security failures and blocked core use without recovery. **Medium** covers impaired behavior with a workaround or recoverable failures. **Low** covers minor, concrete problems. Each finding gives the trigger, user impact, suggested fix and a way to verify it. PR findings cite a file and line. Issues can omit unknown locations. The reviewer lists next steps and limitations separately when relevant.
+If roaming or a VPN puts you in the wrong time zone, turn off **Automatic** and tap **City**. The three shortcuts include your current selection. Tap the ellipsis to see all cities by region or to select UTC. Names use local translations when available. Changing cities adjusts local time and date while preserving UTC.
 
-All three levels require resolution before merging. An incomplete or failed review also blocks the merge check.
+To set **Date** or **Time** manually, choose a city first if needed, use the arrows and tap **Done**. **Back** discards the edit. The watch accepts years from 2025 through 2037. During daylight saving changes it rejects skipped times and uses the current offset for repeated times when possible. Turn **Automatic** back on to resume both updates. The current clock stays in place until a new reading arrives.
 
-Issue reviews, pull request reviews and manual re-reviews use Claude Opus 5.6 through a separate Claude subscription token. Reviews consume subscription usage. There is no API key fallback. No credentials or review software are required on the watch or in the Mac app.
+With **Automatic** on, the watch requests UTC from [Google Public NTP](https://developers.google.com/time/faq) and the time zone over HTTPS from [Time.Now](https://time.now). The time zone service sees your public IP address. Neither service receives Wi-Fi credentials, a list of access points, coordinates or audio from the watch. Checks run after reconnection and every six hours. A failed check retries after five minutes.
 
-For maintainers, install the private `charmsweeper` GitHub App on this repository only with Issues and Pull requests read/write and no webhook. Use the Mac stopwatch icon from `mac/Icon.swift`. Set the Actions variable `CHARMSWEEPER_CLIENT_ID` and secrets `CHARMSWEEPER_PRIVATE_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` using [subscription authentication](https://code.claude.com/docs/en/github-actions). Only the publisher requests a short-lived App token. It requests Pull requests write access only for PRs. The app needs no Contents write access. Keep all credentials out of comments, logs and the checkout.
+### Language
 
-Identical automatic requests reuse a verified completed result, including unresolved findings. A manual request always asks for a fresh review. After a publishing failure use the command to start a fresh review. Retrying only the report job cannot verify a result from another attempt. For external contributors the workflow checks the previous 24 hours for 3 public review starts by the same person or 10 across the repository. Skipped model steps, ordinary comments and maintainer reviews do not spend this allowance. Requests starting at the same time can overlap. Maintainers can still request a review if a limit is reached.
+A new USB installation uses your Mac’s first preferred language, or English if that language is unsupported. **Language** offers English, Japanese, Korean, Traditional Chinese, Simplified Chinese, French, German, Italian and Spanish. In **Language** or **Text size**, tap an option to save or **Back** to leave without changing it. Updates keep the watch's current language.
 
-The reviewer receives the public title, description, human conversation comments, PR diff and relevant public source from `main`. Inline reviews and attachments are outside this input. No PR checkout, artifacts or caches enter the privileged workflow. The model job has read-only GitHub access. A separate job publishes the result. Large or binary patches, failed authentication and incomplete reviews require maintainer attention.
+</details>
 
-Before merging, read the findings and use an up-to-date trusted copy of `main` with Python 3 and the authenticated GitHub CLI.
+<details>
+<summary><strong>Battery life</strong></summary>
 
-```sh
-python3 tools/review.py check PR_NUMBER
-```
+### Battery tests
 
-This read-only command checks the review against the current changes, discussion, base, publishing workflow and successful `StopWatch checks`. Resolve findings and request a fresh review if anything changed. Check relevant device evidence and obtain merge approval separately. The reviewer never approves, merges or closes an item.
+The screen turns off after one minute by default. The table shows estimated charge at the start and after four hours on the same StopWatch with Wi-Fi connected (Watch 22 test builds).
 
-## Build for a watch
-
-Use the same virtual environment and a local copy of [Noto Sans CJK JP Medium](https://github.com/notofonts/noto-cjk/tree/main/Sans/OTF/Japanese) 2.004. Review the [font license](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE) before distributing derived assets.
-
-```sh
-python tools/prepare.py --font /path/to/NotoSansCJKjp-Medium.otf
-pio run -e stopwatch -t clean
-pio run -e stopwatch
-python tools/check_build.py
-```
-
-The build converts every glyph to a 34 px, four-level coverage mask. Each group of 32 glyphs is compressed independently. The watch caches decoded groups in PSRAM and scales them for labels, keys, the clock and other text. All locales share the same file. The build derives regional glyph substitutions and variation sequences from the source font. Outside recognized emoji sequences in conversations, the renderer maps one Unicode scalar at a time, with support for variation selectors. It does not perform general complex-script shaping. Unsupported characters display as an outline square without changing the source text.
-
-The default companion is a simple face. To use your own artwork, add `--sprite /path/to/sheet.png` to the preparation command and rebuild. The optional PNG or WebP sheet can be 1536 × 1872 or 1536 × 2288. Both formats use eight columns of 192 × 208 frames. The first row provides idle poses, the seventh listening poses and the fourth a greeting.
-
-Keep local artwork and recovery data under the ignored `.runtime/` directory. A personalized firmware binary contains that artwork. When changing the font, labels, zone data or artwork, rerun the preparation command with your new options, then run `pio run -e stopwatch -t clean` before rebuilding. This prevents the assembler from reusing an earlier copy of the image data.
-
-## Wi-Fi updates (development builds)
-
-Wireless updates require a compatible USB installation and a signed watch release. The standard preview still uses USB. No public watch feed or physical recovery test is implied by this build.
-
-On an enabled watch, press yellow and blue together and choose **Update**. Connect to Wi-Fi or tethering, charge the watch and tap **Update now**. Keep it powered through restart. Checking and installing on the watch work without a Mac or Dot.
-
-To update from the paired Mac, return the watch to the clock. Choose **Update** next to StopWatch and confirm. No USB cable is needed. The watch shows the download and installation progress. If the Mac loses contact, check the watch screen. If it asks you to try again, check Wi-Fi and confirm the update again.
-
-Use the [Mac installer and recovery procedure](mac/README.md#wireless-watch-builds) for this layout. The single-slot addresses and commands below **must never be used on a wireless installation**. They would overwrite the second slot and could destroy pairing data.
-
-## Hardware precautions
-
-This layout dedicates a 16 MB C152 to Dot charm. The font overwrites the original watch application and overlaps the application of the earlier preview. **Back up and verify the original device first.** Keep a private recovery copy of the running preview if you need to return to it. Never publish a full flash dump or a personalized firmware image.
-
-The offline checker inspects the following three parts of a single update. Install the matching set in one maintenance session with stable USB power, verifying each write. Switch the partition table last. Do not boot between writes. An interrupted migration may require USB recovery.
-
-| Part | File | Address |
+| Screen | Message checks | Charge estimate |
 | --- | --- | --- |
-| Application | `.pio/build/stopwatch/firmware.bin` | `0xa10000` |
-| Compressed font | `.runtime/font.bin` | `0x10000` |
-| Partition table | `.pio/build/stopwatch/partitions.bin` | `0x8000` |
+| Always on | On | 100% → 38% |
+| Off after 1 minute | On | 100% → 46% |
+| Off after 1 minute | Off for testing | 96% → 41% |
 
-Inspect the specific board, flash capacity, security state, existing table and contents of target ranges before migrating. The application destination must be available. The previous preview's settings at `0x9d0000` and the bootloader stay in place. Do not erase the entire chip, write a padded image across these gaps or use a generic PlatformIO upload. If startup fails, restore the prior application and partition table from verified backups before retrying.
+These voltage estimates can’t predict total battery life. The last two runs started at different voltages. Over comparable periods we couldn’t measure a clear benefit from disabling message checks. [Display tests](https://github.com/YusukeIt0/dot-charm/issues/110) · [Message tests](https://github.com/YusukeIt0/dot-charm/issues/92)
 
-### Upgrade from the dedicated layout without history
+</details>
 
-The two Pet cache slots occupy 0xe00000 through 0xffffff. The USB installer checks that this area is unused before adding the partition. The device downloads a new image into the inactive slot and verifies it before marking it complete. Use the Mac installer for a paired watch. A standalone build has no pairing credentials.
+<details>
+<summary><strong>Updates</strong></summary>
 
-The font must end by `0x842000`. The next 14 sectors, `[0x842000, 0x850000)`, hold seven rotating 8 KiB picture records. Four recent pictures can be visible at once. The extra slots let the watch write and verify a replacement before retiring an older copy. Each record stores a compressed image, a pairing fingerprint, a message sequence, a digest of the original history row and checksums. No link or download token is saved. Opening the conversation and restarting require no picture writes. Never clear an unknown sector to make space.
+Use the [Mac app and a USB cable](mac/README.md#set-up-the-stopwatch-over-usb) for the standard preview. [Mac app updates](mac/README.md#update-the-mac-app) are separate.
 
-The last 336 sectors of the typeface partition, `[0x850000, 0x9a0000)`, are reserved for pairing-specific emoji. The emoji cache ignores unknown, incomplete, corrupt or foreign sectors. A full cache never evicts an emoji used by retained history. Changing pairing prevents reuse of old images and may reduce available capacity.
+### Update over Wi-Fi
 
-The table reserves `0x9a0000` through `0x9cffff` for history in the unused tail of the former font area. The application and settings offsets are unchanged. Verify the installed table and the old and new font sizes before switching. Stop if the old font overlaps this range, if its contents cannot be accounted for or if any existing settings cannot be retained. Keep the preceding table with the previous application for rollback. When the installed font already matches, only the application and table need replacement, in that order. Verify both before restarting. Never erase the settings or a previously initialized history partition.
+Wireless updates require a compatible USB installation and a signed watch release. If your watch supports them, charge it, connect to Wi-Fi or a hotspot and keep it powered through restart.
 
-For subsequent updates on a watch **already migrated to this exact layout**, verify the connected device and its current table first. With esptool 5 and the correct serial port in `PORT`, install both payloads in a single operation. This leaves the table, bootloader and settings intact. Do not use this command for an original watch or a previous layout.
+- **From the watch**, open **Settings → Update** and tap **Update now**. The watch can check and install on its own, even with the Mac off.
+- **From the paired Mac**, return the watch to the clock, click **Update** next to StopWatch and confirm. You can follow progress on the watch without a cable. If the Mac loses contact, check the watch. If prompted to retry, check Wi-Fi and confirm again.
 
-```sh
-python tools/check_build.py && python -m esptool --chip esp32s3 --port "$PORT" --baud 921600 write-flash 0x10000 .runtime/font.bin 0xa10000 .pio/build/stopwatch/firmware.bin
-```
+</details>
 
-For a running test build, the USB serial console at 115200 baud reports display dimensions, touch availability, preference storage, companion presence and the active view, along with clock, connection and sync states. Verify `charm: history=ready` after migration and another restart. In the conversation view, `voice_display_ms` measures the time from button release through the first draw with the recognized question. Starting a new recording clears the previous timing. The USB console reports the operation, last network phase, HTTP status (zero if unavailable) and elapsed milliseconds. The phases distinguish connection setup, a reported TLS handshake or certificate error, request headers, audio upload, waiting for the response and completion. A timeout without a TLS error does not identify which relay failed. The report also includes the elapsed milliseconds to start and finish writing audio and a count of displayed turns. It omits SSIDs, credentials, audio and conversation content.
+<details>
+<summary><strong>Troubleshooting</strong></summary>
 
-For a C152 cold-start check, disconnect USB, power off, then turn the watch on and check that the clock is visible. Reconnect without resetting. The periodic `charm: reset=` line reports the ESP reset reason, whether the display expander responded (`ioe_ready`) and time spent waiting (`ioe_wait_ms`). The watch stops starting new probes after two seconds and hands the bus back to M5Unified. A ready report alone cannot confirm a lit panel.
+| If you see this | Try this |
+| --- | --- |
+| **Could not send** | Check the conversation before repeating a request. Delivery is uncertain and the watch does not resend the recording. Check Wi-Fi and [the Mac connection](mac/README.md#after-setup). |
+| **Scan failed** | Saved Wi-Fi networks remain available. Tap **Rescan** to try again. |
+| Replies contain only text | Update the Mac app and watch, then [refresh the Dot charm tools](mac/README.md#connect-to-dot) if needed. ChatGPT may ask for permission before sending a picture. |
+| An emoji is missing | Update the watch and Mac in either order, then reconnect the watch. Existing text is preserved. |
+| Taps consistently land in the wrong place | Open Settings and hold its heading for one second. Tap the centers of the four dots in order. Consistent readings save the correction and return to the clock. Otherwise the check repeats. Yellow cancels without changing calibration. Keyboard coordinates are never logged. |
+| USB installation stopped midway | Reconnect the same watch to the same Mac. Choose **Check**, then **Restore**. [USB recovery](mac/README.md#set-up-the-stopwatch-over-usb) |
+
+</details>
+
+<details>
+<summary><strong>Privacy</strong></summary>
+
+Anyone holding an unlocked watch can read messages, view pictures and speak to your Dot. ChatGPT may retain the conversation. Stop the connection or quit Dot charm on the Mac to stop sharing.
+
+Removing a network or an older exchange does not guarantee physical erasure from flash. Someone with physical access could read credentials on a watch without flash encryption. Keep USB recovery copies private. They can contain Wi-Fi credentials, messages, artwork and pictures, even after a picture leaves the conversation. [Mac privacy and recovery](mac/README.md#privacy-and-recovery)
+
+</details>
+
+## Development
+
+[Development guide](docs/development.md) · [Dot charm for Mac](mac/README.md)
 
 ## License
 
-Copyright 2026 YusukeIt0
-
-Dot charm's original code and documentation are licensed under the [Apache License, Version 2.0](LICENSE).
-
-Third-party libraries and data retain their own licenses. Noto Sans CJK and the compressed font generated by the build are covered by the [SIL Open Font License 1.1](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE). If you distribute a firmware image, check the licenses of its dependencies and make sure you have permission to share any custom artwork it contains.
-
-The emoji matcher uses [Unicode 17 emoji data](https://www.unicode.org/Public/17.0.0/emoji/emoji-test.txt) under the [Unicode License](mac/Resources/Unicode-LICENSE.txt). Regenerate the lookup table with `python tools/emoji_table.py /path/to/emoji-test.txt > include/emoji_table.h` using the pinned input. The product contains no system emoji font or pre-rendered emoji collection.
+Dot charm’s original code and documentation are licensed under the [Apache License, Version 2.0](LICENSE). [Third-party licenses](docs/development.md#license)

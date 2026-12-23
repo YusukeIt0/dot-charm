@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="64" height="64">
+  <title>Dot charm</title>
+  <!-- The Mac app mark, following mac/Icon.swift. -->
+  <defs>
+    <linearGradient id="blue" x1=".34" y1="0" x2=".66" y2="1">
+      <stop stop-color="#2180ff"/><stop offset="1" stop-color="#1a33b3"/>
+    </linearGradient>
+  </defs>
+  <rect x="82" y="82" width="860" height="860" rx="196" fill="url(#blue)"/>
+  <rect x="432" y="174" width="160" height="84" rx="42" fill="#fff"/>
+  <rect x="243" y="278" width="126" height="96" rx="48" fill="#ffc729"/>
+  <rect x="655" y="278" width="126" height="96" rx="48" fill="#40d6ff"/>
+  <circle cx="512" cy="548" r="280" stroke="#fff" stroke-width="40" fill="#0a1229"/>
+  <path d="M418 505v53m188-53v53" stroke-width="72" stroke="#fff" stroke-linecap="round"/>
+</svg>

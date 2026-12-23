@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="286" viewBox="0 0 1080 286" role="img" aria-labelledby="title desc">
+  <title id="title">How Dot charm works</title>
+  <desc id="desc">Voice travels from the StopWatch to your Mac. Your Mac transcribes it and sends the text to your Dot in ChatGPT. Replies come back through your Mac to the StopWatch.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".25">
+      <stop stop-color="#f0eefe"/><stop offset="1" stop-color="#def8ee"/>
+    </linearGradient>
+    <linearGradient id="display" x2=".8" y2="1">
+      <stop stop-color="#285681"/><stop offset="1" stop-color="#172b3b"/>
+    </linearGradient>
+    <g id="pet">
+      <path d="M-48-9L-49-48Q-49-58-39-53L-16-39Q0-42 16-39L39-53Q49-58 49-48L48-9Q66 39 0 39Q-66 39-48-9Z" fill="#fff3dc"/>
+      <path d="M-48-9L-49-48Q-49-58-39-53L-16-39L-4-40Q-6-4-50 1Z" fill="#ffa643"/>
+      <path d="M16-39L39-53Q49-58 49-48L48-9L50 1Q10 1 7-40Z" fill="#5a4542"/>
+      <path d="M-42-24L-43-47L-26-36ZM42-24L43-47L26-36Z" fill="#f89186"/>
+      <g fill="#312329"><ellipse cx="-20" cy="3" rx="5" ry="7"/><ellipse cx="20" cy="3" rx="5" ry="7"/></g>
+      <path d="M-7 15Q-3 21 0 14Q3 21 7 15" stroke="#432d27" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <g fill="#fcaa98"><ellipse cx="-32" cy="13" rx="8" ry="4"/><ellipse cx="32" cy="13" rx="8" ry="4"/></g>
+    </g>
+    <g id="flow" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-79 86H79L68 75M79 86L68 97" stroke="#255697"/>
+      <path d="M79 131H-79L-68 120M-79 131L-68 142" stroke="#167263"/>
+    </g>
+  </defs>
+  <rect width="1080" height="286" rx="28" fill="url(#bg)"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="600" text-anchor="middle">
+    <g transform="translate(145 109)">
+      <rect transform="rotate(-45)" x="-15" y="-81" width="30" height="18" rx="5" fill="#ffb82c"/>
+      <rect transform="rotate(45)" x="-15" y="-81" width="30" height="18" rx="5" fill="#438dff"/>
+      <rect transform="rotate(-135)" x="-11" y="-79" width="22" height="16" rx="4" fill="#ef4837"/>
+      <circle r="72" fill="#0c121a" stroke="#354257" stroke-width="6"/>
+      <text y="-22" fill="#fff" font-size="31">09:41</text>
+      <use xlink:href="#pet" transform="translate(0 25) scale(.72)"/>
+    </g>
+    <g transform="translate(540 112)">
+      <rect x="-98" y="-63" width="196" height="128" rx="11" fill="#172332"/>
+      <rect x="-91" y="-56" width="182" height="113" rx="6" fill="url(#display)"/>
+      <path d="M-117 63H117Q117 75 105 75H-105Q-117 75-117 63Z" fill="#627888"/>
+      <path d="M-55-6v12m11-20v28m11-38v48m11-36v24m11-19v14" fill="none" stroke="#8cf2dd" stroke-width="6" stroke-linecap="round"/>
+      <path d="M9-17H59M9 0H59M9 17H38" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(932 108)">
+      <path d="M0-73C-49-73-82-44-82-1Q-82 36-51 55L-59 78L-16 65C34 75 82 47 82-1C82-44 49-73 0-73Z" fill="#224559"/>
+      <use xlink:href="#pet" y="4"/>
+    </g>
+    <use xlink:href="#flow" x="325"/><use xlink:href="#flow" x="754"/>
+    <g font-size="26">
+      <g fill="#255697"><text x="325" y="64">Voice</text><text x="754" y="64">Text</text></g>
+      <g fill="#167263"><text x="325" y="171">Reply</text><text x="754" y="171">Reply</text></g>
+    </g>
+    <g fill="#183043" font-size="32">
+      <text x="145" y="242">StopWatch</text><text x="540" y="242">Your Mac</text><text x="932" y="242">Your Dot</text>
+    </g>
+  </g>
+</svg>
