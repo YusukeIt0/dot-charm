@@ -2,16 +2,22 @@
 
 [Overview](../README.md) · [Mac companion](../mac/README.md) · [Controls](#controls) · [Messages](#conversation-history) · [Settings](#settings) · [Troubleshooting](#troubleshooting)
 
-## First setup
+These instructions are for the preview. Already paired? [Talk to Dot](#talk-to-dot).
 
-These instructions are for the preview. If you already have a paired watch, skip to [Talk to Dot](#talk-to-dot).
+## What you need
+
+- **[M5Stack StopWatch (C152)](https://shop.m5stack.com/products/m5stack-stopwatch-dev-kit-esp32-s3)**, a USB data cable for setup and 2.4 GHz Wi-Fi. Installation replaces the factory watch app. [Hardware details](https://docs.m5stack.com/en/core/StopWatch)
+- **An Apple silicon Mac** running macOS 14 or later. You’ll also need a Tailscale account. The [Mac app](../mac/README.md#set-up) helps you set up [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) so the watch can reach your Mac.
+- **Your Dot in ChatGPT** with access to [private OpenAI tunnels](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) and [custom plugins](../mac/README.md#connect-to-dot). A [Pet](#your-pet) is optional.
+
+## First setup
 
 1. **On your Mac**, open Dot charm and follow [Mac setup](../mac/README.md#set-up). The app prepares its own network connection and downloads the speech model if needed.
 2. **Connect one M5Stack StopWatch C152** with a USB data cable. Follow [Set up the StopWatch over USB](../mac/README.md#set-up-the-stopwatch-over-usb). Installation replaces the factory watch app and pairs the watch with your Mac. Leave the cable connected until the app confirms startup.
 3. **On the watch**, press yellow and blue together, release both, then tap **Wi-Fi**. Choose a 2.4 GHz network, enter the password if prompted and tap **Join**. Look for **Connected**.
 4. **Back on your Mac**, [save your Dot settings](../mac/README.md#save-your-dot-settings) and [connect your usual Dot in ChatGPT](../mac/README.md#connect-to-dot). Check that the Mac shows **Connected to Dot**.
 
-Keep your Mac awake, online and running Dot charm. You can close its window. The watch can use a different Wi-Fi network from your Mac.
+Keep your Mac awake, online and running Dot charm. You can close its window and leave it at home. The watch can use a different Wi-Fi network with internet access. You don’t need a phone app or glasses.
 
 ## Talk to Dot
 
@@ -22,6 +28,10 @@ If the screen is dark, press and release any button to wake it first.
 3. Release blue to send. Check the words on the screen in case the transcription missed something. Three moving dots give way to Dot’s reply.
 
 **To cancel**, press yellow while still holding blue. If you cancel or reach 30 seconds, both devices discard the recording without transcribing it. Tapping the screen never starts recording.
+
+<p align="center">
+  <img src="../assets/readme/how-it-works.svg" alt="The StopWatch sends your voice to your Mac. Your Mac sends text to your Dot. Replies travel back through the Mac." width="820">
+</p>
 
 While you hold blue, audio can already reach the paired Mac. After you release it, the Mac uses Whisper small to transcribe your speech locally and sends the text to the Dot you connected. Audio stays between the watch and Mac. Dot charm does not save audio files.
 
@@ -92,7 +102,7 @@ Where you see page arrows, you can also swipe across a row or switch without sel
 - **Display → Text size** offers **Small** (26 px), **Medium** (30 px, default) and **Large** (34 px).
 - **Vibration** is on by default. The watch vibrates twice when it saves a new message or follow-up. Tap anywhere on the row and lift your finger to toggle it. The unread ring works even with vibration off.
 
-The watch remembers your choices after a restart or update. [Battery observations with and without auto-off](https://github.com/YusukeIt0/dot-charm/issues/110)
+The watch remembers your choices after a restart or update. [Battery tests](#battery-tests)
 
 | Green light | What it means |
 | --- | --- |
@@ -101,6 +111,18 @@ The watch remembers your choices after a restart or update. [Battery observation
 | Screen on, gently pulsing during a question | Sending or waiting for a reply |
 
 Waking the screen leaves the unread ring in place until you view the latest message. The light goes out when a voice exchange ends. The watch also has its own power and download signals.
+
+### Battery tests
+
+The screen turns off after one minute by default. The table shows estimated charge at the start and after four hours on the same StopWatch with Wi-Fi connected (Watch 22 test builds).
+
+| Screen | Message checks | Charge estimate |
+| --- | --- | --- |
+| Always on | On | 100% → 38% |
+| Off after 1 minute | On | 100% → 46% |
+| Off after 1 minute | Off for testing | 96% → 41% |
+
+These voltage estimates can’t predict total battery life. The last two runs started at different voltages. Over comparable periods we couldn’t measure a clear benefit from disabling message checks. [Display tests](https://github.com/YusukeIt0/dot-charm/issues/110) · [Message tests](https://github.com/YusukeIt0/dot-charm/issues/92)
 
 ### Language
 

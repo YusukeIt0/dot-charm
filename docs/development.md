@@ -4,6 +4,8 @@
 
 Run the commands in this document from the repository root. You can run the checks and build the watch software without a device. For a paired watch, use the [Mac installer](../mac/README.md#set-up-the-stopwatch-over-usb). A standalone build has no pairing credentials.
 
+To report a problem or suggest a change, [open an issue](https://github.com/YusukeIt0/dot-charm/issues). Keep private messages, Pet files and device backups out of public reports.
+
 ## Pull request checks
 
 Use a Git checkout, Python 3.12, curl, a C++11 compiler and zlib development headers. Prepare the environment and run the full watch checks.
