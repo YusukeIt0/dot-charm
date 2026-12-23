@@ -31,7 +31,9 @@ Hang the watch from its strap or turn it upright. A steady tilt of about 25° fr
 
 Press both buttons together to open settings. Either button can lead by up to 150 ms while the presses overlap. Release both before the next action. Swiping down no longer opens settings.
 
-Each settings row shows an icon and the current value. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis on this screen. The remaining rows show the current language, text size and automatic or manual clock mode. Rows open on contact. Lift your finger to confirm a language or text size.
+The first settings page shows Wi-Fi, Date & time and, on wireless builds, Update. Wi-Fi shows the connected network name or the connection state. Long names end in an ellipsis. Tap the right arrow to reach Language, Text size and Vibration. The left arrow takes you back. Choosing a language or text size returns you to the same page.
+
+The watch vibrates twice when it saves a new message or follow-up. Tap anywhere on the **Vibration** row and lift your finger to switch it off or on. It starts on and remembers your choice across restarts and updates. The mint ring still shows unread messages when vibration is off.
 
 Hold blue alone. Wait for **Listening**, then speak. The mint ring shrinks clockwise from the top to show how much of the 30 seconds remains. Audio can reach the paired Mac while you hold blue. Release to transcribe and send your question to Dot. Press yellow while holding blue to cancel. Cancellation and the 30-second limit discard the recording on both devices without transcription. Tapping the screen never starts recording. The red button retains the device's power controls.
 

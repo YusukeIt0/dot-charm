@@ -16,6 +16,7 @@ int main() {
   assert(validClock(2026, 23, 59));
   Interface ui;
   assert(ui.size == 1 && ui.screen == Screen::Home);
+  assert(ui.vibration && ui.settingsPage == 0);
   assert(batteryWidth(-1) == -1 && batteryWidth(101) == -1);
   assert(batteryWidth(0) == 0 && batteryWidth(1) == 1);
   assert(batteryWidth(50) == 12 && batteryWidth(100) == 24);
@@ -31,7 +32,7 @@ int main() {
     uint32_t now = 0xfffffff0;
     ui.buttons(now, yellowFirst, !yellowFirst);
     ui.buttons(now + delta, true, true);
-    assert(ui.screen == Screen::Settings && !ui.buttonHeld);
+    assert(ui.screen == Screen::Settings && ui.settingsPage == 0 && !ui.buttonHeld);
     ui.buttons(now + 500, true, true);
     ui.buttons(now + 800, !yellowFirst, yellowFirst);
     ui.buttons(now + 900, false, false);
@@ -82,60 +83,95 @@ int main() {
   }
   chord(true, 100);
   assert(ui.screen == Screen::Settings);
-  const Screen targets[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock};
-  for (int row = 0; row < 4; ++row) {
-    int y = 174 + row * 64;
-    assert(SettingsMenu::rowY(row) == y);
-    for (int x : {60, 61, 95, 120, 233, 358, 381, 404, 405}) {
-      Interface touch = ui;
-      touch.tap(x, y);
-      assert(touch.screen == (x < 61 || x > 404 ? Screen::Settings : targets[row]));
+  // A USB-only installation has no Update target in the third slot.
+  assert(SettingsMenu::count(0) == 2 && SettingsMenu::count(1) == 3);
+  const Screen targets[][3] = {{Screen::WiFi, Screen::Clock, Screen::Settings},
+                               {Screen::Language, Screen::Size, Screen::Settings}};
+  for (int page = 0; page < 2; ++page) {
+    assert(ui.settingsPage == page);
+    for (int row = 0; row < 3; ++row) {
+      int y = 159 + row * 67;
+      assert(SettingsMenu::rowY(row) == y);
+      for (int x : {60, 61, 95, 120, 233, 348, 381, 404, 405}) {
+        Interface touch = ui;
+        const bool inside = x >= 61 && x <= 404;
+        const auto target = inside ? targets[page][row] : Screen::Settings;
+        assert(touch.navigateOnPress(x, y) == (target != Screen::Settings));
+        touch.tap(x, y);
+        assert(touch.screen == target && touch.settingsPage == page);
+        assert(touch.vibration == !(inside && page == 1 && row == 2));
+      }
+      // The outermost corner of a round end must fit inside the display.
+      assert(144 * 144 + (y - 233) * (y - 233) <= (233 - 28) * (233 - 28));
     }
-    // The outermost corner of a round end must fit inside the display.
-    assert(145 * 145 + (y - 233) * (y - 233) <= (233 - 27) * (233 - 27));
+    for (int y : {102, 192, 259, 327, 405, 428}) {
+      assert(!ui.navigateOnPress(233, y));
+      ui.tap(233, y);
+      assert(ui.screen == Screen::Settings && ui.settingsPage == page && ui.vibration);
+    }
+    for (int x : {233, page ? 306 : 160}) {
+      assert(!ui.navigateOnPress(x, 354));
+      ui.tap(x, 354);
+      assert(ui.settingsPage == page);
+    }
+    const int arrow = page ? 160 : 306;
+    assert(ui.navigateOnPress(arrow, 354));
+    ui.tap(arrow, 354);
+    assert(ui.screen == Screen::Settings && ui.settingsPage == 1-page);
   }
+  ui.tap(306, 354);
+  assert(!ui.navigateOnPress(348, 293) && ui.vibration);
+  ui.tap(348, 293);
+  assert(!ui.vibration && ui.settingsPage == 1);
+  ui.tap(120, 293);
+  assert(ui.vibration && ui.settingsPage == 1);
   // Browsing languages and going back must leave both settings untouched.
   for (int page = 0; page < 3; ++page) {
-    ui.tap(233, 238);
+    ui.tap(233, 159);
     assert(ui.screen == Screen::Language && ui.page == 0);
     for (int step = 0; step < page; ++step) ui.tap(306, 352);
     ui.tap(233, 352);
     assert(ui.screen == Screen::Language && ui.page == page);
     ui.tap(233, 405);
-    assert(ui.screen == Screen::Settings && ui.language == 0 && ui.size == 1);
+    assert(ui.screen == Screen::Settings && ui.settingsPage == 1 && ui.language == 0 && ui.size == 1);
   }
   for (int locale = 0; locale < 9; ++locale) {
-    ui.tap(220, 238);
+    ui.tap(220, 159);
     assert(ui.screen == Screen::Language);
     for (int repeat=0; repeat<3; ++repeat) ui.tap(155, 370);
     for (int step=0; step<locale/3; ++step) ui.tap(300, 370);
     ui.tap(220, 155 + (locale % 3) * 66);
-    assert(ui.language == locale && ui.screen == Screen::Settings);
+    assert(ui.language == locale && ui.screen == Screen::Settings && ui.settingsPage == 1);
   }
   for (int size=0; size<3; ++size) {
-    ui.tap(220, 302);
+    ui.tap(220, 226);
     ui.tap(220, 180 + size * 78);
-    assert(ui.size == size && ui.screen == Screen::Settings);
-    ui.tap(233, 302);
+    assert(ui.size == size && ui.screen == Screen::Settings && ui.settingsPage == 1);
+    ui.tap(233, 226);
     ui.tap(233, 375);  // Gap between Large and Back.
     assert(ui.screen == Screen::Size && ui.size == size);
     ui.tap(233, 405);
-    assert(ui.screen == Screen::Settings && ui.language == 8 && ui.size == size);
+    assert(ui.screen == Screen::Settings && ui.language == 8 && ui.size == size && ui.settingsPage == 1);
   }
-  ui.tap(210, 174);
+  ui.tap(160, 354);
+  assert(ui.settingsPage == 0 && ui.page == 2);
+  ui.tap(210, 159);
   assert(ui.screen == Screen::WiFi);
   ui.tap(230, 386);
-  assert(ui.screen == Screen::Settings);
+  assert(ui.screen == Screen::Settings && ui.settingsPage == 0);
+  ui.tap(306, 354);
+  ui.tap(233, 293);
+  assert(!ui.vibration && ui.settingsPage == 1);
   ui.home();
-  assert(ui.language == 8 && ui.size == 2);
+  assert(ui.language == 8 && ui.size == 2 && !ui.vibration);
   chord(true, 100);
-  ui.tap(233, 366);
+  assert(ui.settingsPage == 0 && !ui.vibration);
+  ui.tap(233, 226);
   assert(ui.screen == Screen::Clock);
   chord(false, 20);
-  ui.tap(233, 405);
-  assert(ui.screen == Screen::Settings);
-  ui.tap(233, 385);
-  assert(ui.screen == Screen::Clock);
+  ui.tap(306, 354);
+  chord(false, 20);
+  assert(ui.settingsPage == 0 && !ui.vibration);
   ui.screen = Screen::Password;
   ui.pressButton(0);
   ui.tick(350);

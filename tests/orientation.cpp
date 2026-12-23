@@ -93,19 +93,27 @@ void touch(int extent, bool flipped, int scale) {
   check(361, 74, Keyboard::Eye);
   check(233, 415, Keyboard::Join);
   Interface ui;
-  for (int i = 0; i < 4; ++i) {
-    ui.screen = Screen::Settings;
-    auto p = tap(233, SettingsMenu::rowY(i));
-    assert(ui.navigateOnPress(p.x, p.y));
-    ui.tap(p.x, p.y);
-    assert(ui.screen == SettingsMenu::target(i));
-    if (ui.screen == Screen::Language || ui.screen == Screen::Size) {
-      p = tap(233, Interface::settingsBackY);
-      assert(ui.navigateOnPress(p.x, p.y));
-      assert(!ui.navigateOnPress(233, 172));
+  ui.screen = Screen::Settings;
+  for (int page = 0; page < 2; ++page) {
+    for (int row = 0; row < SettingsMenu::count(page); ++row) {
+      auto p = tap(233, SettingsMenu::rowY(row));
+      const bool toggle = page == 1 && row == 2;
+      assert(ui.navigateOnPress(p.x, p.y) == !toggle);
       ui.tap(p.x, p.y);
-      assert(ui.screen == Screen::Settings);
+      assert(ui.screen == SettingsMenu::target(page, row) && ui.vibration == !toggle);
+      if (ui.screen == Screen::Language || ui.screen == Screen::Size) {
+        p = tap(233, Interface::settingsBackY);
+        assert(ui.navigateOnPress(p.x, p.y));
+        assert(!ui.navigateOnPress(233, 172));
+        ui.tap(p.x, p.y);
+        assert(ui.screen == Screen::Settings && ui.settingsPage == page);
+      }
+      ui.screen = Screen::Settings;
     }
+    auto arrow = tap(page ? 160 : 306, SettingsMenu::pagerY);
+    assert(ui.navigateOnPress(arrow.x, arrow.y));
+    ui.tap(arrow.x, arrow.y);
+    assert(ui.settingsPage == 1 - page);
   }
   for (Screen s : {Screen::Clock, Screen::Forget, Screen::WiFi, Screen::Connection,
                    Screen::EditDate, Screen::EditTime, Screen::CityMenu}) {

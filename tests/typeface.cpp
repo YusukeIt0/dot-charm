@@ -70,6 +70,10 @@ int main() {
       assert(check(value, locale, fit.valueSize, fit.valueWidth + 1).size == fit.valueSize);
       for (const char* p = value; *p;) assert(font.lookup(nextChar(p), locale));
     };
+    const char* vibration = vibrationTitle[locale];
+    for (const char* p = vibration; *p;) assert(font.lookup(nextChar(p), locale));
+    auto knob = check(vibration, locale, SettingsText::titlePx, SettingsText::switchLabelWidth);
+    assert(knob.size >= 20 && knob.height < 40);
     row(copy[2].text, copy[0].text);
     for (int size = 0; size < 3; ++size) row(copy[3].text, copy[4 + size].text);
     for (bool automatic : {false, true}) row(copy[22].text, clockMode(locale, automatic));

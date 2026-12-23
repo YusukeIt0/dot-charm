@@ -7,16 +7,27 @@ enum class Screen { Home, Conversation, Settings, Size, Language, WiFi, Level,
                     CityMenu, EditDate, EditTime, Update };
 
 struct SettingsMenu {
-  static constexpr int left = 61, width = 344;
+  static constexpr int left = 61, width = 344, top = 126, pitch = 67, pagerY = 354;
 #ifdef CHARM_WIRELESS
-  static constexpr int top = 121, pitch = 54, count = 5;
+  static constexpr int count(uint8_t) { return 3; }
 #else
-  static constexpr int top = 142, pitch = 64, count = 4;
+  static constexpr int count(uint8_t page) { return page ? 3 : 2; }
 #endif
   static constexpr int rowY(int row) { return top + pitch / 2 + row * pitch; }
-  static Screen target(int row) {
-    constexpr Screen screens[] = {Screen::WiFi, Screen::Language, Screen::Size, Screen::Clock, Screen::Update};
-    return screens[row];
+  static Screen target(uint8_t page, int row) {
+    constexpr Screen screens[][3] = {{Screen::WiFi, Screen::Clock, Screen::Update},
+                                     {Screen::Language, Screen::Size, Screen::Settings}};
+    return screens[page][row];
+  }
+  static int rowAt(uint8_t page, int x, int y) {
+    if (x < left || x >= left + width) return -1;
+    for (int row = 0; row < count(page); ++row)
+      if (y >= rowY(row) - 29 && y < rowY(row) + 29) return row;
+    return -1;
+  }
+  static bool arrowAt(uint8_t page, int x, int y) {
+    const int center = page ? 160 : 306;
+    return x >= center - 40 && x <= center + 40 && y >= pagerY - 22 && y <= pagerY + 22;
   }
 };
 
@@ -34,6 +45,21 @@ struct Interface {
   uint8_t language = 0;
   uint8_t size = 1;
   uint8_t page = 0;
+  uint8_t settingsPage = 0;
+  bool vibration = true;
+
+  template<class Store>
+  void loadVibration(Store& prefs) {
+    vibration = prefs.getBool("vibration", true);
+  }
+
+  template<class Store>
+  bool saveVibration(Store* prefs, bool previous) {
+    if (previous == vibration || (prefs && prefs->putBool("vibration", vibration))) return true;
+    vibration = previous;
+    return false;
+  }
+
   static constexpr uint32_t holdMs = 350;
   static constexpr uint32_t chordMs = 150;
   static constexpr uint32_t limitMs = 30000;
@@ -90,6 +116,7 @@ struct Interface {
     if (yellow && blue && now - since <= chordMs) {
       buttonHeld = yellowPending = false;
       waitForRelease = true;
+      settingsPage = 0;
       screen = Screen::Settings;
     } else if (yellowPending || yellow) {
       if (!yellow || buttonHeld || now - since > chordMs) {
@@ -112,7 +139,11 @@ struct Interface {
   // network or discard credentials before the finger lifts.
   bool navigateOnPress(int x, int y) const {
     switch (screen) {
-      case Screen::Settings: return y >= SettingsMenu::top;
+      case Screen::Settings: {
+        const int row = SettingsMenu::rowAt(settingsPage, x, y);
+        return SettingsMenu::arrowAt(settingsPage, x, y) ||
+               (row >= 0 && SettingsMenu::target(settingsPage, row) != Screen::Settings);
+      }
       case Screen::Language:
       case Screen::Size: return settingsBack(x, y);
       case Screen::WiFi:
@@ -136,10 +167,15 @@ struct Interface {
     }
     if (screen == Screen::Settings) {
       using Menu = SettingsMenu;
-      if (x < Menu::left || x >= Menu::left + Menu::width ||
-          y < Menu::top || y >= Menu::top + Menu::count * Menu::pitch) return;
-      page = language / 3;
-      screen = Menu::target((y - Menu::top) / Menu::pitch);
+      if (Menu::arrowAt(settingsPage, x, y)) {
+        settingsPage = 1 - settingsPage;
+        return;
+      }
+      const int row = Menu::rowAt(settingsPage, x, y);
+      if (row < 0) return;
+      screen = Menu::target(settingsPage, row);
+      if (screen == Screen::Language) page = language / 3;
+      if (screen == Screen::Settings) vibration = !vibration;
       return;
     }
     if (screen != Screen::Language && screen != Screen::Size) return;
