@@ -123,7 +123,7 @@ struct Alignment {
   }
 };
 
-inline int pageCount(int count) { return count ? (count + 2) / 3 : 1; }
+inline int pageCount(int count) { return count > 0 ? (count + 2) / 3 : 1; }
 inline int pageStep(int current, int count, int delta) {
   const int pages = pageCount(count);
   return (current + pages + delta) % pages;

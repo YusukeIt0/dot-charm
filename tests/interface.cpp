@@ -6,7 +6,56 @@
 #include <initializer_list>
 using namespace charm;
 
+static void paging() {
+  PanelTouch finger;
+  Interface ui;
+  ui.screen = Screen::Settings;
+  auto drag = [&](int x, int y) {
+    finger.begin(ui.screen, 233, 159);
+    return finger.release(ui.screen, x, y);
+  };
+  assert(drag(228, 164) == PanelTouch::Tap);
+  assert(drag(200, 158) == PanelTouch::None);
+  assert(drag(160, 235) == PanelTouch::None);
+  assert(drag(232, 305) == PanelTouch::None);
+  assert(drag(177, 151) == PanelTouch::Next);
+  assert(drag(300, 175) == PanelTouch::Previous);
+  finger.begin(ui.screen, 348, 293);
+  finger.move(143, 293);
+  assert(finger.release(ui.screen, 348, 293) == PanelTouch::None);
+  finger.begin(ui.screen, 233, 159);
+  assert(finger.release(Screen::Language, 233, 159) == PanelTouch::None);
+  ui.turnPage(-1);
+  assert(ui.settingsPage == 0);
+  ui.turnPage(1);
+  ui.turnPage(1);
+  assert(ui.settingsPage == 1);
+  ui.screen = Screen::Language;
+  for (int i = 0; i < 4; ++i) ui.turnPage(1);
+  assert(ui.page == 2 && ui.language == 0);
+  for (int i = 0; i < 4; ++i) ui.turnPage(-1);
+  assert(ui.page == 0 && ui.language == 0);
+  for (Screen screen : {Screen::WiFi, Screen::Region, Screen::Cities}) {
+    ui.screen = screen;
+    assert(!ui.navigateOnPress(233, 395));
+    for (int count : {-2, -1, 0, 1, 3}) {
+      ui.turnPage(1, count);
+      assert(ui.listPage == 0 && pageCount(count) == 1);
+    }
+    ui.turnPage(-1, 7);
+    assert(ui.listPage == 2);
+    ui.turnPage(1, 7);
+    assert(ui.listPage == 0);
+  }
+  for (Screen screen : {Screen::Conversation, Screen::Password, Screen::Clock, Screen::Size}) {
+    ui.screen = screen;
+    ui.turnPage(1, 7);
+    assert(ui.listPage == 0 && ui.page == 0 && ui.settingsPage == 1);
+  }
+}
+
 int main() {
+  paging();
   assert(!validClock(-1, -1, -1));
   assert(!validClock(2000, 0, 0));
   assert(!validClock(2026, -1, 0));
@@ -96,7 +145,7 @@ int main() {
         Interface touch = ui;
         const bool inside = x >= 61 && x <= 404;
         const auto target = inside ? targets[page][row] : Screen::Settings;
-        assert(touch.navigateOnPress(x, y) == (target != Screen::Settings));
+        assert(!touch.navigateOnPress(x, y));
         touch.tap(x, y);
         assert(touch.screen == target && touch.settingsPage == page);
         assert(touch.vibration == !(inside && page == 1 && row == 2));
@@ -115,7 +164,7 @@ int main() {
       assert(ui.settingsPage == page);
     }
     const int arrow = page ? 160 : 306;
-    assert(ui.navigateOnPress(arrow, 354));
+    assert(!ui.navigateOnPress(arrow, 354));
     ui.tap(arrow, 354);
     assert(ui.screen == Screen::Settings && ui.settingsPage == 1-page);
   }

@@ -3,7 +3,7 @@
 
 namespace charm {
 constexpr const char* vibrationTitle[] = {
-  "新着のバイブ", "Vibration", "새 메시지 진동", "新訊息震動", "新消息振动",
+  "新着時の振動", "Vibration", "새 메시지 진동", "新訊息震動", "新消息振动",
   "Vibreur", "Vibration", "Vibrazione", "Vibración"
 };
 

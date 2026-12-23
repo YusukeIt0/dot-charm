@@ -94,16 +94,27 @@ void touch(int extent, bool flipped, int scale) {
   check(233, 415, Keyboard::Join);
   Interface ui;
   ui.screen = Screen::Settings;
+  PanelTouch gesture;
+  for (int page = 0; page < 2; ++page) {
+    auto from = tap(page ? 115 : 335, 293);
+    auto to = tap(page ? 335 : 115, 288);
+    gesture.begin(ui.screen, from.x, from.y);
+    auto action = gesture.release(ui.screen, to.x, to.y);
+    assert(action == (page ? PanelTouch::Previous : PanelTouch::Next));
+    ui.turnPage(action == PanelTouch::Next ? 1 : -1);
+    assert(ui.settingsPage == 1 - page && ui.screen == Screen::Settings && ui.vibration);
+    assert(gesture.release(ui.screen, to.x, to.y) == PanelTouch::None);
+  }
   for (int page = 0; page < 2; ++page) {
     for (int row = 0; row < SettingsMenu::count(page); ++row) {
       auto p = tap(233, SettingsMenu::rowY(row));
       const bool toggle = page == 1 && row == 2;
-      assert(ui.navigateOnPress(p.x, p.y) == !toggle);
+      assert(!ui.navigateOnPress(p.x, p.y));
       ui.tap(p.x, p.y);
       assert(ui.screen == SettingsMenu::target(page, row) && ui.vibration == !toggle);
       if (ui.screen == Screen::Language || ui.screen == Screen::Size) {
         p = tap(233, Interface::settingsBackY);
-        assert(ui.navigateOnPress(p.x, p.y));
+        assert(ui.navigateOnPress(p.x, p.y) == (ui.screen == Screen::Size));
         assert(!ui.navigateOnPress(233, 172));
         ui.tap(p.x, p.y);
         assert(ui.screen == Screen::Settings && ui.settingsPage == page);
@@ -111,14 +122,14 @@ void touch(int extent, bool flipped, int scale) {
       ui.screen = Screen::Settings;
     }
     auto arrow = tap(page ? 160 : 306, SettingsMenu::pagerY);
-    assert(ui.navigateOnPress(arrow.x, arrow.y));
+    assert(!ui.navigateOnPress(arrow.x, arrow.y));
     ui.tap(arrow.x, arrow.y);
     assert(ui.settingsPage == 1 - page);
   }
   for (Screen s : {Screen::Clock, Screen::Forget, Screen::WiFi, Screen::Connection,
                    Screen::EditDate, Screen::EditTime, Screen::CityMenu}) {
     ui.screen = s;
-    assert(ui.navigateOnPress(233, 405));
+    assert(ui.navigateOnPress(233, 405) == (s != Screen::WiFi));
     for (int y : {125, 180, 288, 338}) assert(!ui.navigateOnPress(233, y));
   }
   ui.screen = Screen::Password;
