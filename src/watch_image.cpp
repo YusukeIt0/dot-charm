@@ -85,8 +85,8 @@ void fetch(void*) {
   auto c = watchnet::client("/v1/image", &headers);
   status = c ? receive(c, headers) : 0;
   if (c) esp_http_client_cleanup(c);
-  if (storage && received)
-    storage->length = compressPicture(*received, storage->jpeg, sizeof(storage->jpeg));
+  if (storage)
+    storage->length = received ? compressPicture(*received, storage->jpeg, sizeof(storage->jpeg)) : 0;
   done = true;
   vTaskDelete(nullptr);
 }
@@ -130,22 +130,22 @@ bool poll(uint32_t now, bool online, bool pause) {
   const auto* h = watchpet::paired() ? device::history() : nullptr;
   uint32_t first = h && h->bytes() ? h->at(0).header.sequence : 0;
   bool changed = cache.prune(first, now);
-  if (busy && done && !pause) {
-    const bool finished = cache.finish(sent, now, status, std::move(received));
-    changed |= finished;
-    if (storage && storage->length) {
-      if (h && finished && status == 200 && cache.find(sent.sequence)) {
-        bool saved = storage->store.save(flash, *h, sent.sequence, storage->jpeg, storage->length);
-        if (Serial) Serial.printf("charm: picture_saved=%u\n", unsigned(saved));
-      }
-      charm::clearBytes(storage->jpeg, sizeof(storage->jpeg));
-      storage->length = 0;
-    }
+  if (busy && done) {
+    changed |= cache.finish(sent, now, status, std::move(received));
     sent = Request{};
     busy = false;
     done = false;
   }
-  if (busy || !online || pause || !first) return changed;
+  if (busy) return changed;
+  cache.saveReady(pause, [&](uint32_t id) {
+    if (!storage) return;
+    const bool saved = h && storage->length &&
+        storage->store.save(flash, *h, id, storage->jpeg, storage->length);
+    if (Serial) Serial.printf("charm: picture_saved=%u\n", unsigned(saved));
+    charm::clearBytes(storage->jpeg, sizeof(storage->jpeg));
+    storage->length = 0;
+  });
+  if (!online || pause || !first) return changed;
   const auto* next = cache.next(now);
   if (!next || time(nullptr) < 1704067200) return changed;
   sent = *next;

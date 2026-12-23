@@ -46,6 +46,27 @@ int main() {
   assert(!frame(321,1) && !frame(1,321) && !frame(320,320,1) && !frame(2,2,0,1));
   assert(!frame(1,1,3));
 
+  // A new question pauses flash writes. A completed download is already
+  // visible, even if the connection goes away before the write can run.
+  Cache paused;
+  unsigned saves = 0;
+  auto save = [&](uint32_t id) { assert(id == 1 && paused.find(id)); ++saves; };
+  paused.add(1, token(1), 0);
+  const Request download = *paused.next(0);
+  assert(paused.finish(download, 10, 200, frame()));
+  paused.saveReady(true, save);
+  assert(paused.find(1) && !paused.pending(1) && !saves);
+  paused.saveReady(false, save);
+  paused.saveReady(false, save);
+  assert(saves == 1);
+  paused.add(2, token(2), 20);
+  const Request removed = *paused.next(20);
+  assert(paused.finish(removed, 30, 200, frame()));
+  paused.saveReady(true, save);
+  assert(paused.prune(3, 40));
+  paused.saveReady(false, save);
+  assert(saves == 1);
+
   Cache cache;
   cache.add(1, {}, 0);
   assert(cache.empty() && !cache.next(0) && !cache.pending(1));

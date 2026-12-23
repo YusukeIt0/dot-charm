@@ -49,6 +49,7 @@ class Cache {
   struct Entry { uint32_t sequence = 0; Picture picture; };
   Entry saved[capacity];
   Request queue[capacity];
+  uint32_t unsaved = 0;
 
   template<class T>
   static T& oldest(T (&items)[capacity]) {
@@ -97,6 +98,7 @@ public:
     bool changed = false;
     for (auto& item : saved) {
       if (item.sequence && (!first || item.sequence < first)) {
+        if (unsaved == item.sequence) unsaved = 0;
         item = Entry{};
         changed = true;
       }
@@ -120,7 +122,7 @@ public:
     for (auto& r : queue) {
       if (!r.sequence || r.sequence != sent.sequence || strcmp(r.token.value, sent.token.value)) continue;
       if (status == 200 && picture) {
-        keep(r.sequence, std::move(picture));
+        if (keep(r.sequence, std::move(picture))) unsaved = r.sequence;
       } else if ((status == 0 || status == 202 || status == 409 || status >= 500) && r.retries < 5) {
         r.next = now + (1000u << r.retries++);
         return false;
@@ -129,6 +131,15 @@ public:
       return true; // Replace the loading indicator or remove it on failure.
     }
     return false;
+  }
+
+  // The worker cannot start the next download until this copy is consumed.
+  // Publishing pixels never has to wait for recording or a reply to finish.
+  template<class Save>
+  void saveReady(bool pause, Save save) {
+    if (pause || !unsaved) return;
+    save(unsaved);
+    unsaved = 0;
   }
 };
 } // namespace watchimage
