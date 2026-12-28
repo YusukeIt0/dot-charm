@@ -72,6 +72,15 @@ class WatchSelection(unittest.TestCase):
         self.assertEqual(self.watch.perform("inspect", "ja", True), "unplugged")
         self.assertEqual(self.perform("update", RESET), "usbRetry")
 
+    def test_recovery_and_unsupported_survive_a_reset_gap(self):
+        absent = dict(State="unplugged")
+        self.assertEqual(self.inspect("recover", ready=False), "recover")
+        self.exchange.side_effect = [DEVICE, dict(State="restored"), absent, RESET]
+        self.assertEqual(self.watch.perform("recover", "ja", False), "restored")
+        self.exchange.side_effect = [RESET, dict(State="unsupported"), absent, DEVICE]
+        self.assertEqual(self.watch.perform("inspect", "ja", True), "unsupported")
+        self.assertEqual(self.perform("recover", DEVICE), "usbRetry")
+
     def test_changed_device_requires_another_check(self):
         self.assertEqual(self.inspect("update"), "update")
         self.assertEqual(self.perform("update", RESET), "detected")

@@ -98,7 +98,8 @@ class Watch:
 
         result = reply.get("State")
         checked = action == "inspect" and result in (*_WRITES, "recover", "current")
-        detected = self._after_reset() if checked else self.detect()
+        # Only a completed installation has already waited for the boot message.
+        detected = self.detect() if result == "installed" else self._after_reset()
         if not self._target or self._target[0] != before[0]:
             return detected
         if result in ("unsupported", "usbPermission", "needsNetwork"):
