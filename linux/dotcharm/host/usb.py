@@ -4,10 +4,11 @@ import re
 import subprocess
 import time
 
+from ..protocol import LANGUAGES
+
 
 _TOKEN = re.compile(r"[0-9a-f]{64}")
 _PORT = re.compile(r"/dev/ttyACM[0-9]+")
-_LANGUAGES = ("ja", "en", "ko", "zh-Hant", "zh-Hans", "fr", "de", "it", "es")
 _WRITES = ("install", "blank", "update")
 _LIMIT = 2048
 
@@ -87,7 +88,7 @@ class Watch:
             return state
         selection = self._selection
         self.cancel()  # Every attempt consumes the previous authorization.
-        if language not in _LANGUAGES:
+        if language not in LANGUAGES:
             return self._remember("usbRetry")
         if action != "inspect":
             if action != state or not selection:
