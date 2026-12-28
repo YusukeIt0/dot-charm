@@ -79,8 +79,12 @@ class Controller:
             code = str(exc)
             if code == "closed":
                 self.close()
+            elif poll and op == "usb" and code == "busy":
+                # A terminal may have claimed the device since our last poll.
+                self._submit("status", None, {}, poll=True)
             elif not self.s or (poll and code == "service"):
                 self.s = {}
+                self.window.report("")
                 self.page = self.rendered = None
                 self.dot.reset()
                 self.window.replace(column(label(self.t["serviceError"]),
@@ -109,6 +113,8 @@ class Controller:
         if old.get("state") != snapshot["state"]:
             self.waiting_browser = False
             self.registering = False
+        if old.get("error") != snapshot.get("error") or old.get("language") != snapshot["language"]:
+            self.window.report(self._message(snapshot["error"]) if snapshot.get("error") else "")
         page = flow.transition(self.page, old, snapshot, self.dot.editing, self.maintenance)
         if page != self.page:
             self._navigate(page)
@@ -198,11 +204,14 @@ class Controller:
     def help(self, key):
         self.window.message(self.t[key])
 
-    def error(self, code):
+    def _message(self, code):
         key = {"credentials": "dotBadKey", "storage": "dotReadError", "expired": "watchUnconfirmed",
                "settings": "settingsError", "confirm": "confirmAgain", "permission": "accessDenied",
                "unsupported": "unavailable", "pairing": "nextUSB"}.get(code, code)
-        self.window.message(self.t.get(key, self.t["serviceError"]))
+        return self.t.get(key, self.t["serviceError"])
+
+    def error(self, code):
+        self.window.message(self._message(code))
 
     def confirm(self, message, label, callback):
         if self.window.message(message, label, self.t["cancel"]):

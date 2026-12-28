@@ -87,6 +87,8 @@ class Session:
             try:
                 if state in ("current", "installed"):
                     self.commit(replace(self.prefs, paired=True))
+                    if self.error == "settings":
+                        self.error = ""
                 if self.defer_resume and self.ready and not self.quitting:
                     await self._resume()
             except Error as exc:

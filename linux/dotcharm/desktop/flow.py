@@ -32,7 +32,7 @@ def transition(page, old, new, editing, maintenance):
         if editing:
             return page
         if new["state"] == "ready" and new["dot"] == "confirmed":
-            return "home" if old["autoDot"] else "welcome"
+            return "home" if old["autoDot"] or new.get("error") or not new["autoDot"] else "welcome"
     if page == "watch" and (busy(new) or new["usb"] != "unplugged"):
         return page
     if page in ("home", "stopped", "welcome", "interrupted") and old["dot"] != new["dot"]:

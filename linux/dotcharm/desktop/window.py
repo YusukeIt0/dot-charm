@@ -1,7 +1,7 @@
 """System dialogs and one fixed-width, scrollable setup window."""
 from gi.repository import Gdk, GLib, Gtk
 
-from .widgets import logo_path, styled
+from .widgets import label, logo_path, styled
 
 
 class Window:
@@ -26,8 +26,22 @@ class Window:
         self.container.set_margin_end(28)
         self.container.set_margin_top(15)
         self.container.set_margin_bottom(26)
-        self.scroll.add(self.container)
+        self.alert = label("", "error", 36)
+        self.alert.set_margin_start(28)
+        self.alert.set_margin_end(28)
+        self.alert.set_margin_top(12)
+        self.alert.set_no_show_all(True)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content.add(self.alert)
+        content.add(self.container)
+        self.scroll.add(content)
         self.widget.add(self.scroll)
+
+    def report(self, text):
+        self.alert.set_text(text)
+        self.alert.set_visible(bool(text))
+        if text:
+            self.scroll.get_vadjustment().set_value(0)
 
     def replace(self, view, reset):
         for child in self.container.get_children():

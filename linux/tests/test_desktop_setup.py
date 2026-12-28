@@ -120,10 +120,44 @@ class DesktopSetup(unittest.TestCase):
     def test_recovery_messages(self):
         from dotcharm.desktop.controller import Controller
         self.ui.window = Mock()
+        self.ui._message = lambda code: Controller._message(self.ui, code)
         for code, key in (("settings", "settingsError"), ("confirm", "confirmAgain"),
                           ("permission", "accessDenied")):
             Controller.error(self.ui, code)
             self.ui.window.message.assert_called_with(self.ui.t[key])
+
+    def test_failed_save_does_not_announce_success(self):
+        from dotcharm.desktop.controller import Controller
+        ui = self.ui
+        ui.page, ui.dot, ui.tray = "dot", Mock(editing=False), Mock()
+        ui.window, ui._navigate = Mock(), Mock()
+        ui._message = lambda code: Controller._message(ui, code)
+        ui.s.update(language="en", stopped=False, watchUpdate="", autoDot=False,
+                    dot="waiting", paired=True, error="")
+        Controller._accept(ui, dict(ui.s, dot="confirmed", error="settings"))
+        ui.window.report.assert_called_once_with(ui.t["settingsError"])
+        ui._navigate.assert_called_once_with("home")
+        Controller._accept(ui, dict(ui.s, error="", autoDot=True))
+        ui.window.report.assert_called_with("")
+
+    def test_busy_detection_follows_other_clients_progress(self):
+        from dotcharm.desktop.controller import Controller
+        from dotcharm.protocol import Error
+        ui = self.ui
+        ui.closed = ui.pending = False
+        ui.page, ui.dot, ui.tray = "watch", Mock(editing=False), Mock()
+        ui._submit = Mock()
+        ui.s.update(language="en", stopped=False, watchUpdate="")
+        task = Mock()
+        task.result.side_effect = Error("busy")
+        Controller._finish(ui, task, "usb", None, True)
+        ui._submit.assert_called_once_with("status", None, {}, poll=True)
+        ui._accept = lambda s: Controller._accept(ui, s)
+        task.result.side_effect = None
+        task.result.return_value = dict(ui.s, usb="writing")
+        Controller._finish(ui, task, "status", None, True)
+        self.assertEqual(ui.s["usb"], "writing")
+        ui.redraw.assert_called_once()
 
     def test_tray_quit_after_a_failed_poll(self):
         from dotcharm.desktop.controller import Controller
