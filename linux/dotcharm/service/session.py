@@ -112,6 +112,8 @@ class Session:
         self.chat = Conversation("starting")
         try:
             pair = await self.keys.load(self.prefs.slot)
+            if self.error == "storage":
+                self.error = ""
             strings = catalog(self.layout, self.prefs.language)
             await self.helpers.start_dot(pair, strings["resultPending"], strings["resultUnknown"])
         except Error:

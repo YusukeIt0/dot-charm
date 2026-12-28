@@ -108,9 +108,13 @@ def _reconcile(target, backup, replacing):
     if missing:
         _verify(backup, target.name)
         _admin("ln", "-T", backup, target)
-    # Never discard the only good copy if the active ciphertext is unreadable.
-    _verify(target, target.name)
-    _admin("rm", "-f", backup)
+    # A restored host may no longer have its original decryption key.
+    # A confirmed save keeps the previous ciphertext until the new unit
+    # has started. Never discard an independent, possibly usable backup.
+    if not _admin("test", "!", "-e", backup, allowed=(0, 1)):
+        if not _admin("test", backup, "-ef", target, allowed=(0, 1)):
+            _verify(target, target.name)
+        _admin("rm", "-f", backup)
     return True
 
 
@@ -134,7 +138,6 @@ def _rollback_key(target, backup, pending, has_key):
         if _admin("test", "!", "-e", backup, allowed=(0, 1)):
             return
         if _admin("test", backup, "-ef", target, allowed=(0, 1)):
-            _verify(target, target.name)
             _admin("rm", "-f", backup)
         else:
             _admin("mv", "-T", backup, target)

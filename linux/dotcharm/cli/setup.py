@@ -151,10 +151,16 @@ def setup(client, status, labels):
         input(labels["dotNext"] + " [Enter] ")
 
     print("3/3", labels["dotSettings"])
-    if not status["saved"] or status["dot"] == "keyRejected" or status["error"] == "storage":
+    if not status["saved"] or status["dot"] == "keyRejected":
         status = save(client, status, labels)
     elif status["dot"] in ("idle", "failed"):
-        status = client.request("dot-connect")
+        try:
+            # Retry the saved key after an unlock before suggesting replacement.
+            status = client.request("dot-connect")
+        except Error as exc:
+            if str(exc) != "storage":
+                raise
+            status = save(client, status, labels)
     status = wait(client, status, "dot", ("starting",), labels, 75)
     if status["dot"] in ("plugin", "enableVoice"):
         if status["dot"] == "plugin" and not status["autoDot"]:

@@ -248,10 +248,20 @@ class Server(unittest.TestCase):
         with self.assertRaisesRegex(Error, "^busy$"):
             self.manage("save", PAIR, True)
         self.assertEqual(old, self.target.read_bytes())
+
+    def test_explicit_reenrollment_after_host_key_loss(self):
+        self.manage("save", PAIR)
         self.target.write_text("corrupt")
-        with self.assertRaisesRegex(Error, "^storage$"):
+        with self.assertRaisesRegex(Error, "^confirm$"):
+            self.manage("save", PAIR)
+        self.fail = "launch"
+        with self.assertRaisesRegex(Error, "^service$"):
             self.manage("save", PAIR, True)
         self.assertEqual(self.target.read_text(), "corrupt")
+        self.fail = ""
+        self.manage("save", PAIR, True)
+        self.assertEqual(self.target.read_text(), self.settings.read("en").slot)
+        self.assertFalse(self.backup.exists())
 
 
 class Privileges(unittest.TestCase):

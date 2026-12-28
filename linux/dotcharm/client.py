@@ -74,6 +74,7 @@ class Client:
                 raise Error("unsupported")
             conn = self._connect(op != "quit")
             if conn is None:
+                self._wait_released()
                 return {}
             with conn, conn.makefile("rb") as reader:
                 conn.sendall(data)
@@ -83,6 +84,8 @@ class Client:
                 reply = json.loads(line)
             if "error" in reply:
                 raise Error(reply["error"])
+            if op == "quit":
+                self._wait_released()
             return reply["status"]
         except (OSError, KeyError, ValueError, TypeError, RecursionError):
             raise Error("service") from None
@@ -90,6 +93,8 @@ class Client:
     def quiesce(self):
         """Wait for child shutdown and socket cleanup before swapping binaries."""
         self.request("quit")
+
+    def _wait_released(self):
         fd = os.open(self.layout.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             for _ in range(200):

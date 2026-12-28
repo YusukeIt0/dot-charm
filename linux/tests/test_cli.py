@@ -90,6 +90,13 @@ class Terminal(unittest.TestCase):
         client = self.invoke(["setup"], [status(stopped=True)], [""], code=1)
         client.request.assert_called_once_with("status")
 
+    def test_retry_after_unlock_uses_existing_entry(self):
+        initial = status(paired=True, saved=True, autoDot=True, dot="failed", error="storage")
+        client = self.invoke(["setup"], [initial, status(dot="confirmed")])
+        self.assertEqual(client.request.call_args_list, [call("status"), call("dot-connect")])
+        client = self.invoke(["setup"], [initial, Error("storage")], [""], code=1)
+        self.assertEqual(client.request.call_args_list[-1], call("dot-connect"))
+
     def test_renewal_skips_plugin_creation(self):
         self.invoke(["setup"], [status(paired=True, saved=True, autoDot=True, dot="plugin"),
                                 status(dot="confirmed")], [""])

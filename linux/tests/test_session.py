@@ -216,6 +216,47 @@ print(json.dumps(result))
         self.assertEqual(self.settings.read("en").slot, "a"*32)
         self.assertTrue(status["stopped"])
 
+    async def test_unlocked_entry_can_be_retried_without_replacement(self):
+        s = self.session
+        s.relay = Relay("ready")
+        s.commit(Preferences("ja", paired=True, resume=True, network=True, slot=self.save(pair())))
+        with patch.object(s.keys.desktop, "load", side_effect=Error("storage")):
+            await s.receive("network", 0, None)  # stale notification is ignored
+            with self.assertRaisesRegex(Error, "storage"):
+                await s.request("dot-connect")
+        s.error = "storage"
+        self.assertEqual((await s.request("dot-connect"))["error"], "")
+        await self.wait("dot", "confirmed")
+        self.assertEqual(s.prefs.slot, "a"*32)
+
+    async def test_quit_waits_for_slow_child_before_next_launch(self):
+        self.helper("network", """
+import sys, time
+print('{"state":"ready"}', flush=True)
+sys.stdin.read()
+time.sleep(1)
+""")
+        self.settings.write(Preferences("fr", network=True))
+        client = Client(self.layout)
+        first = asyncio.create_task(serve(self.layout))
+        async with asyncio.timeout(5):
+            while not self.layout.socket.exists():
+                await asyncio.sleep(0.01)
+            while (await asyncio.to_thread(client.request, "status"))["state"] != "ready":
+                await asyncio.sleep(0.01)
+        await asyncio.to_thread(client.request, "quit")
+        self.assertTrue(first.done())
+        await first
+        loop = asyncio.get_running_loop()
+        launches = []
+        def launch():
+            launches.append(asyncio.run_coroutine_threadsafe(serve(self.layout), loop))
+        with patch.object(client, "_start", side_effect=launch):
+            status = await asyncio.to_thread(client.request, "status")
+        self.assertEqual(status["language"], "fr")
+        await asyncio.to_thread(client.request, "quit")
+        await asyncio.wrap_future(launches[0])
+
     async def test_unknown_version_while_running(self):
         self.settings.path.write_bytes(b'{"version":2}')
         self.settings.path.chmod(0o600)
