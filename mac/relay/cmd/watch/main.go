@@ -13,9 +13,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
+	"github.com/YusukeIt0/dot-charm/mac/relay/internal/hostpaths"
 	"github.com/YusukeIt0/dot-charm/mac/relay/internal/watchpair"
 	"golang.org/x/sys/unix"
 )
@@ -237,7 +237,7 @@ func (d *device) booted(pet bool) bool {
 	return false
 }
 
-func perform(r request, base, home string) (result, error) {
+func perform(r request, base string, paths hostpaths.Paths) (result, error) {
 	if !portName.MatchString(r.Port) {
 		return result{}, errUnsafe
 	}
@@ -249,7 +249,7 @@ func perform(r request, base, home string) (result, error) {
 	if e != nil {
 		return result{}, errUnsafe
 	}
-	dir := filepath.Join(home, "Library", "Application Support", "Dot charm", "Recovery", "USB")
+	dir := paths.Recovery
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return result{}, e
 	}
@@ -290,7 +290,7 @@ func perform(r request, base, home string) (result, error) {
 		}
 		return result{}, e
 	}
-	f.network = filepath.Join(home, "Library", "Application Support", "Dot charm", "Network")
+	f.network = paths.Network
 	return transact(d, f, r, d.id, history{base: filepath.Join(dir, d.id)})
 }
 
@@ -450,9 +450,9 @@ func main() {
 	var r request
 	answer := result{State: "usbRetry"}
 	exe, ee := os.Executable()
-	home, he := os.UserHomeDir()
-	if ee == nil && he == nil && strings.HasPrefix(home, "/") && json.NewDecoder(io.LimitReader(os.Stdin, 2048)).Decode(&r) == nil {
-		got, err := perform(r, filepath.Dir(filepath.Dir(exe)), home)
+	paths, he := hostpaths.Current()
+	if ee == nil && he == nil && json.NewDecoder(io.LimitReader(os.Stdin, 2048)).Decode(&r) == nil {
+		got, err := perform(r, filepath.Dir(filepath.Dir(exe)), paths)
 		if err == nil {
 			answer = got
 		} else if errors.Is(err, errUnsafe) {

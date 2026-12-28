@@ -34,12 +34,20 @@ func readPair(input *bufio.Reader) (credentials, error) {
 	return pair, nil
 }
 
+func hostRoot() (string, error) {
+	base, err := os.UserConfigDir()
+	if err != nil || !filepath.IsAbs(base) {
+		return "", rejected
+	}
+	return filepath.Join(base, "Dot charm"), nil
+}
+
 func main() {
 	syscall.Umask(0077)
 	input := bufio.NewReader(os.Stdin)
 	pair, err := readPair(input)
-	home, homeErr := os.UserHomeDir()
-	if err != nil || homeErr != nil || !filepath.IsAbs(home) {
+	root, rootErr := hostRoot()
+	if err != nil || rootErr != nil {
 		os.Exit(1)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -61,8 +69,8 @@ func main() {
 	}()
 	// A different tunnel must never inherit a previous subscriber.
 	slot := fmt.Sprintf("%x", sha256.Sum256([]byte(pair.TunnelID)))
-	b := &bridge{commands: commands, dir: filepath.Join(home, "Library", "Application Support", "Dot charm", "Dot", slot), now: time.Now, http: client()}
-	if e := b.share(ctx, filepath.Join(home, "Library", "Application Support", "Dot charm", "Network", "pet.sock")); e != nil {
+	b := &bridge{commands: commands, dir: filepath.Join(root, "Dot", slot), now: time.Now, http: client()}
+	if e := b.share(ctx, filepath.Join(root, "Network", "pet.sock")); e != nil {
 		os.Exit(1)
 	}
 	cfg := tunnel.Config{TunnelID: pair.TunnelID, APIKey: pair.APIKey, LogWriter: io.Discard, PollTimeout: 10 * time.Second}

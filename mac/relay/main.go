@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/YusukeIt0/dot-charm/mac/relay/internal/hostpaths"
 	"tailscale.com/envknob"
 	"tailscale.com/tsnet"
 )
@@ -65,11 +66,11 @@ func main() {
 }
 
 func run(ctx context.Context, refresh <-chan struct{}, enc *json.Encoder, request *atomic.Uint32) error {
-	base, err := os.UserConfigDir()
+	paths, err := hostpaths.Current()
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join(base, "Dot charm", "Network")
+	dir := paths.Network
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
