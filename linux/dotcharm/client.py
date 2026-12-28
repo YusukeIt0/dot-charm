@@ -67,8 +67,7 @@ class Client:
 
     def request(self, op, *, launch=True, **params):
         try:
-            if op == "usb":
-                params["view"] = self._view
+            params["view"] = self._view
             data = json.dumps(dict(params, op=op)).encode() + b"\n"
             if len(data) > LIMIT:
                 raise Error("unsupported")

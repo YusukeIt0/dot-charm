@@ -201,6 +201,20 @@ print(json.dumps(result))
         with self.assertRaisesRegex(Error, "confirm"):
             await s.request("usb", action="recover", view="a"*32)
         self.assertIsNone(s.usb.task)
+        for offer in ("install", "blank", "recover", "update"):
+            s.usb.state = offer
+            with patch.object(s.usb.watch, "detect", return_value=offer):
+                polled = await s.request("usb", action="detect", view="a"*32)
+                self.assertEqual(polled["usb"], "detected")
+                self.assertEqual((await s.request("status", view="b"*32))["usb"], offer)
+        with patch.object(s.usb.watch, "perform", side_effect=["recover", "restored"]):
+            await s.request("usb", action="inspect", view="a"*32)
+            await s.usb.finish()
+            self.assertEqual((await s.request("status", view="a"*32))["usb"], "recover")
+            self.assertEqual((await s.request("status", view="b"*32))["usb"], "detected")
+            await s.request("usb", action="recover", view="a"*32)
+            await s.usb.finish()
+            self.assertEqual(s.usb.state, "restored")
 
     async def test_save_survives_launch_failure_and_cancel_preserves_network(self):
         s = self.session

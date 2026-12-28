@@ -18,6 +18,13 @@ class USB:
     def busy(self):
         return self.state in BUSY
 
+    def state_for(self, view):
+        # The inspection belongs to one client. Others can start their own
+        # check without clearing a pending confirmation by merely polling.
+        if self.state in ("install", "blank", "recover", "update") and view != self.view:
+            return "detected"
+        return self.state
+
     def cancel(self):
         self.view = None
         self.state = self.watch.cancel()

@@ -35,13 +35,13 @@ class Session:
             self.settings.write(prefs)
             self.prefs = prefs
 
-    def status(self):
+    def status(self, view=None):
         p = self.prefs
         relay = asdict(self.relay)
         del relay["link"]
         if self.chat.dot != "confirmed":
             relay["offer"] = 0
-        return dict(relay, dot=self.chat.dot, sync=self.chat.sync, usb=self.usb.state,
+        return dict(relay, dot=self.chat.dot, sync=self.chat.sync, usb=self.usb.state_for(view),
                     language=p.language, stopped=p.stopped, paired=p.paired, saved=bool(p.slot),
                     autoDot=p.resume and not self.keys.unavailable, server=self.keys.server,
                     error="storage" if self.keys.unavailable else self.error)
@@ -150,19 +150,20 @@ class Session:
         async with self.lock:
             if self.quitting:
                 raise Error("service")
+            view = args.get("view")
             if op == "status":
-                return self.status()
+                return self.status(view)
             if self.usb.busy or self.relay.watchUpdate in UPDATING:
                 raise Error("busy")
             if op == "login":
                 if not self.relay.link:
                     raise Error("offline")
-                return dict(self.status(), link=self.relay.link)
+                return dict(self.status(view), link=self.relay.link)
             if op == "dot-id":
                 pair = await self.keys.load(self.prefs.slot)
-                return dict(self.status(), tunnelID=pair["tunnelID"])
+                return dict(self.status(view), tunnelID=pair["tunnelID"])
             await self._act(op, args)
-            return self.status()
+            return self.status(view)
 
     async def _act(self, op, args):
         if op == "quit":
