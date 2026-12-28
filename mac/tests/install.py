@@ -121,6 +121,7 @@ def exercise(root, case, last):
         assert (target / "Contents/Info.plist").read_bytes() == (fixture / "Info.plist").read_bytes()
     if case in ("user", "system"):
         assert (existing / "marker").read_text() == "original"
+        assert str(existing) in proc.stderr and "preview" in proc.stderr
 
 
 if __name__ == "__main__":

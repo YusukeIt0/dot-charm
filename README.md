@@ -52,7 +52,7 @@ curl -qfsS https://raw.githubusercontent.com/YusukeIt0/dot-charm/main/install.sh
 
 Continue with [first setup](#check-your-accounts). Installing the Mac app leaves the watch untouched. The USB step replaces the factory watch app.
 
-Already installed? Use [Settings → Update Mac app](mac/README.md#update-the-mac-app). The command leaves existing copies in place.
+**Already installed?** The command leaves existing copies in place. Use [Settings → Update Mac app](mac/README.md#update-the-mac-app). If your preview has no update option, quit Dot charm and replace just the app in its current folder with the copy from the DMG. Your settings and watch pairing stay in place.
 
 ## User guide
 

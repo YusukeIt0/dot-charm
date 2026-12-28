@@ -26,7 +26,7 @@ dotcharm_install() (
     local dest
     for dest in "/Applications/$name" "$apps/$name"; do
       if [[ -e "$dest" || -L "$dest" ]]; then
-        fail "Dot charm already exists. Use Settings > Update Mac app in Dot charm."
+        fail "Found $dest. Use Settings > Update Mac app. For a preview without that option, quit Dot charm and replace only the app in this folder from the DMG."
       fi
     done
   }
