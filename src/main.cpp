@@ -363,7 +363,7 @@ bool chatReady = false;
 uint32_t unread = 0, pendingAfter = UINT32_MAX;
 uint32_t waitingSince = 0;
 
-void openConversation(bool incoming = false) {
+void openConversation(bool incoming = false, bool newReply = false) {
   const auto* history = device::history();
   if (!chat) {
     void* memory = ps_malloc(sizeof(charm::Conversation));
@@ -404,7 +404,8 @@ void openConversation(bool incoming = false) {
       }
     }
   }
-  scroll.layout(chatReady ? chat->height : 0, !incoming, removed, enlarged != 0);
+  if (chatReady && newReply) chat->layoutReply(scroll, removed, enlarged != 0);
+  else scroll.layout(chatReady ? chat->height : 0, !incoming, removed, enlarged != 0);
 }
 
 void drawReplyDots(uint32_t now, int cx, int cy) {
@@ -1386,6 +1387,7 @@ void loop() {
   static bool timingVoice = false, validTiming = false;
   static uint32_t audioMs = 0, audioBytes = 0;
   static uint32_t displayMs = 0, connectionMs = 0, uploadedMs = 0, displays = 0;
+  static uint32_t answerMs = 0;
   M5.update();
   uint32_t now = millis();
   const auto before = ui;
@@ -1435,6 +1437,7 @@ void loop() {
     voice::finish(send, expired);
     if (voice::state() == voice::Sending) {
       sentAt = now;
+      answerMs = 0;
       timingVoice = true;
       validTiming = false;
       audioMs = voice::recordingMs();
@@ -1470,6 +1473,7 @@ void loop() {
 #endif
                  voice::active(voice::state()) || ui.screen == Screen::Level, canInstall);
   const auto previousVoice = voice::state();
+  bool showAnswer = false;
   // A scheduled Pet fetch owns teardown and replacement of the shared slot.
   if (!watchpet::fetching()) watchnet::expire();
   if (voice::poll()) {
@@ -1485,7 +1489,11 @@ void loop() {
       now = millis();
       ui.recordingSince = now;
     }
-    if (ui.screen == Screen::Conversation) openConversation(enlarged != 0);
+    if (ui.screen == Screen::Conversation) {
+      const bool newReply = voice::active(previousVoice) && (voice::saved() || voice::answer());
+      showAnswer = newReply && !enlarged && scroll.position == scroll.end() && !scroll.dragging;
+      openConversation(newReply || enlarged != 0, newReply);
+    }
     redraw = true;
   }
   const bool pauseInbox = charm::voiceBlocksInbox(voice::state(), voice::isRecording()) ||
@@ -1517,6 +1525,7 @@ void loop() {
       oldLink != device::link || oldSync != device::sync || oldPet != watchpet::pixels() ||
       (!staticMenu && now - lastDraw >= (ui.screen == Screen::Level ? 78u : 210u)))) {
     draw(now);
+    if (showAnswer && chatReady) answerMs = millis() - sentAt;
     if (Serial && wasInverted != orientation.inverted)
       Serial.printf("charm: flip=%d rotation_ms=%lu\n", orientation.inverted,
                     static_cast<unsigned long>(orientation.elapsed(millis())));
@@ -1551,10 +1560,11 @@ void loop() {
       static_cast<unsigned>(ui.language), watchpet::paired(), watchpet::pixels() != nullptr, watchpet::status(),
       unsigned(voice::state()), unsigned(voice::saved()), M5.Imu.isEnabled(), orientation.inverted);
     if (Serial && validTiming)
-      Serial.printf("charm: voice_display_ms=%lu ready_ms=%lu uploaded_ms=%lu turns=%lu audio_ms=%lu upload_bytes=%lu\n",
+      Serial.printf("charm: voice_display_ms=%lu ready_ms=%lu uploaded_ms=%lu turns=%lu audio_ms=%lu upload_bytes=%lu voice_answer_ms=%lu\n",
                     static_cast<unsigned long>(displayMs), static_cast<unsigned long>(connectionMs),
                     static_cast<unsigned long>(uploadedMs), static_cast<unsigned long>(displays),
-                    static_cast<unsigned long>(audioMs), static_cast<unsigned long>(audioBytes));
+                    static_cast<unsigned long>(audioMs), static_cast<unsigned long>(audioBytes),
+                    static_cast<unsigned long>(answerMs));
     reported = now;
   }
   delay(6);
