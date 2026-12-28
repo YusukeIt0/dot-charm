@@ -1,3 +1,3 @@
 #pragma once
 // Monotonic watch release number. Independent of the Mac build.
-#define CHARM_WATCH_BUILD 25
+#define CHARM_WATCH_BUILD 26

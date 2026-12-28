@@ -36,7 +36,7 @@ def exercise(work, sparkle):
     info.update(CFBundleIdentifier=identity, CFBundleVersion='1', CFBundleShortVersionString='1.0',
                 CFBundleExecutable=exe.name, SUPublicEDKey=pub.decode())
     feed = work / 'appcast.xml'
-    archive = work / 'fixture.zip'
+    archive = work / 'fixture.dmg'
 
     def sign(*args):
         return run(sparkle / 'bin/sign_update', '--ed-key-file', '-', *args, input=seed + b'\n').strip()
@@ -52,7 +52,7 @@ def exercise(work, sparkle):
             is_feed = self.path.startswith('/appcast.xml')
             payload = feed.read_bytes() if is_feed else archive.read_bytes()
             if not is_feed and case == 'invalid':
-                payload = payload + b'!'  # Still a valid ZIP, with an invalid signature.
+                payload = payload + b'!'  # Changes the signed bytes.
             if not is_feed:
                 requests.append(self.path)
             self.send_response(200)
@@ -84,7 +84,9 @@ def exercise(work, sparkle):
                         info, CFBundleVersion='2', CFBundleShortVersionString='2.0')))
                     # Only these disposable test bundles use a local ad-hoc resource seal.
                     run('codesign', '--force', '--sign', '-', target.parent)
-                    run('ditto', '-ck', '--keepParent', target.parent, archive)
+                    (target.parent.parent / 'Applications').symlink_to('/Applications')
+                    run('hdiutil', 'create', '-quiet', '-fs', 'HFS+', '-format', 'UDZO',
+                        '-srcfolder', target.parent.parent, archive)
                     signature = sign('-p', archive).decode()
                 run('codesign', '--force', '--sign', '-', app.parent, stderr=subprocess.DEVNULL)
                 feed.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
@@ -93,7 +95,7 @@ def exercise(work, sparkle):
 <item><title>Fixture</title><sparkle:version>{build}</sparkle:version>
 <sparkle:shortVersionString>2.0</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>{minimum}</sparkle:minimumSystemVersion>
-<enclosure url="{base}/fixture.zip" length="{archive.stat().st_size}" type="application/octet-stream"
+<enclosure url="{base}/fixture.dmg" length="{archive.stat().st_size}" type="application/octet-stream"
 sparkle:edSignature="{signature}" /></item></channel></rss>''')
                 sign(feed)
                 if case == 'tampered':

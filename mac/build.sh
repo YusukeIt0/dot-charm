@@ -4,6 +4,23 @@ set -euo pipefail
 cd "$(dirname "$0")"
 if [[ "$#" == 1 && "$1" == --distribution ]]; then
   : "${CHARM_UPDATE_PUBLIC_KEY:?A distribution requires the public Sparkle verification key}"
+  : "${CHARM_WATCH_PUBLIC_KEY:?A distribution requires the public watch verification key file}"
+  python3 - <<'PY'
+from base64 import b64decode
+from pathlib import Path
+from os import environ
+from cryptography.hazmat.primitives.asymmetric import ec
+
+key = Path(environ["CHARM_WATCH_PUBLIC_KEY"]).read_bytes()
+if len(key) != 65 or key[0] != 4:
+    raise SystemExit("Expected the uncompressed public C152 key")
+ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), key)
+if len(b64decode(environ["CHARM_UPDATE_PUBLIC_KEY"], validate=True)) != 32:
+    raise SystemExit("Expected the public Sparkle key")
+atlas = Path("../.runtime/atlas.bin")
+if not atlas.is_file() or atlas.stat().st_size:
+    raise SystemExit("Prepare the public assets without --sprite before distribution")
+PY
 elif [[ "$#" != 0 ]]; then
   echo "Usage: mac/build.sh [--distribution]" >&2
   exit 1
