@@ -127,6 +127,8 @@ class UpgradeTests(unittest.TestCase):
                 self.assertFalse(missing(True))
             query.return_value.stdout = b"i386 installed\namd64 config-files\n"
             self.assertIn("libfreetype6", missing(False))
+            for desktop in (True, False):
+                self.assertIn("libopenblas0-pthread", missing(desktop))
 
     def test_reinstall_respects_disabled_login_and_recovers_partial_removal(self):
         original = self.install()

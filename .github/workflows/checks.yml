@@ -62,7 +62,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Select native helper tests
+      - name: Select Linux checks
         id: native
         run: |
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet HEAD^1 HEAD -- \
@@ -75,11 +75,33 @@ jobs:
             mac/speech 'mac/relay/*speech*.go' 'mac/relay/*worker*.go' mac/relay/duration_linux_test.go linux/pack-speech.sh; then
             echo 'audio=1' >> "$GITHUB_OUTPUT"
           fi
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet HEAD^1 HEAD -- \
+            linux/dotcharm linux/run.py linux/tests linux/check-desktop.sh mac/Resources \
+            assets/readme/icon.svg .github/workflows/checks.yml; then
+            echo 'session=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install Linux test dependencies
+        if: steps.native.outputs.run == 'true' || steps.native.outputs.session == 'true'
+        run: |
+          packages=()
+          if [[ "${{ steps.native.outputs.run }}" == true ]]; then
+            packages+=(libfreetype-dev libharfbuzz-dev libopenblas-pthread-dev fonts-noto-color-emoji)
+          fi
+          if [[ "${{ steps.native.outputs.session }}" == true ]]; then
+            packages+=(python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 librsvg2-common
+                       xvfb xauth dbus-x11 adwaita-icon-theme fonts-noto-cjk)
+          fi
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y "${packages[@]}"
+      - name: Test the desktop and server session
+        if: steps.native.outputs.session == 'true'
+        env:
+          CHARM_RUNNER: ${{ runner.environment }}
+        run: |
+          bash linux/check-desktop.sh
+          /usr/bin/python3 -I -B linux/tests/hosted_server.py
       - name: Build and test Linux helpers
         if: steps.native.outputs.run == 'true'
         env:
           CHARM_CHECK_AUDIO: ${{ steps.native.outputs.audio }}
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libfreetype-dev libharfbuzz-dev fonts-noto-color-emoji
-          bash linux/check-helpers.sh
+        run: bash linux/check-helpers.sh

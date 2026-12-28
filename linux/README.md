@@ -36,8 +36,8 @@ Run `bash mac/check.sh` on macOS for the native client, helper and distribution 
 ## Native helper checks
 
 On Ubuntu 24.04 x86-64 use the Go version in the modules, CMake 3.21 or later,
-a C++17 toolchain, curl, pkg-config, libfreetype-dev, libharfbuzz-dev and
-fonts-noto-color-emoji. Run `bash linux/check-helpers.sh` from the repository root.
+a C++17 toolchain, curl, pkg-config, libfreetype-dev, libharfbuzz-dev,
+libopenblas-pthread-dev and fonts-noto-color-emoji. Run `bash linux/check-helpers.sh` from the repository root.
 The native CI job runs these checks when helper sources or build inputs change.
 Go runs the existing voice, authorization, Pet, picture and offline recovery tests.
 The network helper uses the system FreeType, HarfBuzz and Noto Color Emoji packages.
@@ -51,11 +51,14 @@ it. In `mac/relay`, run `go test -tags=ts_omit_logtail -run '^TestSpeechSample$'
 Use public test material only. No hardware or account is needed for these checks.
 
 The Linux relay selects its AVX2/FMA/F16C worker at runtime when the processor
-and OS support it. The baseline worker also handles fallback. Set
+and OS support it. The baseline worker handles fallback and uses the system
+OpenBLAS library (`libopenblas0-pthread`) for large matrix operations. Set
 `CHARM_CHECK_AUDIO=1` when running `linux/check-helpers.sh` to exercise the
 packaged workers with 3, 10 and 30 seconds of public speech, silence and model
 reuse. This downloads the pinned model once into disposable test storage.
 The CI job enables the full audio test only for speech changes and manual runs.
+It checks both normal selection and fallback when the optimized executable is
+missing. Both use the same model and the application's 75-second deadline.
 
 ## StopWatch USB
 
@@ -121,6 +124,12 @@ fresh home and a private display and session bus. It runs the GTK tests and
 then exercises background launch, activation, close, stop, reopening and quit
 with the actual launcher. It does not sign in, read an existing configuration
 or establish a live connection.
+
+Changes to the Linux session also run this desktop test on an Ubuntu runner.
+The hosted server test uses a transient systemd unit, an unprivileged process
+and a generated offline credential encrypted on that runner. It checks the
+credential, language and stop setting after restarting the service. This test
+does not enable a service at boot or use an existing installation.
 
 ## Linux installation and updates
 
