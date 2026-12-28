@@ -1,0 +1,98 @@
+"""Synchronous UI client. Never retry an action after sending it."""
+import fcntl
+import json
+import os
+import socket
+import sys
+import threading
+import time
+from uuid import uuid4
+
+from .protocol import Error, LIMIT, check_peer
+
+
+class Client:
+    def __init__(self, layout, manager=None):
+        self.layout = layout
+        self.manager = manager
+        self._view = uuid4().hex
+
+    def server(self, action, pair=None, replacing=False):
+        if not self.manager or not (self.layout.bundle / "server").is_file():
+            raise Error("unsupported")
+        self.manager.manage(self.layout, action, pair, replacing, quiesce=self.quiesce)
+
+    def _start(self):
+        if self.manager and self.manager.installed(self.layout):
+            raise Error("service")
+        command = [sys.executable, "-I", "-B", str(self.layout.bundle / "run.py"), "_service"]
+        env = self.layout.helper_env()
+        for key in ("LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "XDG_RUNTIME_DIR",
+                    "DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "WAYLAND_DISPLAY"):
+            if key in os.environ:
+                env[key] = os.environ[key]
+        actions = [(os.POSIX_SPAWN_OPEN, fd, os.devnull, os.O_RDWR, 0) for fd in range(3)]
+        pid = os.posix_spawn(command[0], command, env, file_actions=actions, setsid=True)
+        threading.Thread(target=os.waitpid, args=(pid, 0), daemon=True).start()
+
+    def _connect(self, start):
+        self.layout.prepare()
+        deadline = time.monotonic() + 5
+        launched = False
+        while True:
+            conn = socket.socket(socket.AF_UNIX)
+            conn.settimeout(120)
+            try:
+                conn.connect(str(self.layout.socket))
+                check_peer(conn)
+                return conn
+            except (FileNotFoundError, ConnectionRefusedError):
+                conn.close()
+                if not start:
+                    return None
+                if not launched:
+                    self._start()
+                    launched = True
+                if time.monotonic() >= deadline:
+                    raise Error("service")
+                time.sleep(0.05)
+            except Exception:
+                conn.close()
+                raise
+
+    def request(self, op, **params):
+        try:
+            if op == "usb":
+                params["view"] = self._view
+            data = json.dumps(dict(params, op=op)).encode() + b"\n"
+            if len(data) > LIMIT:
+                raise Error("unsupported")
+            conn = self._connect(op != "quit")
+            if conn is None:
+                return {}
+            with conn, conn.makefile("rb") as reader:
+                conn.sendall(data)
+                line = reader.readline(LIMIT + 1)
+                if not line.endswith(b"\n") or len(line) > LIMIT:
+                    raise Error("service")
+                reply = json.loads(line)
+            if "error" in reply:
+                raise Error(reply["error"])
+            return reply["status"]
+        except (OSError, KeyError, ValueError, TypeError, RecursionError):
+            raise Error("service") from None
+
+    def quiesce(self):
+        """Wait for child shutdown and socket cleanup before swapping binaries."""
+        self.request("quit")
+        fd = os.open(self.layout.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            for _ in range(200):
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return
+                except BlockingIOError:
+                    time.sleep(0.05)
+            raise Error("busy")
+        finally:
+            os.close(fd)

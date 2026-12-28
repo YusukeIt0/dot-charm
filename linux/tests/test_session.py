@@ -1,0 +1,228 @@
+"""Exercise the shared service without a real Secret Service, tunnel or watch."""
+import asyncio
+from dataclasses import asdict, replace
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from dotcharm.client import Client
+from dotcharm.core.session import Preferences, Relay
+from dotcharm.host.settings import Settings
+from dotcharm.paths import Layout
+from dotcharm.protocol import Error
+from dotcharm.service.session import Session
+from dotcharm.service.socket import serve
+
+
+def pair(char="a"):
+    return {"tunnelID": "tunnel_" + char * 16, "apiKey": "sk-" + char * 26}
+
+
+class LayoutFixture:
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        self.layout = Layout(base, base, base)
+        self.layout.prepare()
+        self.settings = Settings(self.layout)
+        resources = Path(__file__).resolve().parents[2] / "mac" / "Resources"
+        self.layout.resources.symlink_to(resources)
+
+
+class Persistence(LayoutFixture, unittest.TestCase):
+    def test_interrupted_write(self):
+        p = Preferences("ja", stopped=True, paired=True, slot="c" * 32, resume=True)
+        self.settings.write(p)
+        with patch("os.replace", side_effect=OSError), self.assertRaises(Error):
+            self.settings.write(replace(p, stopped=False))
+        self.assertEqual(self.settings.read("en"), p)
+        self.assertEqual([*self.layout.root.iterdir()], [self.settings.path])
+        self.assertEqual(self.settings.path.stat().st_mode & 0o777, 0o600)
+
+    def test_reject_unknown_incomplete_or_unsafe_settings(self):
+        p = asdict(Preferences("de"))
+        for value in [dict(p, version=2), dict(p, stopped=1), dict(p, language="../"),
+                      dict(p, extra=True), dict(p, resume=True), {}, [], dict(p, slot="bad")]:
+            text = json.dumps(value)
+            self.settings.path.write_text(text)
+            self.settings.path.chmod(0o600)
+            with self.assertRaises(Error):
+                Session(self.layout)
+            self.assertEqual(self.settings.path.read_text(), text)
+        self.settings.path.write_text(json.dumps(p))
+        self.settings.path.chmod(0o644)
+        with self.assertRaises(Error):
+            self.settings.read("en")
+
+    def test_server_rotation_drops_consent_but_keeps_bookmarks_and_stop(self):
+        (self.layout.bundle / "server").touch()
+        before = Preferences("ko", slot="a"*32, stopped=True, paired=True, resume=True)
+        self.settings.write(before)
+        with patch("dotcharm.host.secrets.server_credential", return_value=None), self.assertRaises(Error):
+            Session(self.layout)
+        self.assertEqual(self.settings.read("en"), before)
+        with patch("dotcharm.host.secrets.server_credential", return_value=("b"*32, pair("b"))):
+            session = Session(self.layout)
+        self.assertEqual(session.prefs, replace(before, slot="b"*32, resume=False))
+
+
+class Service(LayoutFixture, unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        super().setUp()
+        self.layout.helper("network").parent.mkdir()
+        self.helper("network", """
+import sys
+print('{"state":"ready","watch":"recent","offer":18}', flush=True)
+for line in sys.stdin:
+    print('{"state":"offline"}', flush=True)
+    print('{"state":"ready","watch":"recent","offer":18}', flush=True)
+""")
+        self.helper("dot", """
+import json, sys
+assert json.loads(sys.stdin.readline()).keys() == {"apiKey","tunnelID"}
+print("waiting", flush=True)
+print("confirmed", flush=True)
+for line in sys.stdin:
+    if line.strip() == 'refresh-pet':
+        print("fetchPet", flush=True)
+        print("petDone", flush=True)
+""")
+        self.helper("watch", """
+import json, sys
+command = json.load(sys.stdin)
+result = {"State":"detected", "Port":"/dev/ttyACM3", "Selection":"e"*64}
+if command["Action"] == "inspect":
+    result = {"State":"current", "Selection":"f"*64}
+print(json.dumps(result))
+""")
+        self.db = {}
+        desktop = patch("dotcharm.host.secrets.Desktop")
+        store = desktop.start().return_value
+        self.addCleanup(desktop.stop)
+        store.load.side_effect = self.db.__getitem__
+        store.remove.side_effect = self.db.pop
+        store.save.side_effect = self.save
+        self.session = Session(self.layout)
+
+    def save(self, value):
+        slot = value["tunnelID"][-1] * 32
+        self.db[slot] = value
+        return slot
+
+    def helper(self, name, body):
+        tool = self.layout.helper(name)
+        tool.write_text("#!" + sys.executable + "\n" + body)
+        tool.chmod(0o700)
+
+    async def asyncTearDown(self):
+        await self.session.close()
+
+    async def wait(self, key, value):
+        async with asyncio.timeout(8):
+            while (await self.session.request("status"))[key] != value:
+                await asyncio.sleep(0.02)
+
+    async def test_setup_drop_reconnect_restart_stop_and_replace(self):
+        s = self.session
+        await s.start()
+        self.assertFalse(s.helpers.running("network"))
+        await s.request("language", language="ja")
+        await s.request("connect")
+        await self.wait("state", "ready")
+        with self.assertRaisesRegex(Error, "pairing"):
+            await s.request("dot-save", pair=pair(), replacing=False)
+        await s.request("usb", action="inspect", view="x"*32)
+        for op in ("quit", "stop", "install-watch"):
+            with self.assertRaisesRegex(Error, "busy"):
+                await s.request(op)
+        await self.wait("paired", True)
+        await s.request("dot-save", pair=pair(), replacing=False)
+        await self.wait("autoDot", True)
+        await s.request("refresh-pet")
+        await self.wait("sync", "done")
+        with self.assertRaisesRegex(Error, "expired"):
+            await s.request("install-watch", offer=17)
+        await s.request("refresh")
+        await self.wait("state", "ready")
+        self.assertEqual(s.chat.sync, "done")  # A relay flap did not restart Dot.
+        await s.close()
+        self.session = s = Session(self.layout)
+        await s.start()
+        await self.wait("dot", "confirmed")
+        self.assertEqual(s.prefs.language, "ja")
+        await s.request("stop")
+        await s.close()
+        self.session = s = Session(self.layout)
+        await s.start()
+        self.assertTrue(s.status()["stopped"])
+        self.assertFalse(s.helpers.running("network"))
+        with self.assertRaisesRegex(Error, "confirm"):
+            await s.request("dot-save", pair=pair("b"), replacing=False)
+        with patch("os.replace", side_effect=OSError), self.assertRaisesRegex(Error, "settings"):
+            await s.request("dot-save", pair=pair("b"), replacing=True)
+        self.assertEqual(list(self.db.values()), [pair()])
+        await s.request("dot-save", pair=pair("b"), replacing=True)
+        self.assertTrue(s.status()["stopped"])
+        self.assertFalse(s.prefs.resume)
+        self.assertEqual(list(self.db.values()), [pair("b")])
+        self.assertNotIn("apiKey", self.settings.path.read_text() + json.dumps(s.status()))
+        await s.request("connect")
+        await self.wait("state", "ready")
+        self.assertEqual(s.chat.dot, "idle")
+
+    async def test_two_views_cannot_confirm_each_others_inspection(self):
+        s = self.session
+        s.usb.state = "recover"
+        s.usb.view = "b"*32
+        with self.assertRaisesRegex(Error, "confirm"):
+            await s.request("usb", action="recover", view="a"*32)
+        self.assertIsNone(s.usb.task)
+
+    async def test_unknown_version_while_running(self):
+        self.settings.path.write_bytes(b'{"version":2}')
+        self.settings.path.chmod(0o600)
+        with self.assertRaises(Error):
+            await self.session.request("language", language="it")
+        self.assertEqual(self.settings.path.read_bytes(), b'{"version":2}')
+
+    async def test_one_owner_and_no_signin_link_in_status(self):
+        self.helper("network", """
+import sys
+print('{"state":"signin","link":"https://login.tailscale.com/test"}', flush=True)
+sys.stdin.read()
+""")
+        server = asyncio.create_task(serve(self.layout))
+        async with asyncio.timeout(5):
+            while not self.layout.socket.exists():
+                await asyncio.sleep(0.01)
+        a, b = Client(self.layout), Client(self.layout)
+        try:
+            with self.assertRaises(BlockingIOError):
+                await serve(self.layout)
+            await asyncio.to_thread(a.request, "connect")
+            async with asyncio.timeout(5):
+                while (await asyncio.to_thread(b.request, "status"))["state"] != "signin":
+                    await asyncio.sleep(0.02)
+            self.assertNotIn("link", await asyncio.to_thread(a.request, "status"))
+            self.assertEqual((await asyncio.to_thread(b.request, "login"))["link"],
+                             "https://login.tailscale.com/test")
+            await asyncio.to_thread(b.request, "stop")
+            self.assertTrue((await asyncio.to_thread(a.request, "status"))["stopped"])
+        finally:
+            await asyncio.to_thread(b.quiesce)
+            await server
+        self.assertFalse(self.layout.socket.exists())
+
+
+class Wireless(unittest.TestCase):
+    def test_only_matching_recent_offer(self):
+        for watch in ("silent", "unknown"):
+            self.assertFalse(Relay("ready", watch, offer=1).may_install(1))
+        active = Relay("ready", "recent", offer=1)
+        self.assertFalse(active.may_install(True))
+        self.assertTrue(active.may_install(1))

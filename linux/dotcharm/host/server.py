@@ -1,0 +1,205 @@
+"""CLI-only administration. PID 1 loads credentials, the companion runs as its owner."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import time
+from uuid import uuid4
+
+from ..protocol import Error, check_peer, validate
+from .secrets import credential_name
+from .settings import Settings
+
+_UNITS = Path("/etc/systemd/system")
+_STORE = Path("/etc/credstore.encrypted")
+
+
+def installed(layout):
+    return (_UNITS / (credential_name(os.getuid()) + ".service")).is_file()
+
+
+def _unit(layout, uid, credential):
+    # %h and %u refer to root in a system unit, even when User= is specified.
+    if type(uid) is not int or uid <= 0:
+        raise Error("permission")
+    for path in (layout.home, layout.config):
+        if not path.is_absolute() or not str(path).isprintable() or any(c in str(path) for c in '%$"\\'):
+            raise Error("service")
+    name = credential_name(uid)
+    load = f"LoadCredentialEncrypted={name}:{_STORE / name}\n" if credential else ""
+    return f"""[Unit]
+Description=Dot charm
+RequiresMountsFor="{layout.home}" "{layout.config}"
+
+[Service]
+Type=exec
+User={uid}
+UMask=0077
+NoNewPrivileges=yes
+StandardOutput=null
+StandardError=null
+Environment="HOME={layout.home}" "XDG_CONFIG_HOME={layout.config}"
+{load}ExecStart=/usr/bin/python3 -I -B "{layout.home}/.local/share/dot-charm/current/run.py" _service
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+
+def _admin(*command, data=b"", allowed=(0,)):
+    # Prompt only when explicitly validating sudo. Never run a shell, Python,
+    # a file from the bundle or a program resolved through the caller's PATH.
+    args = ["/usr/bin/sudo", "-v"] if not command else [
+        "/usr/bin/sudo", "-n", "--", "/usr/bin/" + command[0], *command[1:]]
+    try:
+        result = subprocess.run(args, input=data if command else None, timeout=90,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL if command else None,
+                                env={"PATH": "/usr/bin:/bin"})
+    except (OSError, subprocess.SubprocessError):
+        raise Error("service" if command else "permission") from None
+    if result.returncode not in allowed:
+        raise Error("service" if command else "permission")
+    return result.returncode == 0
+
+
+def _write(unit, contents):
+    pending = unit.with_suffix(".new")
+    _admin("install", "-m", "0644", "/dev/stdin", pending, data=contents.encode())
+    _admin("mv", "-T", pending, unit)
+    _admin("systemctl", "daemon-reload")
+
+
+def _verify(path, name):
+    # Check authentication and the embedded name. _admin discards all output.
+    try:
+        _admin("systemd-creds", "decrypt", "--name=" + name, path, "-")
+    except Error:
+        raise Error("storage") from None
+
+
+def _ready(layout, name):
+    # Type=exec alone does not establish that the new slot was read.
+    for _ in range(50):
+        try:
+            with socket.socket(socket.AF_UNIX) as peer:
+                peer.settimeout(0.2)
+                peer.connect(str(layout.socket))
+                check_peer(peer)
+            _admin("systemctl", "is-active", "--quiet", name)
+            return
+        except OSError:
+            time.sleep(0.1)
+    raise Error("service")
+
+
+def manage(layout, action, pair=None, replacing=False, *, quiesce):
+    if not (layout.bundle / "server").is_file() or action not in ("enable", "disable", "start", "stop", "save"):
+        raise Error("unsupported")
+    if action == "save":
+        validate(pair)
+    try:
+        layout.prepare()
+        fd = os.open(layout.root / "server.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _manage(layout, action, pair, replacing, quiesce)
+        finally:
+            os.close(fd)
+    except BlockingIOError:
+        raise Error("busy") from None
+    except (OSError, ValueError):
+        raise Error("service") from None
+
+
+def _manage(layout, action, pair, replacing, quiesce):
+    uid = os.getuid()
+    name = credential_name(uid)
+    unit = _UNITS / (name + ".service")
+    plain, enrolled = _unit(layout, uid, False), _unit(layout, uid, True)
+    old = unit.read_text() if installed(layout) else None
+    if old not in (None, plain, enrolled) or (old is None and action not in ("save", "enable")):
+        raise Error("service")
+    saving = action == "save"
+    if saving and replacing is not (old == enrolled):
+        raise Error("confirm")
+    _admin()
+    service = unit.name
+    if action in ("stop", "disable"):
+        quiesce()
+        _admin("systemctl", "stop", service)
+        if action == "disable":
+            _admin("systemctl", "disable", service)
+        return
+    if action == "start":
+        _admin("systemctl", "start", service)
+        _ready(layout, service)
+        return
+
+    enabled = old and _admin("systemctl", "is-enabled", "--quiet", service, allowed=(0, 1))
+    active = old and _admin("systemctl", "is-active", "--quiet", service, allowed=(0, 3))
+    new = enrolled if saving else old or plain
+    target = _STORE / name
+    pending, backup = target.with_suffix(".new"), target.with_suffix(".previous")
+    slot = uuid4().hex
+    settings = Settings(layout)
+    if saving:
+        previous = settings.read("en")
+        if replacing:
+            _verify(target, name)
+    if not old or saving:
+        quiesce()
+    changed = writing = starting = False
+    try:
+        if saving:
+            _admin("mkdir", "-p", "-m", "0700", _STORE)
+            payload = json.dumps(dict(slot=slot, pair=pair)).encode()
+            _admin("systemd-creds", "encrypt", "--with-key=host", "--name=" + name, "-", pending, data=payload)
+            _admin("chmod", "0600", pending)
+            _verify(pending, name)
+            if replacing:
+                _admin("ln", "-T", target, backup)
+                _admin("mv", "-T", pending, target)
+            else:
+                # No replacement even if a credential survived a lost unit.
+                _admin("ln", "-T", pending, target)
+            changed = True
+        if old != new:
+            writing = True
+            _write(unit, new)
+        starting = True
+        _admin("systemctl", "enable", service)
+        _admin("systemctl", "restart" if saving else "start", service)
+        _ready(layout, service)
+        if saving and settings.read("en").slot != slot:
+            raise Error("storage")
+    except (Error, KeyboardInterrupt):
+        if changed:
+            if replacing:
+                _admin("mv", "-T", backup, target)
+            else:
+                _admin("rm", "-f", target)
+        if starting and (saving or not active):
+            _admin("systemctl", "stop", service, allowed=(0, 5))
+        if starting and not enabled:
+            _admin("systemctl", "disable", service, allowed=(0, 1))
+        if writing:
+            if old is None:
+                _admin("rm", "-f", unit)
+                _admin("systemctl", "daemon-reload")
+            else:
+                _write(unit, old)
+        # Enrollment changes the slot and its resume consent together.
+        if changed and settings.read(previous.language) == previous.new_key(slot):
+            settings.write(previous)
+        if active and saving:
+            _admin("systemctl", "start", service)
+        raise
+    finally:
+        if saving:
+            _admin("rm", "-f", pending)
+    if replacing and saving:
+        _admin("rm", "-f", backup)

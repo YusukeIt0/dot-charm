@@ -71,3 +71,34 @@ build dependencies, Go and OpenSSL. It validates an isolated Linux bundle using
 a disposable public key, performs the in-memory migration and recovery tests,
 and checks that the packaged USB tool starts. It never flashes a physical device.
 Keep the test bundle separate from any distribution build.
+
+## Session and terminal
+
+Run the packaged launcher as the regular user. For development, use
+`/usr/bin/python3 -I -B linux/run.py --help` on Linux. A complete session needs
+the bundled helpers above. Use Python 3.12 or newer on the target distributions.
+
+- A directory lock enforces one owner. A private Unix socket serves the terminal
+  and desktop. The service checks the peer UID, validates settings before
+  starting and serializes changes. The USB task leaves status available and
+  protects inspection and writing from a second view.
+- The service stores the language, network preference, stop flag, watch setup,
+  random credential reference and confirmed Dot startup preference in
+  `session.json`. It rejects an unknown or incomplete format. The launcher's
+  `_check` mode validates the schema without starting helpers.
+- On desktops, `secret-tool` uses the desktop Secret Service. Save and verify a
+  fresh entry before switching references. On a server, `server enable` sets up
+  a system unit running as the current user. The initial setup can run without
+  a unit. Saving a key on the server uses sudo for systemd enrollment and starts
+  that unit. The host-encrypted credential belongs to that machine. Keep the
+  same account, home and configuration root across updates.
+- `setup` walks through sign-in, USB, Wi-Fi and the Dot connection. Use a
+  private interactive terminal. `status` excludes the login link and tunnel
+  credentials. `stop` persists across restarts, `resume` reconnects and
+  `quit` exits the process without changing that choice. `server start` starts
+  an installed unit after quitting it. `server disable` stops automatic startup
+  while keeping the credential.
+- A transient loss of the watch relay leaves a live Dot session alone. A saved
+  key only enables automatic Dot startup after a voice-enabled reply. A new
+  key needs a fresh reply. Updates to watch software always require a separate
+  action and a current offer or an explicit USB inspection.
