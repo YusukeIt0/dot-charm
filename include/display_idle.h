@@ -36,6 +36,20 @@ struct RedButton {
   }
 };
 
+// Two normal clock frames. The small lift also works with a static face.
+struct WakeGreeting {
+  static constexpr uint32_t step = 210;
+  uint32_t started = 0;
+  bool active = false;
+
+  void update(uint32_t now, bool woke, bool eligible) {
+    if (woke) started = now;
+    active = eligible && (woke || active) && now - started < 2 * step;
+  }
+  int pose(int idle) const { return active ? 12 : idle; }
+  int lift(uint32_t now) const { return active && now - started < step ? 6 : 0; }
+};
+
 // Independent of the current screen. In particular, blanking never closes
 // a conversation or moves its scroll position.
 struct DisplayIdle {

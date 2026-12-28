@@ -82,7 +82,7 @@ Keep your Mac awake, online and running Dot charm. You can close its window and 
 | Read older or newer messages | Drag down or up in the conversation |
 | Change pages | Swipe left for the next page, right for the previous one, or tap an arrow |
 
-When the screen is dark, the first button press only wakes it. Release the button before trying the next action. Touch is ignored until the screen wakes.
+When the screen is dark, the first button press only wakes it. On the clock, your Pet gives a brief greeting. Release the button before trying the next action. Touch is ignored until the screen wakes.
 
 ### Reading the clock
 

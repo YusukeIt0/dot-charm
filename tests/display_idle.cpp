@@ -65,7 +65,30 @@ struct Preferences {
   }
 };
 
+static void wakeGreeting() {
+  for (uint32_t start : {1000u, UINT32_MAX - 105u}) {
+    WakeGreeting g;
+    g.update(start, false, true);
+    assert(g.pose(3) == 3 && !g.lift(start)); // boot
+    g.update(start, true, false); // another screen or busy
+    g.update(start + 1, false, true);
+    assert(g.pose(4) == 4);
+    g.update(start, true, true);
+    for (uint32_t elapsed : {0u, 209u, 210u, 419u, 420u, 500u}) {
+      g.update(start + elapsed, false, true);
+      assert(g.pose(2) == (elapsed < 420 ? 12 : 2));
+      assert(g.lift(start + elapsed) == (elapsed < 210 ? 6 : 0));
+    }
+    g.update(start + 700, true, true);
+    assert(g.pose(0) == 12);
+    g.update(start + 701, false, false); // off, input or leaving the clock
+    g.update(start + 702, false, true);
+    assert(g.pose(5) == 5 && !g.lift(start + 702));
+  }
+}
+
 int main() {
+  wakeGreeting();
   redClicks();
   Preferences prefs;
   Interface ui;

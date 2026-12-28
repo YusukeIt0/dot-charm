@@ -61,6 +61,7 @@ const uint16_t* artwork() { return reinterpret_cast<const uint16_t *>(charm_atla
 #endif
 charm::Interface ui;
 charm::DisplayIdle displayIdle;
+charm::WakeGreeting greeting;
 charm::RedButton redButton;
 bool redReady = false;
 M5Canvas frame(&M5.Display);
@@ -1019,7 +1020,7 @@ void draw(uint32_t now) {
 #endif
       break;
     case Screen::Home: {
-      companion(311, 290, pose);
+      companion(311 - greeting.lift(now), 290, greeting.pose(pose));
       drawStatus(now);
       if (unread) frame.fillArc(center, center, 225, 223, 0, 360, mint);
       tm local = {};
@@ -1310,6 +1311,10 @@ void displayInput(uint32_t now) {
     M5.Display.wakeup();
     redraw = true;
   }
+  // The wake press is consumed by DisplayIdle. Any new input takes priority.
+  greeting.update(now, wasDark && !displayIdle.dark,
+                  !displayIdle.dark && ui.screen == Screen::Home && !busy &&
+                  !M5.Touch.getCount() && !redButton.down && (!buttons || displayIdle.waitRelease));
 }
 }  // namespace
 
@@ -1500,6 +1505,7 @@ void loop() {
       ui.screen == Screen::Level || updateVisible ||
       device::sync == device::Sync::Busy || watchpet::fetching();
   if (inbox::poll(connected(), pauseInbox)) {
+    greeting.active = false;
     displayIdle.received();
     if (allowVibration) feedback::vibration(true);
     unread = device::history()->latestSequence();
