@@ -235,6 +235,21 @@ class Server(unittest.TestCase):
         self.assertTrue(self.active and self.enabled)
         self.assertEqual(self.target.read_bytes(), old)
 
+    def test_editing_keys_preserves_disabled_startup(self):
+        self.manage("enable")
+        self.manage("disable")
+        self.manage("save", PAIR)
+        self.assertTrue(self.active)
+        self.assertFalse(self.enabled)
+        first = self.target.read_bytes()
+        self.manage("disable")
+        self.manage("save", PAIR, True)
+        self.assertNotEqual(self.target.read_bytes(), first)
+        self.assertTrue(self.active)
+        self.assertFalse(self.enabled)
+        self.manage("enable")
+        self.assertTrue(self.enabled)
+
     def test_failed_replacement_keeps_credential_and_resume_consent(self):
         self.manage("save", PAIR)
         old = self.target.read_bytes()

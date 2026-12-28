@@ -232,7 +232,10 @@ def _activate(layout, unit, old, new, pair, replacing, quiesce):
             writing = True
             _write(unit, new)
         starting = True
-        _admin("systemctl", "enable", service)
+        # The boot preference is independent of the current session. Enable
+        # a new unit or honor an explicit enable, never change it on key edits.
+        if old is None or not saving:
+            _admin("systemctl", "enable", service)
         _admin("systemctl", "restart" if saving else "start", service)
         _ready(layout, service)
         if saving and settings.read("en").slot != slot:
