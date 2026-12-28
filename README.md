@@ -138,7 +138,7 @@ Cached emoji work offline. A square can mean the image is missing or the Mac's s
 
 During setup, Dot charm asks the Dot you connected for its Pet. A custom Pet is optional. Once the watch is online and its clock is set, it retrieves the image automatically. Keep the Mac app running. The first connection can take up to ten minutes. The Mac confirms delivery when the watch checks back with the saved image.
 
-To change the face, change your Pet in the connected Dot first. Then open **Settings → Update Pet** on the Mac and choose **Update Pet**. You can return to the clock while you wait. If Dot can't verify the new Pet, the watch keeps its last good face. The face still works offline. [Pet update details](mac/README.md#update-pet)
+Change the Pet in your connected Dot first. Once 30 minutes have passed since connection or the last check, the Mac asks for the current Pet after the next voice answer. If Dot can verify and share it, the watch normally picks it up within five minutes of the Mac receiving it. To check sooner or if the face hasn't changed, use **Settings → Update Pet → Update Pet** on the Mac. The watch keeps its last good face offline. [Pet update details](mac/README.md#update-pet)
 
 </details>
 

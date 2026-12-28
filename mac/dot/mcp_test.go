@@ -115,6 +115,11 @@ func (f *receiver) call(method string, params object) object {
 	}
 	return v
 }
+func (f *receiver) respond(a answer) error {
+	_, err := f.bridge.respond(a)
+	return err
+}
+
 func (f *receiver) registration() object {
 	return object{"name": eventName, "arguments": object{}, "delivery": object{"mode": "webhook",
 		"url": "https://chatgpt.com/private-sample", "secret": "whsec_" + base64.StdEncoding.EncodeToString(f.key)}}

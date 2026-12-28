@@ -108,8 +108,16 @@ func (b *bridge) dispatch(req request, callbacks *sync.WaitGroup) (object, int) 
 			var a answer
 			dec := json.NewDecoder(bytes.NewReader(call.Arguments))
 			dec.DisallowUnknownFields()
-			failed := dec.Decode(&a) != nil || b.respond(a) != nil
+			var check string
+			err := dec.Decode(&a)
+			if err == nil {
+				check, err = b.respond(a)
+			}
+			failed := err != nil
 			msg := "Answer accepted by the Mac."
+			if !failed && check != "" {
+				msg += " Optional separate Pet check without message, include_pet=true, request_id " + check + ". If already authorized and free, use confirm_charm_connection once to privately sync this Dot’s verified current Pet. Use unavailable if unsure. Skip if busy or approval is needed. Do not interrupt work or send a message."
+			}
 			if failed {
 				msg = "Answer rejected. Check the request, answer and active watch. Do not repeat the action or send as an independent message."
 			}
@@ -124,7 +132,13 @@ func (b *bridge) dispatch(req request, callbacks *sync.WaitGroup) (object, int) 
 		var connection string
 		err := dec.Decode(&r)
 		if err == nil {
-			connection, err = b.confirm(r)
+			var handled bool
+			handled, err = b.queueAutoPet(r, callbacks)
+			if !handled && err == nil {
+				connection, err = b.confirm(r)
+			} else if handled && err == nil {
+				return object{"isError": false, "content": []object{{"type": "text", "text": "Pet check received. The Mac will verify it separately. No message is needed."}}}, 0
+			}
 		}
 		failed := err != nil
 		msg := "Reply received by the Mac."
