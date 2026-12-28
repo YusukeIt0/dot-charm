@@ -40,9 +40,7 @@ Pictures appear right in the conversation. Tap one for a closer look.
 
 You’ll need an Apple silicon Mac with macOS 14 or later, an [M5Stack StopWatch (C152)](https://docs.m5stack.com/en/core/StopWatch), a USB data cable and 2.4 GHz Wi-Fi. Check the [account requirements](#check-your-accounts) before you start.
 
-**First public release pending.** Both installation options below need the first signed DMG on [GitHub Releases](https://github.com/YusukeIt0/dot-charm/releases).
-
-**In Finder**, open the DMG from the [latest release](https://github.com/YusukeIt0/dot-charm/releases/latest), drag **Dot charm** to **Applications**, then open it.
+**[Download Dot charm for Mac](https://github.com/YusukeIt0/dot-charm/releases/latest)**. Open the DMG in Finder, drag **Dot charm** to **Applications**, then open the app.
 
 **Or paste one command into Terminal.** The [installer](install.sh) verifies the same DMG, installs Dot charm in `~/Applications` and opens it.
 
@@ -237,7 +235,7 @@ These voltage estimates can’t predict total battery life. The last two runs st
 <details>
 <summary><strong>Updates</strong></summary>
 
-Use the [Mac app and a USB cable](mac/README.md#set-up-the-stopwatch-over-usb) for the standard preview. [Mac app updates](mac/README.md#update-the-mac-app) are separate.
+If your watch has no **Update** option, use the [Mac app and a USB cable](mac/README.md#set-up-the-stopwatch-over-usb). [Mac app updates](mac/README.md#update-the-mac-app) are separate.
 
 ### Update over Wi-Fi
 

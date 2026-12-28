@@ -107,7 +107,7 @@ The real-time clock stores UTC. The automatic setting and selected city persist 
 
 ## Wi-Fi updates (development builds)
 
-The standard preview uses USB. Wireless updates require a compatible USB installation and a signed watch release. Public distribution and recovery on a physical watch require separate verification. See [wireless watch builds and recovery](../mac/README.md#wireless-watch-builds) for the installer, verification, signing and hardware tests. See [updating a paired watch](../README.md#update-over-wi-fi) for the watch and Mac controls.
+Local builds use USB by default. Wireless updates require a compatible USB installation and a signed watch release. Verify recovery separately on a physical watch. See [wireless watch builds and recovery](../mac/README.md#wireless-watch-builds) for the installer, verification, signing and hardware tests. See [updating a paired watch](../README.md#update-over-wi-fi) for the watch and Mac controls.
 
 > [!WARNING]
 > **Never use the single-slot addresses or commands below on a wireless installation.** They can overwrite the second application slot and destroy pairing data. Use the [Mac installer and recovery procedure](../mac/README.md#wireless-watch-builds).
