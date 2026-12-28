@@ -59,8 +59,8 @@ class Bootstrap(unittest.TestCase):
         self.releases = [release(self.body)]
         self.open = self.enterContext(patch("bootstrap.build_opener")).return_value.open
         self.open.side_effect = self.fetch
-        self.install = self.enterContext(patch("bootstrap.subprocess.run"))
-        self.install.return_value.returncode = 0
+        self.install = self.enterContext(patch("bootstrap.activate"))
+        self.install.return_value = 0
 
     def fetch(self, url, timeout):
         self.assertGreater(timeout, 0)
@@ -111,7 +111,7 @@ class Bootstrap(unittest.TestCase):
 
     def test_failed_update_preserves_old_install_and_exit_code(self):
         old = self.current(b"0.9.1\n")
-        self.install.return_value.returncode = 7
+        self.install.return_value = 7
         self.assertEqual(bootstrap.run(["update"]), 7)
         self.assertEqual((self.root / "current").resolve(), old.resolve())
         self.assertEqual((old / "Resources/version").read_bytes(), b"0.9.1\n")
@@ -175,6 +175,19 @@ class Bootstrap(unittest.TestCase):
             with self.assertRaises(bootstrap.Error):
                 bootstrap.ReleaseRedirects().redirect_request(Request(BASE), None, 302, "", {}, url)
         self.install.assert_not_called()
+
+    def test_private_group_parents_and_exact_correction(self):
+        parent = self.home / ".local"
+        parent.mkdir()
+        parent.chmod(0o775)
+        with patch("bootstrap.private_group", return_value=False), self.assertRaises(bootstrap.Error) as exc:
+            bootstrap.destination()
+        self.assertIn(f"from {parent} (chmod go-w)", str(exc.exception))
+        with patch("bootstrap.private_group", return_value=True):
+            self.assertEqual(bootstrap.destination(), self.root)
+            self.root.chmod(0o775)
+            with self.assertRaisesRegex(bootstrap.Error, "0700"):
+                bootstrap.destination()
 
     def test_reject_linked_root_or_outside_current(self):
         self.root.parent.mkdir(parents=True)

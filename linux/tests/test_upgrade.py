@@ -79,6 +79,29 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(Settings(self.layout).read("en"), self.prefs)
         self.assertEqual((data / "model").read_bytes(), b"model")
 
+    def test_home_on_another_volume(self):
+        alias = self.layout.home / "alias"
+        alias.symlink_to(self.layout.home)
+        self.layout = replace(self.layout, home=alias)
+        first = self.install()
+        new = self.install("1.1.0")
+        self.assertNotEqual(new, first)
+        files = Installation(replace(self.layout, bundle=new))
+        self.assertTrue(Client(files.layout, installation=files).can_manage())
+        files.check()
+        self.operation(new).uninstall()
+        self.assertIsNone(files.active())
+
+    def test_native_architecture_among_multiple_installed_libraries(self):
+        from dotcharm.host.packages import missing
+        with patch("dotcharm.host.packages.subprocess.run") as query:
+            query.return_value.returncode = 0
+            for output in (b"amd64 installed\ni386 installed\n", b"all installed\n"):
+                query.return_value.stdout = output
+                self.assertFalse(missing(True))
+            query.return_value.stdout = b"i386 installed\namd64 config-files\n"
+            self.assertIn("libfreetype6", missing(False))
+
     def test_reinstall_respects_disabled_login_and_recovers_partial_removal(self):
         original = self.install()
         login = self.files.login_entry
@@ -134,6 +157,17 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(self.files.active(), old)
         self.assertFalse(self.files.pending.exists())
         self.assertEqual(Settings(self.layout).read("en"), self.prefs)
+
+    def test_interrupt_during_restart_restores_running_version(self):
+        old = self.install()
+        operation = self.stage("1.1.0")
+        self.client.request.side_effect = [dict(server=False), Error("closed")]
+        with patch.object(operation, "_start", side_effect=[KeyboardInterrupt, None]) as start:
+            with self.assertRaises(KeyboardInterrupt):
+                operation.install("1.1.0", True)
+            self.assertEqual(start.call_args.args[0], old)
+        self.assertEqual(self.files.active(), old)
+        self.assertFalse(self.files.pending.exists())
 
     def test_interrupted_switch_is_reconciled_on_retry(self):
         old = self.install()

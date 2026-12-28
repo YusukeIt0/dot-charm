@@ -32,7 +32,7 @@ def write_file(path, contents, mode=0o600):
 class Installation:
     def __init__(self, layout):
         self.layout = layout
-        self.root = layout.home / ".local/share/dot-charm"
+        self.root = layout.home.resolve() / ".local/share/dot-charm"
         self.current = self.root / "current"
         self.profile = self.root / "profile"
         self.pending = self.root / "pending"
@@ -94,7 +94,14 @@ class Installation:
             self.check()
             command = [sys.executable, "-I", "-B", self.layout.bundle / script,
                        "update" if update else "_uninstall"]
-            rc = subprocess.run(command).returncode
+            # Ctrl-C reaches the whole foreground process group. Wait for
+            # recovery before returning to the CLI.
+            with subprocess.Popen(command) as process:
+                try:
+                    rc = process.wait()
+                except KeyboardInterrupt:
+                    process.wait()
+                    raise
             if rc == 0:
                 return "updated" if update else "removed"
             if update and rc == 3:

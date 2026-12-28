@@ -14,14 +14,16 @@ def missing(desktop):
     names = ["libharfbuzz0b", "libfreetype6", "fonts-noto-color-emoji"]
     if desktop:
         names.extend(("python3-gi", "gir1.2-gtk-3.0", "gir1.2-ayatanaappindicator3-0.1",
-                      "librsvg2-common", "adwaita-icon-theme", "libsecret-tools", "gnome-keyring"))
+                      "librsvg2-common", "adwaita-icon-theme", "libsecret-tools", "gnome-keyring",
+                      "fonts-noto-cjk"))
     else:
         names.append("systemd")
     result = []
+    query = r"-f=${Architecture} ${db:Status-Status}\n"
     for name in names:
-        info = subprocess.run(["/usr/bin/dpkg-query", "-W", "-f=${db:Status-Status}", name],
+        info = subprocess.run(["/usr/bin/dpkg-query", "-W", query, name],
                               capture_output=True, timeout=10)
-        if info.returncode or info.stdout != b"installed":
+        if info.returncode or not {b"amd64 installed", b"all installed"}.intersection(info.stdout.splitlines()):
             result.append(name)
     return result
 

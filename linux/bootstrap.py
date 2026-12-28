@@ -1,5 +1,6 @@
 """Standalone, unprivileged Linux installer. Run with /usr/bin/python3 -I -B."""
 import gzip
+import grp
 from hashlib import sha256
 from http.client import HTTPException
 from io import BytesIO
@@ -7,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import pwd
 import re
 import shutil
 import stat
@@ -106,6 +108,17 @@ def latest():
     return version, url, digest[7:]
 
 
+def private_group(gid):
+    try:
+        user = pwd.getpwuid(os.getuid())
+        group = grp.getgrgid(gid)
+    except KeyError:
+        return False
+    return (user.pw_gid == gid and user.pw_name == group.gr_name
+            and not set(group.gr_mem).difference({user.pw_name})
+            and not any(p.pw_gid == gid and p.pw_uid != user.pw_uid for p in pwd.getpwall()))
+
+
 def destination(*, create=True):
     home = Path(os.environ.get("HOME", ""))
     if not home.is_absolute():
@@ -117,9 +130,12 @@ def destination(*, create=True):
         elif not os.path.lexists(path):
             break
         info = path.lstat()
-        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
-                or info.st_mode & (0o077 if path == root else 0o022)):
-            raise Error("Check ownership and permissions of ~/.local/share/dot-charm.")
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+            raise Error(f"Expected an owned directory at {path}.")
+        if path == root and info.st_mode & 0o077:
+            raise Error(f"Restrict {path} to its owner (mode 0700).")
+        if info.st_mode & 0o002 or (info.st_mode & 0o020 and not private_group(info.st_gid)):
+            raise Error(f"Remove group and other write access from {path} (chmod go-w).")
     return root
 
 
@@ -212,7 +228,18 @@ def run(args):
                 raise Error("The download does not match the release checksum.")
         unpack(archive, bundle, version)
         command = ["/usr/bin/python3", "-I", "-B", str(bundle / "run.py"), "_install", version, *args]
-        return subprocess.run(command).returncode
+        return activate(command)
+
+
+def activate(command):
+    # The terminal sends SIGINT to both processes. subprocess.run would
+    # kill the child before it could switch back and restart the service.
+    with subprocess.Popen(command) as child:
+        try:
+            return child.wait()
+        except KeyboardInterrupt:
+            child.wait()
+            raise
 
 
 if __name__ == "__main__":
