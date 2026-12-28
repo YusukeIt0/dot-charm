@@ -18,6 +18,19 @@ struct Capture {
   }
 };
 static_assert(rate % chunk == 0, "whole microphone blocks");
+
+// Only the display loop schedules work. A busy transport defers this
+// recording's one attempt. A failed task allocation keeps the release path.
+struct Preparation {
+  bool attempted = false;
+  bool started = false;
+  template<class Start>
+  void tryStart(bool available, Start start) {
+    if (attempted || !available) return;
+    attempted = true;
+    started = start();
+  }
+};
 constexpr size_t maxQuestion = 4096, maxAnswer = 16384;
 enum State { Idle, Sending, Waiting, Offline, NoSpeech, Unavailable, SaveFailed, Microphone, Limit, Preparing, Unpaired };
 inline State startError(bool online, bool paired) {
