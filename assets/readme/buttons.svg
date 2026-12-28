@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="480" viewBox="0 0 1080 480" role="img" aria-labelledby="title desc">
+  <title id="title">Dot charm buttons</title>
+  <desc id="desc">The yellow button at the upper left returns to the clock. Hold the blue button at the upper right to talk. The red button at the lower left turns off the screen. Press yellow and blue together, then release, for settings.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".25"><stop stop-color="#f0eefe"/><stop offset="1" stop-color="#def8ee"/></linearGradient>
+    <linearGradient id="sky" x2="1" y2=".35">
+      <stop stop-color="#e0ddfc"/><stop offset=".48" stop-color="#fff2d8"/><stop offset="1" stop-color="#c4f0e3"/>
+    </linearGradient>
+    <linearGradient id="case" x1="0" y1=".3" x2="1" y2=".45">
+      <stop stop-color="#111314"/><stop offset=".1" stop-color="#41474b"/><stop offset=".28" stop-color="#272a2c"/>
+      <stop offset=".62" stop-color="#131518"/><stop offset=".87" stop-color="#24282b"/><stop offset="1" stop-color="#0e0f11"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".22" y1="0" x2=".75" y2="1">
+      <stop stop-color="#777e7c"/><stop offset=".22" stop-color="#383d40"/><stop offset=".53" stop-color="#121518"/>
+      <stop offset=".86" stop-color="#303538"/><stop offset="1" stop-color="#0a0c0d"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".14" y1=".05" x2=".65" y2=".87">
+      <stop stop-color="#383b3d"/><stop offset=".14" stop-color="#1d1e20"/><stop offset=".44" stop-color="#050506"/><stop offset=".67"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#e19319"/><stop stop-color="#ffda55" offset=".22"/><stop stop-color="#ffba27" offset=".87"/><stop stop-color="#c3760f" offset="1"/>
+    </linearGradient>
+    <linearGradient id="blue">
+      <stop stop-color="#2473cc"/><stop stop-color="#6ec4ff" offset=".18"/><stop stop-color="#3697fa" offset=".7"/><stop stop-color="#2268c9" offset="1"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#131923" stop-opacity=".52"/><stop offset=".65" stop-color="#19192b" stop-opacity=".22"/><stop offset="1" stop-color="#151430" stop-opacity="0"/>
+    </radialGradient>
+    <g id="star"><path d="M0-20Q3-3 16 0Q3 3 0 20Q-3 3-16 0Q-3-3 0-20Z"/></g>
+    <g id="watch">
+      <ellipse cy="67" rx="330" ry="264" fill="url(#shade)"/>
+      <ellipse cy="44" rx="278" ry="259" fill="url(#shade)"/>
+      <circle cy="19" r="267" fill="#111316"/>
+      <circle cy="11" r="269" fill="url(#case)"/>
+      <rect transform="rotate(-45)" x="-40" y="-279" width="80" height="35" rx="11" fill="url(#gold)" stroke="#de9615" stroke-width="2"/>
+      <rect transform="rotate(45)" x="-40" y="-279" width="80" height="35" rx="11" fill="url(#blue)" stroke="#2a73c4" stroke-width="2"/>
+      <rect transform="rotate(-135)" x="-35" y="-278" width="70" height="28" rx="10" fill="#681e17"/>
+      <rect transform="rotate(-135)" x="-31" y="-276" width="62" height="22" rx="9" fill="#eb4a2c"/>
+      <circle r="267" fill="url(#rim)" stroke="#17191c" stroke-width="2"/>
+      <circle r="257" fill="#080b0c" stroke="#090a0c" stroke-width="4"/>
+      <circle r="251" fill="url(#glass)" stroke="#323438" stroke-width="2"/>
+      <path d="M-245 12A246 246 0 0 1-32-243" fill="none" stroke="#fff" stroke-width="3" opacity=".28" stroke-linecap="round"/>
+      <path d="M207 134A246 246 0 0 1 124 213" fill="none" stroke="#fff" stroke-width="2" opacity=".12"/>
+      <g transform="translate(-233 -233)" fill="white">
+        <path d="M200 31q12-11 24 0m-20 5q8-7 16 0" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="212" cy="41" r="2.5"/>
+        <rect x="233" y="28" width="29" height="15" rx="3" stroke="white" stroke-width="2" fill="none"/>
+        <path d="M236 31h18v9h-18zM264 32h3v7h-3z"/>
+      </g>
+      <g text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="500">
+        <text y="-146" font-size="28" fill="#d0d4df">Thu, 12/24</text>
+        <text y="-67" font-size="80" fill="white">09:41</text>
+      </g>
+    </g>
+    <g id="eye" fill="#312329">
+      <ellipse rx="9" ry="12"/><circle cx="-2" cy="-4" r="3" fill="white"/>
+    </g>
+    <g id="cat" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M48 68C105 98 118 48 103 29" fill="none" stroke="#eb9140" stroke-width="26"/>
+      <path d="M105 32q4 8 3 16" stroke="#fff2d8" stroke-width="25" fill="none"/>
+      <path d="M-55 24Q-74 59-58 86Q-76 107-49 109H50Q76 107 58 86Q72 57 52 24Z" fill="#f3af56"/>
+      <ellipse cy="64" rx="43" ry="45" fill="#ffefd7"/>
+      <path d="M-32 76Q-47 97-32 110H-7L-4 76M32 76Q47 97 32 110H7L4 76" fill="#fff6e5" stroke="#e6ba8e" stroke-width="3"/>
+      <path d="M-54 26Q0 48 54 26L44 52Q0 72-44 52Z" fill="#5dcdb1"/>
+      <circle cy="56" r="12" fill="#ffcd55" stroke="#b07228" stroke-width="3"/>
+      <path d="M-84-29L-86-96Q-86-115-67-105L-26-80Q0-87 26-80L68-105Q87-115 86-95L83-29C110 42 47 47 0 47S-110 42-84-29Z" fill="#fff3dc"/>
+      <path d="M-84-29L-86-96Q-86-115-67-105L-26-80L-6-83Q-3-43-22-27Q-45-8-89-10Z" fill="#ffa643"/>
+      <path d="M26-80L68-105Q87-115 86-95L83-29L89-11Q51-4 35-24Q18-43 13-82Z" fill="#5a4542"/>
+      <path d="M-74-59L-75-95L-45-77Z M74-59L75-95L45-77Z" fill="#f89186"/>
+      <path d="M-43-72l8 14m8-19 5 12" stroke="#d87325" stroke-width="7"/>
+      <g fill="#fcaa98"><ellipse cx="-58" cy="9" rx="15" ry="7"/><ellipse cx="58" cy="9" rx="15" ry="7"/></g>
+      <use xlink:href="#eye" x="-37" y="-9"/><use xlink:href="#eye" x="37" y="-9"/>
+      <path d="M-5 2h10L0 7Z" stroke="#432d27" stroke-width="5"/>
+      <path d="M-13 10q7 10 13-2q6 12 13 2" fill="none" stroke="#432d27" stroke-width="4"/>
+      <path d="M-75 0l-21-4m22 15-20 5M75 0l21-4M74 11l20 5" fill="none" stroke="#b88463" stroke-width="4"/>
+    </g>
+  </defs>
+  <rect width="1080" height="480" rx="28" fill="url(#bg)"/>
+  <g fill="none" stroke-width="3" stroke-linecap="round">
+    <path d="M340 104H400" stroke="#b87708"/><path d="M740 104H680" stroke="#2268c9"/><path d="M340 372H400" stroke="#c43a22"/>
+  </g>
+  <g transform="translate(540 236) scale(.74)"><use xlink:href="#watch"/><use xlink:href="#cat" y="76"/></g>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <text x="322" y="82" text-anchor="end" font-size="21" font-weight="600" fill="#8f5a00">Yellow</text><text x="322" y="119" text-anchor="end" font-size="31" font-weight="700" fill="#183043">Back to the clock</text><text x="322" y="152" text-anchor="end" font-size="21" fill="#3f5566">While talking, press</text><text x="322" y="179" text-anchor="end" font-size="21" fill="#3f5566">to cancel</text><text x="758" y="82" text-anchor="start" font-size="21" font-weight="600" fill="#1f5fb8">Blue</text><text x="758" y="119" text-anchor="start" font-size="31" font-weight="700" fill="#183043">Hold to talk</text><text x="758" y="152" text-anchor="start" font-size="21" fill="#3f5566">Press briefly to open or</text><text x="758" y="179" text-anchor="start" font-size="21" fill="#3f5566">close the conversation</text><text x="322" y="350" text-anchor="end" font-size="21" font-weight="600" fill="#b3311b">Red</text><text x="322" y="387" text-anchor="end" font-size="31" font-weight="700" fill="#183043">Screen off</text><text x="322" y="420" text-anchor="end" font-size="21" fill="#3f5566">Double-press to</text><text x="322" y="447" text-anchor="end" font-size="21" fill="#3f5566">power off</text><text x="758" y="350" text-anchor="start" font-size="21" font-weight="600" fill="#5a3fa8">Yellow + blue</text><text x="758" y="387" text-anchor="start" font-size="31" font-weight="700" fill="#183043">Settings</text><text x="758" y="420" text-anchor="start" font-size="21" fill="#3f5566">Press together,</text><text x="758" y="447" text-anchor="start" font-size="21" fill="#3f5566">then release</text>
+  </g>
+</svg>
