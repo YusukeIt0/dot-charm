@@ -24,5 +24,6 @@
   "busy": "Ein Vorgang läuft. Warte, bis er abgeschlossen ist.",
   "serviceError": "Der Dot charm-Dienst ist nicht erreichbar.",
   "replaceSaved": "Gespeicherte Dot-Zugangsdaten ersetzen?",
-  "confirmInstall": "Die App auf deiner StopWatch durch Dot charm ersetzen?"
+  "confirmInstall": "Die App auf deiner StopWatch durch Dot charm ersetzen?",
+  "language": "Sprache"
 }

@@ -187,7 +187,16 @@ class Session:
             self.chat = Conversation()
             self.error = ""
             if self.ready:
-                await self._dot()
+                # The key is committed. Report launch failure separately so
+                # clients offer reconnect rather than another initial save.
+                try:
+                    await self._dot()
+                except Error as exc:
+                    self.error = str(exc)
+        elif op == "dot-cancel":
+            if self.chat.dot != "confirmed":
+                await self.helpers.stop("dot")
+                self.chat = Conversation()
         elif op == "dot-connect":
             if self.ready and self.chat.dot == "enableVoice":
                 await self.helpers.stop("dot")

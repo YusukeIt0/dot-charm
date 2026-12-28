@@ -202,6 +202,25 @@ print(json.dumps(result))
             await s.request("usb", action="recover", view="a"*32)
         self.assertIsNone(s.usb.task)
 
+    async def test_save_survives_launch_failure_and_cancel_preserves_network(self):
+        s = self.session
+        s.commit(Preferences("en", paired=True))
+        await s.request("connect")
+        await self.wait("state", "ready")
+        with patch.object(s.helpers, "start_dot", side_effect=Error("service")):
+            result = await s.request("dot-save", pair=pair(), replacing=False)
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["dot"], "failed")
+        self.assertEqual(result["error"], "service")
+        await s.request("dot-connect")
+        await s.request("dot-cancel")
+        self.assertEqual(s.chat.dot, "idle")
+        self.assertTrue(s.helpers.running("network"))
+        self.assertFalse(s.prefs.resume)
+        await s.request("dot-connect")
+        await self.wait("dot", "confirmed")
+        self.assertEqual(s.error, "")
+
     async def test_explicit_repair_of_a_missing_desktop_key(self):
         s = self.session
         s.commit(Preferences("fr", stopped=True, paired=True, slot="d"*32, resume=True))
@@ -291,6 +310,8 @@ sys.stdin.read()
             await asyncio.to_thread(b.quiesce)
             await server
         self.assertFalse(self.layout.socket.exists())
+        with self.assertRaisesRegex(Error, "closed"):
+            await asyncio.to_thread(a.request, "status", launch=False)
 
 
 class Wireless(unittest.TestCase):

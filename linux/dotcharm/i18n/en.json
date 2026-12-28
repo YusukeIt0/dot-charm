@@ -24,5 +24,6 @@
   "busy": "An operation is in progress. Wait for it to finish.",
   "serviceError": "Can’t reach the Dot charm service.",
   "replaceSaved": "Replace the saved Dot credentials?",
-  "confirmInstall": "Replace the app on your StopWatch with Dot charm?"
+  "confirmInstall": "Replace the app on your StopWatch with Dot charm?",
+  "language": "Language"
 }

@@ -105,3 +105,19 @@ the bundled helpers above. Use Python 3.12 or newer on the target distributions.
   key only enables automatic Dot startup after a voice-enabled reply. A new
   key needs a fresh reply. Updates to watch software always require a separate
   action and a current offer or an explicit USB inspection.
+
+## Desktop
+
+The GTK application uses a single instance on the login session bus. The
+launcher opens the window. The login entry starts it in the background. The
+menu and window act on the same service as the terminal. Closing the window
+keeps the connection available. Quit closes the service and exits the tray.
+A launcher activation can reopen the window even without a tray watcher.
+
+On a Linux desktop use GTK 3, Python GObject, Ayatana AppIndicator 3, the SVG
+loader, and fonts for the selected language. Run `bash linux/check-desktop.sh`
+as an unprivileged test user with D-Bus, Xvfb and xauth. This script uses a
+fresh home and a private display and session bus. It runs the GTK tests and
+then exercises background launch, activation, close, stop, reopening and quit
+with the actual launcher. It does not sign in, read an existing configuration
+or establish a live connection.

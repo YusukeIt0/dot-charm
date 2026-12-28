@@ -24,5 +24,6 @@
   "busy": "処理中です。完了までお待ちください。",
   "serviceError": "Dot charmのサービスに接続できません。",
   "replaceSaved": "保存済みのDotの接続情報を置き換えますか？",
-  "confirmInstall": "StopWatchの今のアプリをDot charmに置き換えますか？"
+  "confirmInstall": "StopWatchの今のアプリをDot charmに置き換えますか？",
+  "language": "言語"
 }

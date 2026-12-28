@@ -30,6 +30,9 @@ def run(args):
     if args == ["_quiesce"]:
         client.quiesce()
         return 0
+    if args in (["_desktop"], ["_background"]):
+        from dotcharm.desktop.app import start
+        return start(client, background=args == ["_background"])
     from dotcharm.cli import main
     return main(client, args)
 

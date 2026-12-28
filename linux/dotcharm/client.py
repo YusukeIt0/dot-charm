@@ -65,15 +65,17 @@ class Client:
                 conn.close()
                 raise
 
-    def request(self, op, **params):
+    def request(self, op, *, launch=True, **params):
         try:
             if op == "usb":
                 params["view"] = self._view
             data = json.dumps(dict(params, op=op)).encode() + b"\n"
             if len(data) > LIMIT:
                 raise Error("unsupported")
-            conn = self._connect(op != "quit")
+            conn = self._connect(launch and op != "quit")
             if conn is None:
+                if op != "quit":
+                    raise Error("closed")
                 self._wait_released()
                 return {}
             with conn, conn.makefile("rb") as reader:

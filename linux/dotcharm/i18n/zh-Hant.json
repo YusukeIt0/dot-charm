@@ -24,5 +24,6 @@
   "busy": "正在處理，請等待操作完成。",
   "serviceError": "無法連線至 Dot charm 服務。",
   "replaceSaved": "取代已儲存的 Dot 連線資訊？",
-  "confirmInstall": "將 StopWatch 上原有的應用程式換成 Dot charm？"
+  "confirmInstall": "將 StopWatch 上原有的應用程式換成 Dot charm？",
+  "language": "語言"
 }

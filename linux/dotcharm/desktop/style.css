@@ -1,0 +1,20 @@
+/* Keep system colors in both desktop themes. */
+.charm { font-family: system-ui, sans-serif; font-size: 14px; }
+.charm .title { font-size: 23px; font-weight: 600; }
+.charm .heading { font-size: 16px; font-weight: 600; }
+.charm .muted { font-size: 13px; opacity: .77; }
+.charm .accent { color: @theme_selected_bg_color; }
+.charm .error { color: @error_color; }
+.charm .connected { color: #28b65a; font-size: 12px; }
+.charm .checking { color: #ef9b28; font-size: 12px; }
+.charm .card {
+  border: 1px solid alpha(@theme_fg_color, .14);
+  background: @theme_base_color;
+  border-radius: 13px;
+  padding: 17px;
+}
+.charm .completed { background: @theme_selected_bg_color; border-radius: 6px; }
+.charm .remaining { background: alpha(@theme_fg_color, .2); border-radius: 6px; }
+.charm button { border-radius: 9px; padding: 6px 11px; }
+.charm button.link { color: @theme_selected_bg_color; padding-left: 2px; padding-right: 2px; }
+.charm entry { border-radius: 9px; padding: 4px 10px; }
