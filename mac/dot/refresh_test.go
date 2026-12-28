@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,6 +75,17 @@ func (w *watchCache) poll(t *testing.T, b *bridge, interrupt bool) bool {
 	return true
 }
 
+func syntheticPet(t *testing.T) []byte {
+	t.Helper()
+	sheet := image.NewNRGBA(image.Rect(0, 0, 1536, 1872))
+	sheet.SetNRGBA(0, 0, color.NRGBA{B: 255, A: 255})
+	var buf bytes.Buffer
+	if png.Encode(&buf, sheet) != nil {
+		t.Fatal("fixture")
+	}
+	return buf.Bytes()
+}
+
 func TestRefreshPet(t *testing.T) {
 	f := fake(t)
 	f.subscribe()
@@ -110,13 +122,7 @@ func TestRefreshPet(t *testing.T) {
 		}
 		session.refresh = "fetchPet"
 	}
-	sheet := image.NewNRGBA(image.Rect(0, 0, 1536, 1872))
-	sheet.SetNRGBA(0, 0, color.NRGBA{B: 255, A: 255})
-	var buf bytes.Buffer
-	if png.Encode(&buf, sheet) != nil {
-		t.Fatal("fixture")
-	}
-	f.sheet = buf.Bytes()
+	f.sheet = syntheticPet(t)
 	start()
 	stale := f.requestID
 	f.answer(stale, "pet", true, true)
@@ -198,4 +204,84 @@ func TestRefreshPet(t *testing.T) {
 	if len(other.atlas) != 0 || len(f.atlas) != 0 || f.refresh != nil || other.refreshPet() == nil {
 		t.Fatal("cross session")
 	}
+}
+
+func TestPetCheckAfterForegroundAnswer(t *testing.T) {
+	f := inboxFixture(t)
+	var w watchCache
+	if !w.poll(t, &f.bridge, false) {
+		t.Fatal("initial face")
+	}
+	f.sheet = syntheticPet(t)
+	turn := func(advance time.Duration, want bool) string {
+		t.Helper()
+		f.nowAt = f.nowAt.Add(advance)
+		before := f.events
+		q, err := f.ask(f.chat.session, "Test question")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := f.call("tools/call", object{"name": answerTool, "arguments": object{"request_id": q.id, "answer": "OK"}})["result"].(object)
+		text := res["content"].([]any)[0].(object)["text"].(string)
+		if res["isError"] != false || len(q.result) != 1 || <-q.result != "OK" || f.events != before+1 || f.withPet {
+			t.Fatal("interrupted or added an event")
+		}
+		if want {
+			p := f.chat.autoPet
+			if p == nil || q.id == p.id || !strings.Contains(text, "request_id "+p.id) {
+				t.Fatal("missing distinct check")
+			}
+			return p.id
+		}
+		if strings.Contains(text, "request_id") {
+			t.Fatal("unexpected check")
+		}
+		return ""
+	}
+	turn(29*time.Minute, false)
+	id := turn(time.Minute, true)
+	turn(0, false)
+	f.answer("foreign", "standard", false, false)
+	f.answer(id, "pet", true, true)
+	f.answer(id, "standard", false, false)
+	if !w.poll(t, &f.bridge, false) || bytes.Equal(f.atlas, pet.Standard()) {
+		t.Fatal("automatic change missing")
+	}
+	last := bytes.Clone(f.atlas)
+	turn(time.Minute, false)
+	f.answer(turn(petCheckInterval, true), "pet", true, true)
+	if w.poll(t, &f.bridge, false) {
+		t.Fatal("identical face rewritten")
+	}
+	f.answer(turn(petCheckInterval, true), "unavailable", false, true)
+	id = turn(petCheckInterval, true)
+	f.nowAt = f.nowAt.Add(5 * time.Minute)
+	f.answer(id, "standard", false, false)
+	f.sheet = []byte("invalid image")
+	f.answer(turn(petCheckInterval, true), "pet", true, true)
+	if w.poll(t, &f.bridge, false) || !bytes.Equal(last, f.atlas) {
+		t.Fatal("failed check changed face")
+	}
+	f.answer(turn(petCheckInterval, true), "standard", false, true)
+	if !w.poll(t, &f.bridge, false) || !bytes.Equal(f.atlas, pet.Standard()) {
+		t.Fatal("standard face missing")
+	}
+	id = turn(petCheckInterval, true)
+	f.expect("check-pet", "awaiting_reply")
+	if _, err := f.confirm(reply{RequestID: f.requestID, Result: "standard", Messages: true}); err != nil {
+		t.Fatal(err)
+	}
+	f.answer(id, "standard", false, false)
+	turn(0, false)
+	if f.refreshPet() != nil {
+		t.Fatal("manual update blocked")
+	}
+	f.answer(f.requestID, "standard", false, true)
+	// Even after the interval, do not displace a manual update awaiting
+	// a fresh watch digest. The next turn after that is eligible again.
+	turn(petCheckInterval, false)
+	if w.poll(t, &f.bridge, false) || f.refreshState() != "petSame" {
+		t.Fatal("manual status changed")
+	}
+	turn(0, true)
 }

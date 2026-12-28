@@ -155,6 +155,9 @@ func (b *bridge) update(change func(*state) error) error {
 	}
 	if pending && err == nil && s.Probe != nil && s.Probe.Messages && s.Probe.Result != "" {
 		b.chat.session = randomID()
+		if s.Probe.WithPet {
+			b.chat.nextPet = b.now().Add(petCheckInterval)
+		}
 		b.chat.inbox.connection = challenge
 	}
 	b.owner, b.atlas = s.Subscription.ID, s.Atlas

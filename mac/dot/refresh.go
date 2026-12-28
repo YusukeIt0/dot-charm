@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/YusukeIt0/dot-charm/mac/dot/internal/pet"
@@ -25,6 +26,10 @@ func (b *bridge) refreshPet() error {
 		}
 		dest = *s.Subscription
 		p.session = b.chat.session
+		b.chat.autoPet = nil // An explicit request supersedes even an in-flight download.
+		if !b.chat.nextPet.IsZero() {
+			b.chat.nextPet = b.now().Add(petCheckInterval)
+		}
 		b.refresh = p
 		return nil
 	}); err != nil {
@@ -64,6 +69,11 @@ func (b *bridge) refreshState() string {
 	return phase
 }
 
+func validPetSource(r reply) bool {
+	return r.Sheet != nil && strings.TrimSpace(r.Sheet.FileID) != "" &&
+		strings.TrimSpace(r.ProfilePetID) != "" && len(r.ProfilePetID) <= 256 && r.ProfilePetID == r.SheetPetID
+}
+
 func (b *bridge) readFace(r reply) ([]byte, error) {
 	switch r.Result {
 	case "ok", "unavailable", "standard":
@@ -76,8 +86,7 @@ func (b *bridge) readFace(r reply) ([]byte, error) {
 		return nil, nil
 	case "pet":
 		// Matching IDs are the subscriber's assertions, not identity attestation.
-		if r.Sheet == nil || strings.TrimSpace(r.Sheet.FileID) == "" || strings.TrimSpace(r.ProfilePetID) == "" ||
-			len(r.ProfilePetID) > 256 || r.ProfilePetID != r.SheetPetID {
+		if !validPetSource(r) {
 			return nil, rejected
 		}
 		atlas, err := b.download(r.Sheet.URL)
@@ -135,4 +144,73 @@ func (b *bridge) observeFace(saved []byte) {
 	} else {
 		p.phase = "petSame"
 	}
+}
+
+// Offer a check in the existing tool result only after a foreground answer.
+// No timer, additional webhook or dependency on the subscriber following up.
+// Caller holds the same lock as the question and the confirmed session.
+const petCheckInterval = 30 * time.Minute
+
+func (b *bridge) offerPetCheck() string {
+	c, now := &b.chat, b.now()
+	if c.nextPet.IsZero() || now.Before(c.nextPet) || c.session == "" {
+		return ""
+	}
+	if p := b.refresh; p != nil && (p.phase == "petWaiting" || (p.phase == "fetchPet" && now.Before(p.until))) {
+		return ""
+	}
+	if check := c.check; check != nil && check.id != "" && now.Before(check.until) {
+		return ""
+	}
+	c.nextPet = now.Add(petCheckInterval)
+	c.autoPet = &petRefresh{id: randomID(), session: c.session, until: now.Add(5 * time.Minute), phase: "fetchPet"}
+	return c.autoPet.id
+}
+
+// Do not hold the state lock or the shared MCP pipe during a sheet download.
+// The offer belongs to the conversation, never to the watch's message route.
+func (b *bridge) queueAutoPet(r reply, callbacks *sync.WaitGroup) (bool, error) {
+	var p *petRefresh
+	err := b.update(func(s *state) error {
+		c := &b.chat
+		if c.autoPet == nil || c.autoPet.id != r.RequestID {
+			return nil
+		}
+		p = c.autoPet
+		if p.phase != "fetchPet" || p.session != c.session || !b.now().Before(p.until) {
+			return rejected
+		}
+		if r.Result == "pet" {
+			if !validPetSource(r) || !destination(r.Sheet.URL, true) {
+				return rejected
+			}
+			p.phase = "downloading"
+			return nil
+		}
+		atlas, e := b.readFace(r)
+		if e != nil {
+			return e
+		}
+		c.autoPet = nil
+		if atlas != nil {
+			b.atlas, s.Atlas = atlas, atlas
+		}
+		return nil
+	})
+	if err != nil || p == nil || r.Result != "pet" {
+		return p != nil, err
+	}
+	callbacks.Go(func() {
+		atlas, e := b.readFace(r)
+		_ = b.update(func(s *state) error {
+			if b.chat.autoPet == p && b.chat.session == p.session {
+				b.chat.autoPet = nil
+				if e == nil && atlas != nil && b.now().Before(p.until) {
+					b.atlas, s.Atlas = atlas, atlas
+				}
+			}
+			return nil
+		})
+	})
+	return true, nil
 }

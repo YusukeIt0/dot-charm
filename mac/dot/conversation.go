@@ -38,6 +38,8 @@ type conversation struct {
 	check   *destinationCheck
 	session string
 	pending *question
+	nextPet time.Time
+	autoPet *petRefresh
 }
 type question struct {
 	text         string
@@ -83,12 +85,13 @@ func (c *conversation) handoff(q *question, now time.Time, unknown bool) {
 	q.result <- notice
 }
 
-func (b *bridge) respond(a answer) error {
+func (b *bridge) respond(a answer) (string, error) {
 	text := strings.TrimSpace(a.Text)
 	if text == "" || len(text) > 16384 || utf8.RuneCountInString(text) > 4096 || strings.IndexByte(text, 0) >= 0 {
-		return rejected
+		return "", rejected
 	}
-	return b.update(func(s *state) error {
+	var check string
+	err := b.update(func(s *state) error {
 		q := b.chat.pending
 		i := &b.chat.inbox
 		if q == nil || q.id != a.ID {
@@ -108,8 +111,10 @@ func (b *bridge) respond(a answer) error {
 		q.result <- b.attach(a.Image) + text
 		// The authenticated answer is conclusive even if the HTTP acknowledgement stalls.
 		q.stopDelivery()
+		check = b.offerPetCheck()
 		return nil
 	})
+	return check, err
 }
 
 func (b *bridge) ask(session, text string) (*question, error) {

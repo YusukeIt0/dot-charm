@@ -122,11 +122,11 @@ A batch has at most eight distinct UTF-8 sequences. Each request entry is a one-
 
 ## Update Pet
 
-Change the Pet in your connected Dot first. In the Mac app choose **Settings → Update Pet → Update Pet**. Cancel leaves the watch alone. Keep the Mac running and the watch on Wi-Fi. You can go back home while the watch is offline. Open **Update Pet** again to check progress.
+Change the Pet in your connected Dot. The [subscription](https://developers.openai.com/plugins/build/mcp-events) has no known Pet change notification. The Mac checks at connection. After 30 minutes, the next foreground voice answer can also prompt a check. The Mac returns the answer first, then offers a separate, five-minute Pet request in the tool result. This sends no extra conversation event. There are no checks against Dot while idle. The next automatic request can happen at least 30 minutes after the last request.
 
-The existing [subscription](https://developers.openai.com/plugins/build/mcp-events) supports a single request at connection or on demand. We found no documented change notification for the connected Dot’s Pet. There is no recurring message to Dot. A reply can take up to five minutes. A connected watch normally checks in within another five minutes, then confirms the saved image. The Mac waits for a fresh matching digest even for an unchanged Pet.
+Dot may skip the check if busy, unable to verify the source, or if sharing requires approval. For a manual check, choose **Settings → Update Pet → Update Pet**. This takes priority over any earlier automatic request. Cancel leaves the watch alone. You can return home and reopen **Update Pet** to see the manual check's progress.
 
-Only an explicit standard-avatar reply selects the mint face. A missing or invalid image keeps the last good face. An unchanged image skips rewriting flash. The watch uses the same paired connection, two cache slots and image format as before. No firmware install, file import or new subscription is needed.
+Keep the Mac running and the watch on Wi-Fi. Once the Mac receives a verified Pet, a connected watch normally checks in within five minutes. It confirms the saved image on a subsequent check. Only an explicit standard-avatar reply selects the mint face. A missing or invalid image keeps the last good face. An unchanged image skips rewriting flash. The watch uses the same paired connection, two cache slots and image format as before. No firmware install, file import or new subscription is needed.
 
 ## Privacy and recovery
 
