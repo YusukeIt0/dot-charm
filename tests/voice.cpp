@@ -6,6 +6,27 @@
 #include <string>
 int main() {
   using namespace voice;
+  // Same three-second hold, with or without contention at microphone start.
+  // Before deferral only the first tick could start the streaming task.
+  for (int freeAt : {0, 200, 1400, 2980, 3000, 3200}) {
+    Preparation prep;
+    int launches = 0, startedAt = -1;
+    for (int t = 0; t < 3000; t += 20) {
+      prep.tryStart(t >= freeAt, [&] { ++launches; startedAt = t; return true; });
+    }
+    assert(launches == (freeAt < 3000 ? 1 : 0));
+    assert(startedAt == (freeAt < 3000 ? freeAt : -1));
+    assert(prep.started == (freeAt < 3000));
+  }
+  Preparation deferred;
+  deferred.tryStart(false, [] { assert(false); return true; });
+  assert(!deferred.attempted && !deferred.started); // cancellation owns no worker
+  deferred.tryStart(true, [] { return false; }); // task allocation failed
+  deferred.tryStart(true, [] { assert(false); return true; });
+  assert(deferred.attempted && !deferred.started);
+  deferred = Preparation{};
+  deferred.tryStart(true, [] { return true; });
+  assert(deferred.started); // the next recording gets its own chance
   assert(submit(Idle,true,false,false,2200,30000));
   assert(!submit(Idle,true,false,true,2200,30000));
   assert(!submit(Idle,false,false,false,500,30000));

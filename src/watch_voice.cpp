@@ -33,7 +33,7 @@ struct Event { State state; char* text; char* answer; watchimage::Token image; }
 QueueHandle_t events = nullptr;
 struct Decision { bool send; uint32_t released; };
 QueueHandle_t decision = nullptr;
-bool preparingConnection = false;
+Preparation preparation;
 std::atomic<bool> transportBusy{false};
 uint32_t releasedAt = 0;
 std::atomic<uint32_t> readyMs{0}, uploadedMs{0}, bodyBytes{0};
@@ -328,6 +328,11 @@ bool launch(bool prepare) {
   transportBusy = false;
   return false;
 }
+
+void prepareWhenFree() {
+  preparation.tryStart(decision && !transportBusy && !watchpet::fetching(),
+                       [] { return launch(true); });
+}
 }  // namespace
 
 uint32_t uploadBytes() { return bodyBytes.load(); }
@@ -366,11 +371,12 @@ void start(bool online) {
   // Overlap the network probe with microphone startup. A short press
   // never reaches this point. Audio still waits for Listening.
   if (!decision) decision = xQueueCreate(1, sizeof(Decision));
-  preparingConnection = decision && !transportBusy && !watchpet::fetching() && launch(true);
+  preparation = Preparation{};
+  prepareWhenFree();
   if (!M5.Mic.begin() || !M5.Mic.record(current->pcm, chunk, rate)) {
     capturing = false;
     M5.Mic.end();
-    if (preparingConnection) {
+    if (preparation.started) {
       current->stopped = true;
       Decision d{false, millis()};
       xQueueOverwrite(decision, &d);
@@ -389,23 +395,25 @@ void finish(bool send, bool timedOut) {
   M5.Mic.end();
   recording = false;
   const bool submit = send && !timedOut && !dropped && capture.filled >= rate / 5;
-  if (preparingConnection) {
+  if (preparation.started) {
     Decision d{submit, released};
     xQueueOverwrite(decision, &d);
   }
   if (!submit) {
-    if (!preparingConnection) clearPCM(current);
+    if (!preparation.started) clearPCM(current);
     stage = timedOut ? Limit : !send ? Idle : dropped ? Microphone : NoSpeech;
     return;
   }
   stage = Sending;
-  queued = !preparingConnection;
+  queued = !preparation.started;
   if (queued) releasedAt = released;
 }
 
 bool poll() {
   if (recording) {
     const auto next = microphoneState(millis() - poweredAt, primed, dropped);
+    // A Pet check or the previous cancellation can finish mid-recording.
+    if (next != Microphone && !preparation.attempted) prepareWhenFree();
     if (next == stage) return false;
     if (next == Microphone) finish(false, false);
     else if (next == Idle) current->listening = true;
