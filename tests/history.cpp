@@ -210,6 +210,60 @@ void inboxHistory(Typeface& font) {
   assert(receive(independent) == Admission::Retry);
 }
 
+void firstReply(Typeface& font) {
+  MemoryStore store;
+  assert(history.restore(store));
+  const char* list = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12";
+  assert(history.append(store, "old", list, 10));
+  assert(history.append(store, "question", list, 11));
+  const auto answer = history.latestSequence();
+  for (int size = 0; size <= 2; ++size) {
+    assert(chat.build(history, font, 0, size));
+    const auto& reply = chat.bubbles[3];
+    assert(reply.sequence == answer && reply.height > chatHeight);
+    Scroll scroll;
+    scroll.layout(700, true);
+    chat.layoutReply(scroll, 0, false);
+    assert(chat.origin(scroll) + reply.top == chatTop && scroll.position < scroll.end());
+    scroll.layout(chat.height, true);  // Reopening still shows the latest line.
+    assert(scroll.position == scroll.end());
+
+    // A late image, eviction, or a touch must not pull a reader away.
+    scroll.layout(700, true);
+    const int anchor = scroll.position;
+    chat.layoutReply(scroll, 0, true);
+    assert(scroll.position == anchor);
+    scroll.position -= 30;
+    chat.layoutReply(scroll, 50, false);
+    assert(scroll.position == anchor - 80);
+    scroll.layout(700, true);
+    scroll.press(175, 42);
+    chat.layoutReply(scroll, 0, false);
+    assert(scroll.position == anchor && scroll.dragging);
+
+    // A short answer after a long one must not select the earlier reply.
+    assert(chat.build(history, font, 0, size, "another", "OK"));
+    scroll.layout(700, true);
+    chat.layoutReply(scroll, 0, false);
+    assert(scroll.position == scroll.end());
+    assert(chat.build(history, font, 0, size, "another", list));
+    chat.layoutReply(scroll, 0, false);
+    assert(scroll.position == chat.bubbles[5].top);
+  }
+  // An incoming follow-up has no matching question bubble of its own.
+  std::string msg = std::string(32,'a') + std::string(32,'1') + "question" + '\0' + list;
+  const size_t bytes = msg.size();
+  msg += '\0';
+  assert(history.receive(store, &msg[0], bytes, 12) == Admission::Stored);
+  assert(chat.build(history, font, 0, 1));
+  chat.placeImages([](uint32_t id) { return id == 1; });
+  Scroll scroll;
+  chat.layoutReply(scroll, 0, false);
+  assert(chat.count == 5 && chat.bubbles[4].quote);
+  assert(scroll.position == chat.bubbles[3].top);
+  assert(chat.bubbles[3].sequence == answer);
+}
+
 void idleEmojiBatches() {
   MemoryStore store;
   History h;
@@ -253,6 +307,7 @@ void layout() {
   Typeface font;
   assert(font.begin(bytes.data(), bytes.size(), cache.data(), inflateBlock));
   inboxHistory(font);
+  firstReply(font);
   for (int language = 0; language < 9; ++language) {
     MemoryStore store;
     assert(history.restore(store));

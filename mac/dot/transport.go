@@ -210,13 +210,13 @@ func sign(key []byte, id, stamp string, body []byte) string {
 }
 
 func (b *bridge) post(s *subscription, id string, data any, challenge string) error {
-	return b.deliver(s, id, data, challenge, nil)
+	return b.deliver(context.Background(), s, id, data, challenge, nil)
 }
 
 // A callback can be lost after a spoken request has already started work.
 // Retry a voice request only when transport tracing proves it never obtained
 // a connection. A missing trace or any HTTP response rules out a retry.
-func (b *bridge) deliver(s *subscription, id string, data any, challenge string, voice *question) error {
+func (b *bridge) deliver(ctx context.Context, s *subscription, id string, data any, challenge string, voice *question) error {
 	if !destination(s.URL, false) || len(s.Key) < 24 || len(s.Key) > 64 {
 		return rejected
 	}
@@ -226,7 +226,11 @@ func (b *bridge) deliver(s *subscription, id string, data any, challenge string,
 	}
 	for attempt := 0; attempt < 3; attempt++ {
 		if attempt > 0 {
-			time.Sleep(time.Duration(1<<(attempt-1)) * time.Second)
+			select {
+			case <-ctx.Done():
+				return rejected
+			case <-time.After(time.Duration(1<<(attempt-1)) * time.Second):
+			}
 			if voice != nil && b.update(func(current *state) error {
 				if current.Subscription == nil || current.Subscription.ID != s.ID || b.chat.pending != voice {
 					return rejected
@@ -241,7 +245,7 @@ func (b *bridge) deliver(s *subscription, id string, data any, challenge string,
 		if !now.Before(s.Expires) {
 			return rejected
 		}
-		req, e := http.NewRequest(http.MethodPost, s.URL, bytes.NewReader(body))
+		req, e := http.NewRequestWithContext(ctx, http.MethodPost, s.URL, bytes.NewReader(body))
 		if e != nil {
 			return rejected
 		}

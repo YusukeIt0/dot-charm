@@ -113,7 +113,7 @@ While you hold blue, audio can already reach the paired Mac. After you release i
 
 **A mint ring around the clock means you have unread messages.** Press blue briefly to open the conversation. The ring clears when you reach the latest message. A follow-up quotes the original question. A message from Dot can also arrive on its own. Receiving either leaves the microphone off.
 
-The conversation opens at the latest exchange. Drag down for older messages or up to return to recent ones. Lift your finger to let the conversation coast, or touch it again to stop. A thin line on the right shows your position.
+The conversation opens at the latest exchange. When you’re following a spoken question, a long answer starts at its first line. Drag down for older messages or up to return to recent ones. Lift your finger to let the conversation coast, or touch it again to stop. A thin line on the right shows your position.
 
 A new watch starts empty. The watch saves completed exchanges and incoming messages locally. Shorter messages leave room for more history. When space runs low, the oldest complete entries make way for new ones. [How the watch stores history](docs/development.md#conversation-storage)
 

@@ -80,6 +80,7 @@ struct ReplyDots {
 // Store line offsets in PSRAM. Scrolling only paints the visible lines.
 struct Conversation {
   static constexpr int lineBytes = 192, textWidth = 248;
+  static constexpr int replyGap = 20;
   Bubble bubbles[2 * (historyBytes / 128)];
   uint16_t offsets[historyBytes];
   int count = 0, rows = 0, pixels = 0, pitch = 0, height = 0;
@@ -137,6 +138,22 @@ struct Conversation {
     return chatTop + std::max(0, chatHeight - height) - s.position;
   }
 
+  // Only a new voice answer can move the reader to its start. The question
+  // and answer share a sequence, while later inbox messages stand alone.
+  void layoutReply(Scroll& s, int removed, bool readingImage) const {
+    const bool follow = !readingImage && !s.dragging && s.position == s.end();
+    s.layout(height, false, removed, readingImage || s.dragging);
+    if (!follow) return;
+    s.stop();
+    for (int i = count - 1; i > 0; --i) {
+      const auto& b = bubbles[i];
+      const auto& question = bubbles[i - 1];
+      if (!b.fromDot || question.fromDot || b.sequence != question.sequence) continue;
+      if (!b.waiting() && b.height + replyGap > chatHeight) s.position = b.top;
+      return;
+    }
+  }
+
   uint32_t imageAt(const Scroll& s, int x, int y) const {
     if (y < chatTop || y >= chatBottom) return 0;
     const int local = y - origin(s);
@@ -165,7 +182,7 @@ struct Conversation {
     // A pending reply has no text or line offsets and never enters history.
     if (!text) {
       b = {nullptr, height, pitch + 20, ReplyDots::width, rows, 0, true, false, nullptr, 0};
-      height += b.height + 20;
+      height += b.height + replyGap;
       return true;
     }
     b = {text, height, 0, quote ? 286 : 60, rows, 0, fromDot, false, quote, sequence};
@@ -216,7 +233,7 @@ struct Conversation {
       start = p;
     } while (*start);
     b.height = b.lines * pitch + 20 + (quote ? 32 : 0);
-    height += b.height + (fromDot ? 20 : 10);
+    height += b.height + (fromDot ? replyGap : 10);
     return true;
   }
 };

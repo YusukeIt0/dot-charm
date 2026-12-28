@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -175,5 +176,41 @@ func TestConfirmedVoiceWithoutPet(t *testing.T) {
 	advance()
 	if stage != "setup" || f.chat.session != "" {
 		t.Fatal("not revoked")
+	}
+}
+
+func TestAnswerReleasesStalledDelivery(t *testing.T) {
+	f := inboxFixture(t)
+	f.collect(firstWatch, "", 0)
+	f.http.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		res, err := f.receive(r)
+		if err != nil {
+			return nil, err
+		}
+		defer res.Body.Close()
+		if f.respond(answer{ID: "another", Text: "wrong"}) == nil || r.Context().Err() != nil {
+			t.Fatal("foreign reply interrupted delivery")
+		}
+		if err := f.respond(answer{ID: f.requestID, Text: "Checking the route."}); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-r.Context().Done():
+			return nil, r.Context().Err()
+		case <-time.After(2 * time.Second):
+			t.Fatal("still waiting for HTTP acknowledgement")
+		}
+		return nil, rejected
+	})
+	q, err := f.ask(f.chat.session, "Test question")
+	if err != nil || len(q.result) != 1 || <-q.result != "Checking the route." || f.events != 2 {
+		t.Fatal("lost or repeated answer")
+	}
+	if f.respond(answer{ID: q.id, Text: "duplicate"}) == nil || f.send(outbound{ID: message(1), Request: q.id, Text: "Take the train.\n1. Walk\n2. Board"}) != nil {
+		t.Fatal("follow-up routing")
+	}
+	f.http.Transport = roundTrip(f.receive)
+	if next, err := f.ask(f.chat.session, "Test question"); err != nil || next.id == q.id || f.events != 3 {
+		t.Fatal("next question")
 	}
 }
