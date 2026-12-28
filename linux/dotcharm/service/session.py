@@ -43,7 +43,8 @@ class Session:
             relay["offer"] = 0
         return dict(relay, dot=self.chat.dot, sync=self.chat.sync, usb=self.usb.state,
                     language=p.language, stopped=p.stopped, paired=p.paired, saved=bool(p.slot),
-                    autoDot=p.resume, server=self.keys.server, error=self.error)
+                    autoDot=p.resume and not self.keys.unavailable, server=self.keys.server,
+                    error="storage" if self.keys.unavailable else self.error)
 
     @property
     def ready(self):
@@ -98,7 +99,7 @@ class Session:
     async def _resume(self):
         if self.chat.dot == "confirmed":
             self.commit(replace(self.prefs, resume=True))
-        elif self.prefs.resume and self.chat.dot != "keyRejected":
+        elif self.prefs.resume and not self.keys.unavailable and self.chat.dot != "keyRejected":
             await self._dot()
 
     async def _dot(self):

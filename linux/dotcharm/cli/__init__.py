@@ -53,7 +53,9 @@ def _status(status, labels):
         print("USB", labels[status["usb"]])
     if status["sync"] != "confirm":
         print("Pet", labels["sync" + status["sync"].capitalize()])
-    if status["error"]:
+    if status["error"] == "storage" and status["server"]:
+        print("Check the system credential. To replace it, run dot-charm server save.", file=sys.stderr)
+    elif status["error"]:
         _error(status["error"], labels)
     if stage in LOGIN:
         print("→ dot-charm login")
@@ -90,7 +92,14 @@ def _run(client, argv, labels):
         return 0
     elif command in ("setup", "login", "usb", "dot save", "server save", "dot id",
                      "dot prompt", "pet", "update-watch"):
-        status = client.request("status")
+        try:
+            status = client.request("status")
+        except Error as exc:
+            if command != "server save" or str(exc) != "service":
+                raise
+            # A missing encrypted file can prevent systemd from starting
+            # the unit. Only this confirmed path can repair it offline.
+            status = client.server_recovery()
     else:
         print(HELP, file=sys.stderr)
         return 2

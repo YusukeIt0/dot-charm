@@ -20,6 +20,19 @@ def installed(layout):
     return os.path.lexists(_UNITS / (credential_name(os.getuid()) + ".service"))
 
 
+def recovery_status(layout):
+    """Allow an explicit re-enrollment when systemd cannot start the service."""
+    if not (layout.bundle / "server").is_file():
+        raise Error("service")
+    try:
+        prefs = Settings(layout).read("en")
+    except Error:
+        raise Error("service") from None
+    if not prefs.paired or not prefs.slot:
+        raise Error("service")
+    return dict(server=True, saved=True, paired=True, language=prefs.language)
+
+
 def _unit(layout, uid, credential):
     # %h and %u refer to root in a system unit, even when User= is specified.
     if type(uid) is not int or uid <= 0:
@@ -85,6 +98,50 @@ def _verify(path, name):
         raise Error("storage") from None
 
 
+def _reconcile(target, backup, replacing):
+    # Only a successful negative test establishes absence in the root-owned store.
+    missing = _admin("test", "!", "-e", target, allowed=(0, 1))
+    if missing and _admin("test", "!", "-e", backup, allowed=(0, 1)):
+        return False
+    if not replacing:
+        raise Error("confirm")
+    if missing:
+        _verify(backup, target.name)
+        _admin("ln", "-T", backup, target)
+    # Never discard the only good copy if the active ciphertext is unreadable.
+    _verify(target, target.name)
+    _admin("rm", "-f", backup)
+    return True
+
+
+def _install_key(target, backup, pending, has_key, slot, pair):
+    _admin("mkdir", "-p", "-m", "0700", _STORE)
+    payload = json.dumps(dict(slot=slot, pair=pair)).encode()
+    _admin("systemd-creds", "encrypt", "--with-key=host", "--name=" + target.name, "-", pending, data=payload)
+    _admin("chmod", "0600", pending)
+    _verify(pending, target.name)
+    if has_key:
+        _admin("ln", "-T", target, backup)
+        _admin("mv", "-T", pending, target)
+    else:
+        # A restored home can retain the slot but lack its system key.
+        _admin("ln", "-T", pending, target)
+
+
+def _rollback_key(target, backup, pending, has_key):
+    # The failing command may have completed before it was interrupted.
+    if has_key:
+        if _admin("test", "!", "-e", backup, allowed=(0, 1)):
+            return
+        if _admin("test", backup, "-ef", target, allowed=(0, 1)):
+            _verify(target, target.name)
+            _admin("rm", "-f", backup)
+        else:
+            _admin("mv", "-T", backup, target)
+    elif _admin("test", pending, "-ef", target, allowed=(0, 1)):
+        _admin("rm", "-f", target)
+
+
 def _ready(layout, name):
     # Type=exec alone does not establish that the new slot was read.
     for _ in range(50):
@@ -130,7 +187,7 @@ def _manage(layout, action, pair, replacing, quiesce):
     if old not in (None, plain, enrolled) or (old is None and action not in ("save", "enable")):
         raise Error("service")
     saving = action == "save"
-    if saving and replacing is not (old == enrolled):
+    if saving and replacing is not (bool(Settings(layout).read("en").slot) or old == enrolled):
         raise Error("confirm")
     _admin()
     service = unit.name
@@ -144,35 +201,27 @@ def _manage(layout, action, pair, replacing, quiesce):
         _admin("systemctl", "start", service)
         _ready(layout, service)
         return
+    new = enrolled if saving else old or plain
+    _activate(layout, unit, old, new, pair if saving else None, replacing, quiesce)
 
+
+def _activate(layout, unit, old, new, pair, replacing, quiesce):
+    saving = pair is not None
+    service = unit.name
     enabled = old and _admin("systemctl", "is-enabled", "--quiet", service, allowed=(0, 1))
     active = old and _admin("systemctl", "is-active", "--quiet", service, allowed=(0, 3))
-    new = enrolled if saving else old or plain
-    target = _STORE / name
+    target = _STORE / unit.stem
     pending, backup = target.with_suffix(".new"), target.with_suffix(".previous")
-    slot = uuid4().hex
-    settings = Settings(layout)
-    if saving and replacing:
-        _verify(target, name)
+    has_key = saving and _reconcile(target, backup, replacing)
     if not old or saving:
         quiesce()
-    backed_up = changed = writing = starting = False
+    writing = starting = False
     try:
         if saving:
+            settings = Settings(layout)
             previous = settings.read("en")
-            _admin("mkdir", "-p", "-m", "0700", _STORE)
-            payload = json.dumps(dict(slot=slot, pair=pair)).encode()
-            _admin("systemd-creds", "encrypt", "--with-key=host", "--name=" + name, "-", pending, data=payload)
-            _admin("chmod", "0600", pending)
-            _verify(pending, name)
-            if replacing:
-                _admin("ln", "-T", target, backup)
-                backed_up = True
-                _admin("mv", "-T", pending, target)
-            else:
-                # No replacement even if a credential survived a lost unit.
-                _admin("ln", "-T", pending, target)
-            changed = True
+            slot = uuid4().hex
+            _install_key(target, backup, pending, has_key, slot, pair)
         if old != new:
             writing = True
             _write(unit, new)
@@ -183,13 +232,8 @@ def _manage(layout, action, pair, replacing, quiesce):
         if saving and settings.read("en").slot != slot:
             raise Error("storage")
     except (Error, KeyboardInterrupt):
-        if backed_up:
-            if _admin("test", backup, "-ef", target, allowed=(0, 1)):
-                _admin("rm", "-f", backup)
-            else:
-                _admin("mv", "-T", backup, target)
-        elif changed:
-            _admin("rm", "-f", target)
+        if saving:
+            _rollback_key(target, backup, pending, has_key)
         if starting and (saving or not active):
             _admin("systemctl", "stop", service, allowed=(0, 5))
         if starting and not enabled:
@@ -201,13 +245,14 @@ def _manage(layout, action, pair, replacing, quiesce):
             else:
                 _write(unit, old)
         # Enrollment changes the slot and its resume consent together.
-        if changed and settings.read(previous.language) == previous.new_key(slot):
+        if saving and starting and settings.read(previous.language) == previous.new_key(slot):
             settings.write(previous)
         if active and saving:
             _admin("systemctl", "start", service)
         raise
+    else:
+        if has_key:
+            _admin("rm", "-f", backup)
     finally:
         if saving:
             _admin("rm", "-f", pending)
-    if replacing and saving:
-        _admin("rm", "-f", backup)

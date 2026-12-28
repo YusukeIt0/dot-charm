@@ -11,17 +11,23 @@ class Keys:
         self.server = (layout.bundle / "server").is_file()
         self.desktop = None if self.server else secrets.Desktop(layout)
         self._credential = None
+        self.unavailable = False
 
     def enroll(self, prefs):
         if self.server:
-            self._credential = secrets.server_credential()
+            try:
+                self._credential = secrets.server_credential()
+            except Error:
+                self.unavailable = True
             if self._credential:
                 slot, pair = self._credential
                 validate(pair)
                 if slot != prefs.slot:
                     return prefs.new_key(slot)
             elif prefs.slot:
-                raise Error("storage")
+                # A retained home directory may outlive the system credential.
+                # Keep the service and explicit re-enrollment available.
+                self.unavailable = True
         return prefs
 
     async def load(self, slot):
@@ -39,8 +45,8 @@ class Keys:
         validate(pair)
         if type(replacing) is not bool or bool(prefs.slot) != replacing:
             raise Error("confirm")
-        if prefs.slot:
-            await self.load(prefs.slot)  # Never supersede a locked/missing entry.
+        # An explicitly confirmed replacement can repair a missing keyring
+        # item. The new entry must be independently stored and read back first.
         slot = await asyncio.to_thread(self.desktop.save, pair)
         # The active slot and resume consent must change in one transaction.
         try:

@@ -151,7 +151,7 @@ def setup(client, status, labels):
         input(labels["dotNext"] + " [Enter] ")
 
     print("3/3", labels["dotSettings"])
-    if not status["saved"] or status["dot"] == "keyRejected":
+    if not status["saved"] or status["dot"] == "keyRejected" or status["error"] == "storage":
         status = save(client, status, labels)
     elif status["dot"] in ("idle", "failed"):
         status = client.request("dot-connect")

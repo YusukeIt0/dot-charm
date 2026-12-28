@@ -26,6 +26,7 @@ class Terminal(unittest.TestCase):
     def invoke(self, args, results=(), inputs=(), secrets=(), tty=True, code=0):
         root = Path(__file__).resolve().parents[1]
         client = Mock(layout=Layout(root, root, root))
+        client.server_recovery.return_value = dict(server=True, paired=True, saved=True, language="en")
         client.request.side_effect = results
         output = StringIO()
         output.isatty = lambda: tty
@@ -128,6 +129,14 @@ class Terminal(unittest.TestCase):
             client = self.invoke(["server", action])
             client.server.assert_called_once_with(action)
             client.request.assert_not_called()
+
+    def test_explicit_reenrollment_when_systemd_cannot_start(self):
+        initial = status(server=True, saved=True, stopped=True, paired=True, state="idle")
+        client = self.invoke(["server", "save"], [Error("service"), initial], ["y"], PAIR.values())
+        client.server_recovery.assert_called_once_with()
+        client.server.assert_called_once_with("save", pair=PAIR, replacing=True)
+        client = self.invoke(["server", "save"], [Error("service")], [""], code=1)
+        client.server.assert_not_called()
 
     def test_unsafe_input_fails_before_saving(self):
         for values in ([getpass.GetPassWarning()], ["invalid"],

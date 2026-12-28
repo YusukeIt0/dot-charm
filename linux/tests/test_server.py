@@ -29,6 +29,7 @@ class Server(unittest.TestCase):
         self.units.mkdir()
         self.uid = os.getuid() or 1000
         self.target = self.store / f"dot-charm-{self.uid}"
+        self.backup = self.target.with_suffix(".previous")
         self.unit = self.units / (self.target.name + ".service")
         self.active = self.enabled = False
         self.quiesce = Mock()
@@ -75,12 +76,17 @@ class Server(unittest.TestCase):
             args[-1].write_bytes(data)
         elif command == "ln":
             os.link(*args[-2:])
+            if self.fail == "link":
+                raise Error("service")
         elif command == "mv":
             if self.fail == "replace" and args[-1] == self.target:
                 raise Error("service")
             os.replace(*args[-2:])
         elif command == "test":
-            return args[1].samefile(args[-1])
+            if args[1:3] == ("!", "-e"):
+                return not args[-1].exists()
+            self.assertEqual(args[2], "-ef")
+            return args[1].exists() and args[-1].exists() and args[1].samefile(args[-1])
         elif command == "rm":
             args[-1].unlink(missing_ok=True)
         elif command == "mkdir":
@@ -124,6 +130,73 @@ class Server(unittest.TestCase):
         self.assertEqual(list(self.store.iterdir()), [self.target])
         self.assertEqual(self.settings.read("en").slot, self.target.read_text())
 
+    def test_recovery_status_requires_server_and_paired_slot(self):
+        prefs = self.settings.read("ja")
+        for invalid in (replace(prefs, paired=True), prefs.new_key("a" * 32)):
+            self.settings.write(invalid)
+            with self.assertRaisesRegex(Error, "^service$"):
+                server.recovery_status(self.layout)
+        self.settings.write(replace(prefs, paired=True, slot="a" * 32))
+        self.assertEqual(server.recovery_status(self.layout),
+                         dict(server=True, paired=True, saved=True, language="ja"))
+        (self.layout.bundle / "server").unlink()
+        with self.assertRaisesRegex(Error, "^service$"):
+            server.recovery_status(self.layout)
+
+    def test_restored_home_and_missing_key_require_confirmed_enrollment(self):
+        prefs = replace(self.settings.read("ja"), paired=True, slot="a" * 32, resume=True)
+        self.settings.write(prefs)
+        for unit in (None, False, True):
+            with self.subTest(enrolled=unit):
+                if unit is not None:
+                    self.unit.write_text(server._unit(self.layout, self.uid, unit))
+                with self.assertRaisesRegex(Error, "^confirm$"):
+                    self.manage("save", PAIR)
+                self.fail = "launch"
+                with self.assertRaisesRegex(Error, "^service$"):
+                    self.manage("save", PAIR, True)
+                self.assertEqual(self.settings.read("en"), prefs)
+                self.assertFalse(self.active or self.target.exists() or self.backup.exists())
+                self.fail = ""
+                self.manage("save", PAIR, True)
+                self.assertTrue(self.active and self.enabled)
+                self.assertIn("LoadCredentialEncrypted", self.unit.read_text())
+                self.assertEqual(self.settings.read("en"), prefs.new_key(self.target.read_text()))
+                self.assertEqual(list(self.store.iterdir()), [self.target])
+                self.target.unlink()
+                self.active = False
+                self.settings.write(prefs)
+
+    def test_retry_after_leftover_backup_and_failed_move(self):
+        self.manage("save", PAIR)
+        old = self.target.read_bytes()
+        self.backup.write_text("a" * 32)
+        self.fail = "replace"
+        with self.assertRaisesRegex(Error, "^service$"):
+            self.manage("save", PAIR, True)
+        self.assertEqual(self.target.read_bytes(), old)
+        self.assertEqual(list(self.store.iterdir()), [self.target])
+        self.fail = ""
+        self.manage("save", PAIR, True)
+        self.assertNotEqual(self.target.read_bytes(), old)
+        self.assertEqual(list(self.store.iterdir()), [self.target])
+
+    def test_only_valid_backup_survives_failed_recovery(self):
+        self.manage("save", PAIR)
+        old = self.target.read_bytes()
+        self.target.replace(self.backup)
+        self.target.write_text("corrupt")
+        with self.assertRaisesRegex(Error, "^storage$"):
+            self.manage("save", PAIR, True)
+        self.assertEqual(self.target.read_text(), "corrupt")
+        self.assertEqual(self.backup.read_bytes(), old)
+        self.target.unlink()
+        self.fail = "launch"
+        with self.assertRaisesRegex(Error, "^service$"):
+            self.manage("save", PAIR, True)
+        self.assertEqual(self.target.read_bytes(), old)
+        self.assertEqual(list(self.store.iterdir()), [self.target])
+
     def test_enable_before_setup_and_disabled_upgrade(self):
         self.manage("enable")
         self.assertNotIn("LoadCredentialEncrypted", self.unit.read_text())
@@ -145,7 +218,7 @@ class Server(unittest.TestCase):
         old = self.target.read_bytes()
         prefs = replace(self.settings.read("en"), paired=True, resume=True)
         self.settings.write(prefs)
-        for self.fail in ("encrypt", "replace", "stale", "launch"):
+        for self.fail in ("encrypt", "link", "replace", "stale", "launch"):
             with self.assertRaises(Error):
                 self.manage("save", PAIR, True)
             self.assertEqual(self.target.read_bytes(), old)

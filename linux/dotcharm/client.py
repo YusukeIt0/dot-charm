@@ -22,6 +22,11 @@ class Client:
             raise Error("unsupported")
         self.manager.manage(self.layout, action, pair, replacing, quiesce=self.quiesce)
 
+    def server_recovery(self):
+        if not self.manager:
+            raise Error("service")
+        return self.manager.recovery_status(self.layout)
+
     def _start(self):
         if self.manager and self.manager.installed(self.layout):
             raise Error("service")

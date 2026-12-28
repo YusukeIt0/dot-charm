@@ -97,7 +97,10 @@ the bundled helpers above. Use Python 3.12 or newer on the target distributions.
   credentials. `stop` persists across restarts, `resume` reconnects and
   `quit` exits the process without changing that choice. `server start` starts
   an installed unit after quitting it. `server disable` stops automatic startup
-  while keeping the credential.
+  while keeping the credential. If only the home directory survived a reinstall,
+  use `server save` to confirm a replacement even when the system credential is
+  missing. On a desktop, unlock the keyring and use `dot save` to replace a
+  missing entry. Neither command requires deleting session or pairing data.
 - A transient loss of the watch relay leaves a live Dot session alone. A saved
   key only enables automatic Dot startup after a voice-enabled reply. A new
   key needs a fresh reply. Updates to watch software always require a separate

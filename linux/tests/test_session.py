@@ -63,8 +63,13 @@ class Persistence(LayoutFixture, unittest.TestCase):
         (self.layout.bundle / "server").touch()
         before = Preferences("ko", slot="a"*32, stopped=True, paired=True, resume=True)
         self.settings.write(before)
-        with patch("dotcharm.host.secrets.server_credential", return_value=None), self.assertRaises(Error):
-            Session(self.layout)
+        with patch("dotcharm.host.secrets.server_credential", return_value=None):
+            retained = Session(self.layout)
+            status = retained.status()
+            self.assertTrue(status["saved"] and status["paired"] and status["stopped"])
+            self.assertEqual(status["error"], "storage")
+            self.assertFalse(status["autoDot"])
+            self.assertFalse(retained.helpers.running("dot"))
         self.assertEqual(self.settings.read("en"), before)
         with patch("dotcharm.host.secrets.server_credential", return_value=("b"*32, pair("b"))):
             session = Session(self.layout)
@@ -196,6 +201,20 @@ print(json.dumps(result))
         with self.assertRaisesRegex(Error, "confirm"):
             await s.request("usb", action="recover", view="a"*32)
         self.assertIsNone(s.usb.task)
+
+    async def test_explicit_repair_of_a_missing_desktop_key(self):
+        s = self.session
+        s.commit(Preferences("fr", stopped=True, paired=True, slot="d"*32, resume=True))
+        with patch.object(s.keys.desktop, "save", side_effect=Error("storage")):
+            with self.assertRaisesRegex(Error, "storage"):
+                await s.request("dot-save", pair=pair(), replacing=True)
+        self.assertEqual(self.settings.read("en"), s.prefs)
+        self.assertEqual(s.prefs.slot, "d"*32)
+        with patch.object(s.keys.desktop, "remove", side_effect=Error("storage")):
+            status = await s.request("dot-save", pair=pair(), replacing=True)
+        self.assertFalse(status["autoDot"])
+        self.assertEqual(self.settings.read("en").slot, "a"*32)
+        self.assertTrue(status["stopped"])
 
     async def test_unknown_version_while_running(self):
         self.settings.path.write_bytes(b'{"version":2}')
