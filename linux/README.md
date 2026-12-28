@@ -140,6 +140,10 @@ Any future Linux release must use `--latest=false`. Publishing is a separate ste
   owns the selector, profile and launch entries. No app script runs as root.
 - The current version lives under `~/.local/share/dot-charm/current`.
   The installer saves the chosen desktop or server mode and configuration path.
+  If automatic detection would select the wrong mode, set `DOT_CHARM_MODE=desktop`
+  or `DOT_CHARM_MODE=server` on the Bash side of the installer pipe. This also
+  works after removal if there is no stored credential or server unit. Updating
+  a current installation always preserves its mode.
   Updates validate the saved settings, wait for shutdown, replace one symlink
   and check a previously running session. An interrupted switch is reconciled
   by running the installer again. A disabled session stays disabled.

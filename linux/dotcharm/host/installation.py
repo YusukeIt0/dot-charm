@@ -74,8 +74,7 @@ class Installation:
         return desktop
 
     def bind(self, desktop):
-        if not self.profile.exists():
-            write_file(self.profile, json.dumps([str(self.layout.config), desktop]))
+        write_file(self.profile, json.dumps([str(self.layout.config), desktop]))
 
     def check(self):
         if self.packaged:

@@ -79,6 +79,31 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(Settings(self.layout).read("en"), self.prefs)
         self.assertEqual((data / "model").read_bytes(), b"model")
 
+    def test_explicit_reinstall_mode_preserves_settings_unless_bound_to_a_store(self):
+        self.desktop.return_value = False
+        prefs = replace(self.prefs, resume=False, slot="")
+        Settings(self.layout).write(prefs)
+        old = self.install()
+        self.operation(old).uninstall()
+        os.environ["DOT_CHARM_MODE"] = "desktop"
+        self.server.return_value = True
+        with self.assertRaisesRegex(Error, "storage"):
+            self.install()
+        self.server.return_value = False
+        Settings(self.layout).write(self.prefs)
+        with self.assertRaisesRegex(Error, "storage"):
+            self.install()
+        Settings(self.layout).write(prefs)
+        new = self.install()
+        self.assertFalse((new / "server").exists())
+        self.assertTrue(self.files.login_entry.exists())
+        self.assertTrue((self.layout.home / ".local/share/applications/dot-charm.desktop").exists())
+        self.assertEqual(Settings(self.layout).read("en"), prefs)
+        os.environ["DOT_CHARM_MODE"] = "server"
+        current = self.install("1.1.0")
+        self.assertFalse((current / "server").exists())
+        self.assertEqual(Settings(self.layout).read("en"), prefs)
+
     def test_home_on_another_volume(self):
         alias = self.layout.home / "alias"
         alias.symlink_to(self.layout.home)

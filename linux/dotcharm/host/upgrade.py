@@ -94,26 +94,41 @@ class Upgrade:
                 or (bundle / "Resources/version").read_text() != expected + "\n"):
             raise Error("unsupported")
         with files.lock(exclusive=True):
-            desktop = files.mode(create=True)
+            prior_mode = desktop = files.mode(create=True)
             self._recover(desktop)
             old = files.active()
             if update and old is None:
                 raise Error("closed")
             if old and (version(old) >= version(bundle) or (old / "server").is_file() == desktop):
                 raise Error("settings")
+            prefs = Settings(self.layout).read("en")
+            if not old:
+                choice = os.environ.get("DOT_CHARM_MODE")
+                if choice is not None:
+                    if choice not in ("desktop", "server"):
+                        print("Choose DOT_CHARM_MODE=desktop or DOT_CHARM_MODE=server.")
+                        raise Error("unsupported")
+                    desktop = choice == "desktop"
+                    if desktop != prior_mode and (prefs.slot or server.installed(self.layout)):
+                        print("Keep the existing mode to preserve saved credentials and the server unit.")
+                        raise Error("storage")
+                print("Installing Dot charm in", "desktop" if desktop else "server", "mode.", flush=True)
             if desktop and server.installed(self.layout):
                 raise Error("service")
-            Settings(self.layout).read("en")
             packages.prepare(desktop, interactive=not update)
             files.generate(bundle, desktop)
             check(bundle)
             fresh = not files.profile.exists()
-            files.bind(desktop)
+            if fresh or desktop != prior_mode:
+                files.bind(desktop)
             try:
                 self._activate(old, desktop)
             except BaseException:
-                if fresh and not files.pending.exists() and not files.active():
-                    files.profile.unlink(missing_ok=True)
+                if not files.pending.exists() and not files.active():
+                    if fresh:
+                        files.profile.unlink(missing_ok=True)
+                    elif desktop != prior_mode:
+                        files.bind(prior_mode)
                 raise
         if not old:
             if desktop:
