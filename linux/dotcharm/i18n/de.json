@@ -24,5 +24,9 @@
   "busy": "Ein Vorgang läuft. Warte, bis er abgeschlossen ist.",
   "serviceError": "Der Dot charm-Dienst ist nicht erreichbar.",
   "replaceSaved": "Gespeicherte Dot-Zugangsdaten ersetzen?",
-  "confirmInstall": "Die App auf deiner StopWatch durch Dot charm ersetzen?"
+  "confirmInstall": "Die App auf deiner StopWatch durch Dot charm ersetzen?",
+  "language": "Sprache",
+  "settingsError": "Die Änderung konnte nicht gespeichert werden. Prüfe die Einstellungsdatei.",
+  "confirmAgain": "Prüfe die aktuellen Angaben und bestätige erneut.",
+  "accessDenied": "Zugriff verweigert. Prüfe deine Berechtigungen und versuche es erneut."
 }

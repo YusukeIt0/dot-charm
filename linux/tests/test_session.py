@@ -194,6 +194,22 @@ print(json.dumps(result))
         await s.usb_completed("usbRetry")
         await self.wait("dot", "confirmed")
 
+    async def test_leaving_watch_page_preserves_another_views_confirmation(self):
+        s = self.session
+        for offer in ("install", "blank", "recover", "update"):
+            s.usb.state, s.usb.view = offer, "b"*32
+            result = await s.request("usb", action="cancel", view="a"*32)
+            self.assertEqual(result["usb"], "detected")
+            self.assertEqual((await s.request("status", view="b"*32))["usb"], offer)
+            with patch.object(s.usb.watch, "perform", return_value="restored") as write:
+                await s.request("usb", action=offer, view="b"*32)
+                await s.usb.finish()
+                self.assertEqual(write.call_args.args[0], offer)
+        for view, action in (("b", "cancel"), ("a", "cancel-all")):
+            s.usb.state, s.usb.view = "install", "b"*32
+            await s.request("usb", action=action, view=view*32)
+            self.assertIsNone(s.usb.view)
+
     async def test_two_views_cannot_confirm_each_others_inspection(self):
         s = self.session
         s.usb.state = "recover"
@@ -201,6 +217,39 @@ print(json.dumps(result))
         with self.assertRaisesRegex(Error, "confirm"):
             await s.request("usb", action="recover", view="a"*32)
         self.assertIsNone(s.usb.task)
+        for offer in ("install", "blank", "recover", "update"):
+            s.usb.state = offer
+            with patch.object(s.usb.watch, "detect", return_value=offer):
+                polled = await s.request("usb", action="detect", view="a"*32)
+                self.assertEqual(polled["usb"], "detected")
+                self.assertEqual((await s.request("status", view="b"*32))["usb"], offer)
+        with patch.object(s.usb.watch, "perform", side_effect=["recover", "restored"]):
+            await s.request("usb", action="inspect", view="a"*32)
+            await s.usb.finish()
+            self.assertEqual((await s.request("status", view="a"*32))["usb"], "recover")
+            self.assertEqual((await s.request("status", view="b"*32))["usb"], "detected")
+            await s.request("usb", action="recover", view="a"*32)
+            await s.usb.finish()
+            self.assertEqual(s.usb.state, "restored")
+
+    async def test_save_survives_launch_failure_and_cancel_preserves_network(self):
+        s = self.session
+        s.commit(Preferences("en", paired=True))
+        await s.request("connect")
+        await self.wait("state", "ready")
+        with patch.object(s.helpers, "start_dot", side_effect=Error("service")):
+            result = await s.request("dot-save", pair=pair(), replacing=False)
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["dot"], "failed")
+        self.assertEqual(result["error"], "service")
+        await s.request("dot-connect")
+        await s.request("dot-cancel")
+        self.assertEqual(s.chat.dot, "idle")
+        self.assertTrue(s.helpers.running("network"))
+        self.assertFalse(s.prefs.resume)
+        await s.request("dot-connect")
+        await self.wait("dot", "confirmed")
+        self.assertEqual(s.error, "")
 
     async def test_explicit_repair_of_a_missing_desktop_key(self):
         s = self.session
@@ -291,6 +340,8 @@ sys.stdin.read()
             await asyncio.to_thread(b.quiesce)
             await server
         self.assertFalse(self.layout.socket.exists())
+        with self.assertRaisesRegex(Error, "closed"):
+            await asyncio.to_thread(a.request, "status", launch=False)
 
 
 class Wireless(unittest.TestCase):

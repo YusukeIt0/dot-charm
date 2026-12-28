@@ -18,6 +18,13 @@ class USB:
     def busy(self):
         return self.state in BUSY
 
+    def state_for(self, view):
+        # The inspection belongs to one client. Others can start their own
+        # check without clearing a pending confirmation by merely polling.
+        if self.state in ("install", "blank", "recover", "update") and view != self.view:
+            return "detected"
+        return self.state
+
     def cancel(self):
         self.view = None
         self.state = self.watch.cancel()
@@ -27,8 +34,11 @@ class USB:
             raise Error("unsupported")
         if self.busy:
             raise Error("busy")
-        if action == "cancel":
-            self.cancel()
+        if action in ("cancel", "cancel-all"):
+            # Passive navigation may only dismiss a visible offer. The
+            # explicit terminal reset also covers an abandoned inspection.
+            if action == "cancel-all" or self.state_for(view) == self.state:
+                self.cancel()
         elif action == "detect":
             self.state = await asyncio.to_thread(self.watch.detect)
         elif action in ("inspect", "install", "blank", "update", "recover"):

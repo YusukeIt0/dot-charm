@@ -35,13 +35,13 @@ class Session:
             self.settings.write(prefs)
             self.prefs = prefs
 
-    def status(self):
+    def status(self, view=None):
         p = self.prefs
         relay = asdict(self.relay)
         del relay["link"]
         if self.chat.dot != "confirmed":
             relay["offer"] = 0
-        return dict(relay, dot=self.chat.dot, sync=self.chat.sync, usb=self.usb.state,
+        return dict(relay, dot=self.chat.dot, sync=self.chat.sync, usb=self.usb.state_for(view),
                     language=p.language, stopped=p.stopped, paired=p.paired, saved=bool(p.slot),
                     autoDot=p.resume and not self.keys.unavailable, server=self.keys.server,
                     error="storage" if self.keys.unavailable else self.error)
@@ -87,6 +87,8 @@ class Session:
             try:
                 if state in ("current", "installed"):
                     self.commit(replace(self.prefs, paired=True))
+                    if self.error == "settings":
+                        self.error = ""
                 if self.defer_resume and self.ready and not self.quitting:
                     await self._resume()
             except Error as exc:
@@ -148,19 +150,20 @@ class Session:
         async with self.lock:
             if self.quitting:
                 raise Error("service")
+            view = args.get("view")
             if op == "status":
-                return self.status()
+                return self.status(view)
             if self.usb.busy or self.relay.watchUpdate in UPDATING:
                 raise Error("busy")
             if op == "login":
                 if not self.relay.link:
                     raise Error("offline")
-                return dict(self.status(), link=self.relay.link)
+                return dict(self.status(view), link=self.relay.link)
             if op == "dot-id":
                 pair = await self.keys.load(self.prefs.slot)
-                return dict(self.status(), tunnelID=pair["tunnelID"])
+                return dict(self.status(view), tunnelID=pair["tunnelID"])
             await self._act(op, args)
-            return self.status()
+            return self.status(view)
 
     async def _act(self, op, args):
         if op == "quit":
@@ -187,7 +190,16 @@ class Session:
             self.chat = Conversation()
             self.error = ""
             if self.ready:
-                await self._dot()
+                # The key is committed. Report launch failure separately so
+                # clients offer reconnect rather than another initial save.
+                try:
+                    await self._dot()
+                except Error as exc:
+                    self.error = str(exc)
+        elif op == "dot-cancel":
+            if self.chat.dot != "confirmed":
+                await self.helpers.stop("dot")
+                self.chat = Conversation()
         elif op == "dot-connect":
             if self.ready and self.chat.dot == "enableVoice":
                 await self.helpers.stop("dot")
