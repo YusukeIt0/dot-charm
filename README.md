@@ -109,7 +109,9 @@ curl -qfsS https://raw.githubusercontent.com/YusukeIt0/dot-charm/main/install.sh
 
 ### 4. Say hello
 
-Hold the **blue** button. When **Listening** appears, speak, then release. Dot’s reply appears on the watch.
+1. If the watch screen is dark, press any button once to wake it, then release.
+2. Hold the **blue** button. When **Listening** appears, speak.
+3. Release to send. Dot’s reply appears on the watch.
 
 Your Pet may take up to ten minutes to appear the first time.
 
