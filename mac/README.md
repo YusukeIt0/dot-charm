@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [User guide](../README.md#user-guide) · [Set up](#set-up) · [Connect to Dot](#connect-to-dot) · [Development](#development)
 
-This preview sets up a separate Tailscale device named **dot-charm**. The watch does not need a Tailscale client. The app does not read or edit other apps’ settings, use a system Tailscale socket or run the Tailscale CLI. No developer-operated relay is involved.
+Dot charm sets up a separate Tailscale device named **dot-charm**. The watch does not need a Tailscale client. The app does not read or edit other apps’ settings, use a system Tailscale socket or run the Tailscale CLI. No developer-operated relay is involved.
 
 ## Set up
 
@@ -240,4 +240,4 @@ For a watch release, [sign the watch assets](#wireless-watch-builds) from `"$sta
 1. Attach only the final `Dot-charm-<version>.dmg` to `mac-v<version>` at the reviewed commit. Mark that stable Mac release as Latest. Keep the two update channels below out of Latest. Keep prior versioned downloads available.
 2. Verify the public `releases/latest` API response, exact download URL and SHA-256 against the staged image. Test the [Finder and Terminal paths](../README.md#getting-started) in separate clean accounts and confirm the same setup screen. Repeating the command must leave an installed copy untouched.
 3. Upload the versioned watch binary on `watch-updates` before replacing `c152.v1`. Replace `appcast.xml` on `mac-updates` only after its versioned DMG is available. Download each public asset again and compare it with its staged file. Retain the previous signed manifests for recovery.
-4. Check manual and background update detection, an upgrade from the previous signed Mac release when available, and [wireless watch updates](#wireless-watch-builds) on compatible hardware. Verify settings, pairing, Pet, history and both connection preferences. Remove the first-release notice from the README once the installation paths are live.
+4. Check manual and background update detection, an upgrade from the previous signed Mac release when available, and [wireless watch updates](#wireless-watch-builds) on compatible hardware. Verify settings, pairing, Pet, history and both connection preferences.
