@@ -20,6 +20,16 @@ def installed(layout):
     return os.path.lexists(_UNITS / (credential_name(os.getuid()) + ".service"))
 
 
+def boot_enabled():
+    # Reading the boot state needs no administrator privileges.
+    unit = credential_name(os.getuid()) + ".service"
+    status = subprocess.run(["/usr/bin/systemctl", "is-enabled", unit],
+                            capture_output=True, timeout=15)
+    if status.stdout.strip() not in (b"enabled", b"disabled"):
+        raise Error("service")
+    return status.stdout.strip() == b"enabled"
+
+
 def recovery_status(layout):
     """Allow an explicit re-enrollment when systemd cannot start the service."""
     if not (layout.bundle / "server").is_file():
@@ -161,7 +171,7 @@ def _ready(layout, name):
 
 
 def manage(layout, action, pair=None, replacing=False, *, quiesce):
-    if not (layout.bundle / "server").is_file() or action not in ("enable", "disable", "start", "stop", "save"):
+    if not (layout.bundle / "server").is_file() or action not in ("enable", "disable", "start", "stop", "save", "restart"):
         raise Error("unsupported")
     if action == "save":
         validate(pair)
@@ -203,8 +213,8 @@ def _manage(layout, action, pair, replacing, quiesce):
         if action == "disable":
             _admin("systemctl", "disable", service)
         return
-    if action == "start":
-        _admin("systemctl", "start", service)
+    if action in ("start", "restart"):
+        _admin("systemctl", action, service)
         _ready(layout, service)
         return
     new = enrolled if saving else old or plain

@@ -121,3 +121,35 @@ fresh home and a private display and session bus. It runs the GTK tests and
 then exercises background launch, activation, close, stop, reopening and quit
 with the actual launcher. It does not sign in, read an existing configuration
 or establish a live connection.
+
+## Linux installation and updates
+
+The root installer selects the Linux downloader only on Linux. The downloader
+uses a stable `linux-vX.Y.Z` tag and checks the exact GitHub asset URL and
+SHA-256 digest before extraction. Keep the Mac DMG as GitHub's latest release.
+Any future Linux release must use `--latest=false`. Publishing is a separate step.
+
+- Build on x86-64 Ubuntu 24.04 with the helper and public firmware prerequisites.
+  Run `bash linux/build.sh X.Y.Z /absolute/output` with a fresh output location.
+  It writes `Dot-charm-linux-x86_64.tar.gz` and its checksum. Use the approved
+  watch verification **public** key as `CHARM_WATCH_PUBLIC_KEY` for a distribution
+  build supporting wireless migration. Never distribute a test key.
+- Keep the download, release assembly and activation separate. `bootstrap.py`
+  has no dependencies on installed code. `archive.py` packages the public inputs.
+  `host/upgrade.py` owns the session handoff and rollback. `host/installation.py`
+  owns the selector, profile and launch entries. No app script runs as root.
+- The current version lives under `~/.local/share/dot-charm/current`.
+  The installer saves the chosen desktop or server mode and configuration path.
+  If automatic detection would select the wrong mode, set `DOT_CHARM_MODE=desktop`
+  or `DOT_CHARM_MODE=server` on the Bash side of the installer pipe. This also
+  works after removal if there is no stored credential or server unit. Updating
+  a current installation always preserves its mode. A server reinstall
+  prints the command to resume with its previous boot preference.
+  Updates validate the saved settings, wait for shutdown, replace one symlink
+  and check a previously running session. An interrupted switch is reconciled
+  by running the installer again. A disabled session stays disabled.
+- For a disposable test account with dependencies installed, run
+  `/usr/bin/python3 -I -B linux/tests/bundle_lifecycle.py /path/to/archive.tar.gz desktop`
+  or change the last argument to `server`. This uses a temporary home, local
+  release metadata and the actual archive. It tests the same code with earlier
+  version metadata, then verifies upgrade, restart and removal.

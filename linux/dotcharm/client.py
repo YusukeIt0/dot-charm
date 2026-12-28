@@ -1,4 +1,5 @@
 """Synchronous UI client. Never retry an action after sending it."""
+from contextlib import nullcontext
 import fcntl
 import json
 import os
@@ -12,15 +13,35 @@ from .protocol import Error, LIMIT, check_peer
 
 
 class Client:
-    def __init__(self, layout, manager=None):
+    def __init__(self, layout, manager=None, installation=None):
         self.layout = layout
         self.manager = manager
+        self.installation = installation
         self._view = uuid4().hex
+
+    def can_manage(self):
+        return bool(self.installation and self.installation.packaged)
+
+    def _guard(self):
+        if not self.can_manage():
+            return nullcontext()
+        return self.installation.lock(exclusive=False)
+
+    def maintain(self, action):
+        if not self.can_manage():
+            raise Error("unsupported")
+        return self.installation.maintain(action)
+
+    def relaunch(self, background):
+        self.installation.relaunch(background)
 
     def server(self, action, pair=None, replacing=False):
         if not self.manager or not (self.layout.bundle / "server").is_file():
             raise Error("unsupported")
-        self.manager.manage(self.layout, action, pair, replacing, quiesce=self.quiesce)
+        with self._guard():
+            if self.can_manage():
+                self.installation.check()
+            self.manager.manage(self.layout, action, pair, replacing, quiesce=self.quiesce)
 
     def server_recovery(self):
         if not self.manager:
@@ -66,6 +87,15 @@ class Client:
                 raise
 
     def request(self, op, *, launch=True, **params):
+        try:
+            with self._guard():
+                if self.can_manage():
+                    self.installation.check()
+                return self._request(op, launch, params)
+        except (OSError, ValueError, TypeError):
+            raise Error("service") from None
+
+    def _request(self, op, launch, params):
         try:
             params["view"] = self._view
             data = json.dumps(dict(params, op=op)).encode() + b"\n"

@@ -14,10 +14,10 @@ from .widgets import button, column, label
 
 
 class Controller:
-    can_manage = False
-
     def __init__(self, app, client):
         self.app, self.client = app, client
+        self.can_manage = client.can_manage()
+        self.relaunch_background = None
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.window = Window(app, self)
         self.tray = Tray(self)
@@ -77,7 +77,9 @@ class Controller:
             status = task.result()
         except Error as exc:
             code = str(exc)
-            if code == "closed":
+            if code == "replaced":
+                self._relaunch(background=not self.window.widget.get_visible())
+            elif code == "closed":
                 self.close()
             elif poll and op == "usb" and code == "busy":
                 # A terminal may have claimed the device since our last poll.
@@ -161,6 +163,62 @@ class Controller:
         if not self.pending and not flow.busy(self.s):
             self.maintenance = True
             self.call("usb", action="cancel", then=lambda _: self.go("watch"))
+
+    def update(self):
+        if self._available("settings"):
+            self.confirm(self.t["macConfirm"] + "\n\n" + self.t["macKeep"],
+                         self.t["macRestart"], lambda: self._maintain("update"))
+
+    def uninstall(self):
+        self._maintain("uninstall")
+
+    def _available(self, page):
+        return (self.can_manage and self.page == page and not self.closed
+                and not self.pending and not flow.busy(self.s))
+
+    def _maintain(self, action):
+        # A poll can change the page or start showing a busy watch during confirmation.
+        if not self._available("settings" if action == "update" else "uninstall"):
+            return
+        self.pending = True
+        self.window.container.set_sensitive(False)
+        progress = "macInstalling" if action == "update" else "uninstall"
+        self.window.replace(label(self.t[progress], "heading"), True)
+        task = self.worker.submit(self.client.maintain, action)
+        task.add_done_callback(lambda future: GLib.idle_add(self._maintained, future, action))
+
+    def _maintained(self, task, action):
+        if self.closed:
+            return False
+        message = "macFailed" if action == "update" else "removeFailed"
+        try:
+            result = task.result()
+        except Error as exc:
+            if str(exc) == "replaced":
+                self._relaunch(background=not self.window.widget.get_visible())
+                return False
+            message = str(exc)
+        else:
+            if action == "update" and result == "updated":
+                self._relaunch(background=False)
+                return False
+            if action == "uninstall" and result == "removed":
+                self.close()
+                return False
+            if action == "update" and result == "current":
+                message = "macCurrent"
+        self.pending = False
+        self.window.container.set_sensitive(True)
+        self.redraw()
+        if message != "macCurrent":
+            # A failed swap may already have stopped the old service.
+            self.call("status")
+        self.window.message(self._message(message))
+        return False
+
+    def _relaunch(self, background):
+        self.relaunch_background = background
+        self.close()
 
     def show(self):
         self.window.widget.show()

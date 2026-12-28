@@ -23,4 +23,7 @@ def start(client, background=False):
         return 0
 
     app.connect("command-line", command)
-    return app.run(["dot-charm", "background" if background else "show"])
+    result = app.run(["dot-charm", "background" if background else "show"])
+    if controller is not None and controller.relaunch_background is not None:
+        client.relaunch(background=controller.relaunch_background)
+    return result

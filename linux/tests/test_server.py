@@ -118,6 +118,17 @@ class Server(unittest.TestCase):
             with self.assertRaises(Error):
                 server._unit(replace(self.layout, home=self.layout.home / path), self.uid, False)
 
+    def test_reinstall_commands_and_managed_restart_preserve_boot_preference(self):
+        self.manage("enable")
+        for action, enabled in (("enable", True), ("start", False)):
+            self.manage("disable")
+            self.manage(action)
+            self.assertTrue(self.active)
+            self.assertEqual(self.enabled, enabled)
+            self.manage("restart")
+            self.assertTrue(self.active)
+            self.assertEqual(self.enabled, enabled)
+
     def test_first_save_and_explicit_replace(self):
         self.manage("save", PAIR)
         old = self.target.read_bytes()

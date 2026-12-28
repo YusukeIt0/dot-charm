@@ -19,6 +19,8 @@ HELP = """Usage: dot-charm COMMAND
   update-watch           Confirm and install a wireless watch update
   language TAG           Choose """ + ", ".join(LANGUAGES) + """
   server ACTION          enable, disable, start, stop or save credentials
+  update                 Check for and install a Linux app update
+  uninstall              Remove the Linux app and keep your data
   quit                   Quit without changing the reconnection setting
 
 Use a private terminal for setup, login and credentials. Never pass keys as arguments.
@@ -75,6 +77,15 @@ def _run(client, argv, labels):
     command = " ".join(argv)
     if len(argv) == 2 and argv[0] == "server" and argv[1] in ("enable", "disable", "start", "stop"):
         client.server(argv[1])
+        return 0
+    if command in ("update", "uninstall"):
+        if command == "uninstall" and not confirm(labels["removeDetails"]):
+            raise Error("cancel")
+        result = client.maintain(command)
+        if result == "current":
+            print(labels["macCurrent"])
+        if result == "removed":
+            print("Removed Dot charm. Settings and watch data were kept.")
         return 0
     if command == "quit":
         client.request("quit")
