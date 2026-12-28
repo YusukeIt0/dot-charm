@@ -45,7 +45,7 @@ class Tray:
             if action:
                 def activate(*_):
                     ui.show()
-                    if not ui.pending and not busy(ui.s):
+                    if not ui.pending and (not busy(ui.s) if ui.s else key == "quit"):
                         action()
                 item.connect("activate", activate)
             else:

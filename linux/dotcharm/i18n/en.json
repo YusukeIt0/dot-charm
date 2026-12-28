@@ -25,5 +25,8 @@
   "serviceError": "Can’t reach the Dot charm service.",
   "replaceSaved": "Replace the saved Dot credentials?",
   "confirmInstall": "Replace the app on your StopWatch with Dot charm?",
-  "language": "Language"
+  "language": "Language",
+  "settingsError": "Couldn’t save the change. Check your settings file.",
+  "confirmAgain": "Check the current details and confirm again.",
+  "accessDenied": "Permission denied. Check your access and try again."
 }

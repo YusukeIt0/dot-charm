@@ -2,7 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from dotcharm.i18n import catalog
 from dotcharm.paths import Layout
@@ -30,7 +30,7 @@ class DesktopSetup(unittest.TestCase):
         self.ui = SimpleNamespace(
             client=SimpleNamespace(layout=layout), t=catalog(layout, "en"),
             s=dict(state="ready", percent=34, usb="detected", paired=False, saved=False),
-            maintenance=False, registering=False, waiting_browser=False, login_pending=False,
+            maintenance=False, registering=False, waiting_browser=False, login_pending=False, usb_started=0,
             go=Mock(), call=Mock(), open=Mock(return_value=True), redraw=Mock(), error=Mock(),
             confirm=Mock(), help=Mock())
 
@@ -108,6 +108,53 @@ class DesktopSetup(unittest.TestCase):
         self.ui.s["usb"] = "unplugged"
         self.ui.confirm.call_args.args[2]()
         self.ui.call.assert_not_called()
+
+    def test_retry_permission_resets_selection_for_detection(self):
+        self.render("watch", usb="usbPermission")
+        self.click("again")
+        self.ui.call.assert_called_once_with("usb", action="cancel")
+        self.render("watch", usb="detected")
+        self.click("inspectUSB")
+        self.ui.call.assert_called_with("usb", action="inspect")
+
+    def test_recovery_messages(self):
+        from dotcharm.desktop.controller import Controller
+        self.ui.window = Mock()
+        for code, key in (("settings", "settingsError"), ("confirm", "confirmAgain"),
+                          ("permission", "accessDenied")):
+            Controller.error(self.ui, code)
+            self.ui.window.message.assert_called_with(self.ui.t[key])
+
+    def test_tray_quit_after_a_failed_poll(self):
+        from dotcharm.desktop.controller import Controller
+        from dotcharm.desktop.tray import Tray
+        from dotcharm.protocol import Error
+        ui = self.ui
+        ui.s.update(language="en", stopped=False, autoDot=True, dot="confirmed", watchUpdate="")
+        ui.closed = ui.pending = False
+        ui.window, ui.show, ui.dot, ui.close = Mock(), Mock(), Mock(), Mock()
+        ui.quit = lambda: Controller.quit(ui)
+        tray = SimpleNamespace(ui=ui, signature=None, menu=Gtk.Menu())
+        self.addCleanup(tray.menu.destroy)
+        Tray.refresh(tray)
+        task = Mock()
+        task.result.side_effect = Error("service")
+        Controller._finish(ui, task, "status", None, True)
+        self.assertFalse(ui.s)
+        tray.menu.get_children()[-1].activate()
+        ui.close.assert_called_once()
+
+    def test_usb_clock_survives_an_unrelated_update(self):
+        from dotcharm.desktop.controller import Controller
+        ui = self.ui
+        ui.page, ui.dot, ui.tray = "watch", Mock(editing=False), Mock()
+        ui.s.update(language="en", stopped=False, watchUpdate="")
+        with patch("dotcharm.desktop.controller.monotonic", side_effect=[10, 85]):
+            Controller._accept(ui, dict(ui.s, usb="writing"))
+            Controller._accept(ui, dict(ui.s, state="offline"))
+        with patch("dotcharm.desktop.setup.monotonic", return_value=85):
+            self.render("watch")
+            self.assertTrue(any(isinstance(w, Gtk.Label) and w.get_text() == "1:15" for w in self.children))
 
     def test_busy_offline_and_maintenance(self):
         for state in ("inspecting", "writing", "restoring"):

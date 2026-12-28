@@ -25,5 +25,8 @@
   "serviceError": "Impossible de joindre le service Dot charm.",
   "replaceSaved": "Remplacer les identifiants Dot enregistrés ?",
   "confirmInstall": "Remplacer l’application de votre StopWatch par Dot charm ?",
-  "language": "Langue"
+  "language": "Langue",
+  "settingsError": "Impossible d’enregistrer la modification. Vérifiez le fichier de configuration.",
+  "confirmAgain": "Vérifiez les informations actuelles et confirmez à nouveau.",
+  "accessDenied": "Accès refusé. Vérifiez vos autorisations et réessayez."
 }

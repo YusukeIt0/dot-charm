@@ -1,5 +1,6 @@
 """Only presentation and navigation. All host actions go through Client."""
 from concurrent.futures import ThreadPoolExecutor
+from time import monotonic
 
 from gi.repository import GLib
 
@@ -101,6 +102,8 @@ class Controller:
         if old == snapshot:
             return
         self.s = snapshot
+        if old.get("usb") != snapshot["usb"]:
+            self.usb_started = monotonic()
         if old.get("language") != snapshot["language"]:
             self.t = catalog(self.client.layout, snapshot["language"])
         if old.get("state") != snapshot["state"]:
@@ -197,6 +200,7 @@ class Controller:
 
     def error(self, code):
         key = {"credentials": "dotBadKey", "storage": "dotReadError", "expired": "watchUnconfirmed",
+               "settings": "settingsError", "confirm": "confirmAgain", "permission": "accessDenied",
                "unsupported": "unavailable", "pairing": "nextUSB"}.get(code, code)
         self.window.message(self.t.get(key, self.t["serviceError"]))
 

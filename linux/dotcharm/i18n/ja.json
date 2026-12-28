@@ -25,5 +25,8 @@
   "serviceError": "Dot charmのサービスに接続できません。",
   "replaceSaved": "保存済みのDotの接続情報を置き換えますか？",
   "confirmInstall": "StopWatchの今のアプリをDot charmに置き換えますか？",
-  "language": "言語"
+  "language": "言語",
+  "settingsError": "変更を保存できませんでした。設定ファイルを確認してください。",
+  "confirmAgain": "現在の内容を確認してから、もう一度実行してください。",
+  "accessDenied": "アクセスが拒否されました。権限を確認して再試行してください。"
 }

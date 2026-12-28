@@ -105,9 +105,8 @@ def _network(ui):
     return column(header(ui, 1, help_key), panel, _network_actions(ui, stage))
 
 
-def _elapsed():
-    # The frame clock stops with the widget, including when the view changes.
-    started = monotonic()
+def _elapsed(started):
+    # Recreating the widget must not reset an ongoing operation's clock.
     timer = label("0:00", "muted", 7)
 
     def tick(widget, _clock):
@@ -117,6 +116,7 @@ def _elapsed():
             widget.set_text(text)
         return True
 
+    tick(timer, None)
     timer.add_tick_callback(tick)
     return row(_spinner(), timer, gap=6)
 
@@ -146,6 +146,8 @@ def _watch(ui):
     action = None
     if not ready and state in (*_VERIFIED, "install", "blank", "update", "needsNetwork"):
         action = button(t["network"], lambda: leave("network"))
+    elif state == "usbPermission":
+        action = button(t["again"], lambda: ui.call("usb", action="cancel"), "primary")
     elif state in ("detected", "restored", "needsNetwork", "usbRetry"):
         key = "again" if state == "usbRetry" else "inspectUSB"
         action = button(t[key], lambda: ui.call("usb", action="inspect"), "primary")
@@ -156,7 +158,7 @@ def _watch(ui):
     verified = icon("emblem-ok-symbolic", 16) if ready and state in _VERIFIED else None
     return column(header(ui, 2),
                   card(row(icon("alarm-symbolic", 24), label("StopWatch", "heading"), verified,
-                           spacer(), _elapsed() if busy else None), label(t[state], "muted")),
+                           spacer(), _elapsed(ui.usb_started) if busy else None), label(t[state], "muted")),
                   row(back, spacer(), action))
 
 
