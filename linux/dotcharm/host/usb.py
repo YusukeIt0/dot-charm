@@ -72,7 +72,8 @@ class Watch:
         for _ in range(8):
             time.sleep(0.25)
             state = self.detect()
-            if state != "unplugged":
+            # sysfs and udev permissions may lag behind node creation.
+            if state in ("detected", "multiple"):
                 break
         return state
 

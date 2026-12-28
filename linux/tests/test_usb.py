@@ -81,6 +81,21 @@ class WatchSelection(unittest.TestCase):
         self.assertEqual(self.watch.perform("inspect", "ja", True), "unsupported")
         self.assertEqual(self.perform("recover", DEVICE), "usbRetry")
 
+    def test_reset_waits_for_udev_but_preserves_persistent_errors(self):
+        for state in ("usbPermission", "usbRetry"):
+            self.watch = usb.Watch(None)
+            transient = dict(State=state)
+            checked = dict(State="update", Selection=HARDWARE)
+            self.exchange.side_effect = [DEVICE, checked, transient, RESET]
+            self.assertEqual(self.watch.perform("inspect", "ja", True), "update")
+            self.exchange.side_effect = [RESET, checked] + [transient] * 8
+            self.assertEqual(self.watch.perform("inspect", "ja", True), state)
+            self.assertEqual(self.perform("update", RESET), "usbRetry")
+            self.assertEqual(self.perform("inspect", DEVICE, ready=False), "detected")
+            self.assertEqual(self.inspect("recover", ready=False), "recover")
+            self.exchange.side_effect = [DEVICE, dict(State="restored"), transient, RESET]
+            self.assertEqual(self.watch.perform("recover", "ja", False), "restored")
+
     def test_changed_device_requires_another_check(self):
         self.assertEqual(self.inspect("update"), "update")
         self.assertEqual(self.perform("update", RESET), "detected")
