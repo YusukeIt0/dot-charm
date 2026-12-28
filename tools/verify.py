@@ -53,6 +53,7 @@ def run(work, *args):
 
 
 def verify(work, local):
+    run(ROOT / "linux", sys.executable, "-m", "unittest", "discover", "-v", "-s", "tests")
     stage_sources(work)
     native = sorted((work / "tests").rglob("*.cpp"))
     if not native:
