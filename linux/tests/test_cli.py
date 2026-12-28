@@ -23,11 +23,12 @@ def status(**changes):
 
 
 class Terminal(unittest.TestCase):
-    def invoke(self, args, results=(), inputs=(), secrets=(), tty=True, code=0):
+    def invoke(self, args, results=(), inputs=(), secrets=(), tty=True, code=0, server=None):
         root = Path(__file__).resolve().parents[1]
         client = Mock(layout=Layout(root, root, root))
         client.server_recovery.return_value = dict(server=True, paired=True, saved=True, language="en")
         client.request.side_effect = results
+        client.server.side_effect = server
         output = StringIO()
         output.isatty = lambda: tty
         with (redirect_stdout(output), redirect_stderr(output),
@@ -117,6 +118,30 @@ class Terminal(unittest.TestCase):
             self.assertEqual(client.request.call_args_list[-1], call("usb", action="cancel"))
             self.assertIn("C152", self.output)
 
+    def test_inspection_retry_with_unchanged_device(self):
+        from dotcharm.cli.setup import usb
+        from dotcharm.host.usb import Watch
+        from dotcharm.i18n import catalog
+        root = Path(__file__).resolve().parents[1]
+        layout = Layout(root, root, root)
+        watch = Watch(layout)
+        device = dict(State="detected", Port="/dev/ttyACM0", Selection="e"*64)
+        results = iter([dict(State="usbRetry"), dict(State="current", Selection="a"*64)])
+
+        def exchange(layout, **request):
+            return device if request["Action"] == "detect" else next(results)
+
+        def request(op, action):
+            return status(usb=watch.detect() if action == "detect" else watch.perform(action, "en", True))
+
+        client = Mock()
+        client.request.side_effect = request
+        with (patch("dotcharm.host.usb._exchange", exchange), patch("time.sleep"),
+              patch("dotcharm.cli.setup.terminal"), patch("builtins.input", side_effect=["y", "y"]),
+              redirect_stdout(StringIO())):
+            self.assertEqual(usb(client, catalog(layout, "en"))["usb"], "usbRetry")
+            self.assertEqual(usb(client, catalog(layout, "en"))["usb"], "current")
+
     def test_offline_recovery_never_connects(self):
         client = self.invoke(["usb"], [status(state="offline"), status(), status(usb="recover"),
                                        status(usb="restoring"), status(usb="restored")], ["y", "yes"])
@@ -136,6 +161,16 @@ class Terminal(unittest.TestCase):
             client = self.invoke(["server", action])
             client.server.assert_called_once_with(action)
             client.request.assert_not_called()
+
+    def test_interrupted_first_enrollment_requires_a_new_confirmation(self):
+        initial = status(paired=True, saved=False, server=True, stopped=True, state="idle")
+        for response in ("", "y"):
+            client = self.invoke(["server", "save"], [initial, initial], [response], PAIR.values(),
+                                 code=0 if response else 1, server=[Error("confirm"), None])
+            calls = [call("save", pair=PAIR, replacing=False)]
+            if response:
+                calls.append(call("save", pair=PAIR, replacing=True))
+            self.assertEqual(client.server.call_args_list, calls)
 
     def test_explicit_reenrollment_when_systemd_cannot_start(self):
         initial = status(server=True, saved=True, stopped=True, paired=True, state="idle")

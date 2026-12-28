@@ -59,13 +59,16 @@ def wait(client, status, field, pending, labels, timeout=None):
 def usb(client, labels):
     terminal()
     status = client.request("usb", action="detect")
-    while status["usb"] in ("unplugged", "multiple", "usbPermission", "usbRetry"):
+    while status["usb"] in ("unplugged", "multiple", "usbPermission"):
         print(labels[status["usb"]])
         if not confirm(labels["again"]):
             raise Error("cancel")
+        if status["usb"] == "usbPermission":
+            client.request("usb", action="cancel")
         status = client.request("usb", action="detect")
+    # Retry a failed inspection even when the port has not changed.
     # Never use a write offer left by another view or a previous invocation.
-    print(labels["detected"])
+    print(labels["usbRetry" if status["usb"] == "usbRetry" else "detected"])
     if not confirm(labels["inspectUSB"]):
         raise Error("cancel")
     status = wait(client, client.request("usb", action="inspect"), "usb", USB_BUSY, labels)
@@ -111,7 +114,16 @@ def save(client, status, labels):
         pair = validate({"tunnelID": tunnel, "apiKey": key})
     if not status["server"]:
         return client.request("dot-save", pair=pair, replacing=replacing)
-    client.server("save", pair=pair, replacing=replacing)
+    try:
+        client.server("save", pair=pair, replacing=replacing)
+    except Error as exc:
+        # An interrupted first enrollment can leave a credential that is
+        # only discoverable after sudo. Ask before replacing that file too.
+        if replacing or str(exc) != "confirm":
+            raise
+        if not confirm(labels["replaceSaved"]):
+            raise Error("cancel")
+        client.server("save", pair=pair, replacing=True)
     status = wait(client, client.request("status"), "state", ("checking", "preparing"), labels, 300)
     if status["state"] != "ready" or status["stopped"]:
         print(labels["dotSaved"])

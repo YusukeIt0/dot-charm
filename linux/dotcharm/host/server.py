@@ -28,9 +28,9 @@ def recovery_status(layout):
         prefs = Settings(layout).read("en")
     except Error:
         raise Error("service") from None
-    if not prefs.paired or not prefs.slot:
+    if not prefs.paired:
         raise Error("service")
-    return dict(server=True, saved=True, paired=True, language=prefs.language)
+    return dict(server=True, saved=bool(prefs.slot), paired=True, language=prefs.language)
 
 
 def _unit(layout, uid, credential):
@@ -190,7 +190,10 @@ def _manage(layout, action, pair, replacing, quiesce):
     if old not in (None, plain, enrolled) or (old is None and action not in ("save", "enable")):
         raise Error("service")
     saving = action == "save"
-    if saving and replacing is not (bool(Settings(layout).read("en").slot) or old == enrolled):
+    # A first save can leave a system credential before the slot is recorded.
+    # _reconcile checks for that case and requires explicit replacement too.
+    if saving and (type(replacing) is not bool or
+                   (not replacing and (Settings(layout).read("en").slot or old == enrolled))):
         raise Error("confirm")
     _admin()
     service = unit.name

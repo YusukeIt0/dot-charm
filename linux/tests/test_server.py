@@ -130,9 +130,9 @@ class Server(unittest.TestCase):
         self.assertEqual(list(self.store.iterdir()), [self.target])
         self.assertEqual(self.settings.read("en").slot, self.target.read_text())
 
-    def test_recovery_status_requires_server_and_paired_slot(self):
+    def test_recovery_status_requires_server_and_pairing(self):
         prefs = self.settings.read("ja")
-        for invalid in (replace(prefs, paired=True), prefs.new_key("a" * 32)):
+        for invalid in (prefs, prefs.new_key("a" * 32)):
             self.settings.write(invalid)
             with self.assertRaisesRegex(Error, "^service$"):
                 server.recovery_status(self.layout)
@@ -166,6 +166,28 @@ class Server(unittest.TestCase):
                 self.target.unlink()
                 self.active = False
                 self.settings.write(prefs)
+
+    def test_first_enrollment_interrupted_before_unit_and_slot(self):
+        self.store.mkdir(exist_ok=True)
+        prefs = replace(self.settings.read("ja"), paired=True, stopped=True)
+        for plain in (True, False):
+            for leftover in (self.target, self.backup):
+                self.settings.write(prefs)
+                if plain:
+                    self.unit.write_text(server._unit(self.layout, self.uid, False))
+                else:
+                    self.unit.unlink(missing_ok=True)
+                self.target.unlink(missing_ok=True)
+                leftover.write_text("a" * 32)
+                self.assertFalse(server.recovery_status(self.layout)["saved"])
+                with self.assertRaisesRegex(Error, "^confirm$"):
+                    self.manage("save", PAIR)
+                self.assertEqual(leftover.read_text(), "a" * 32)
+                self.assertEqual(self.settings.read("en"), prefs)
+                self.manage("save", PAIR, True)
+                self.assertNotEqual(self.target.read_text(), "a" * 32)
+                self.assertEqual(self.settings.read("en"), prefs.new_key(self.target.read_text()))
+                self.assertFalse(self.backup.exists())
 
     def test_retry_after_leftover_backup_and_failed_move(self):
         self.manage("save", PAIR)
