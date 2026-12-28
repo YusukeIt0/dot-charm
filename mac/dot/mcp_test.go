@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -149,6 +150,48 @@ func (f *receiver) answer(id, result string, attach, success bool) {
 	res := f.call("tools/call", object{"name": confirmTool, "arguments": args})["result"].(map[string]any)
 	if res["isError"] != !success {
 		f.t.Fatal("unexpected acceptance state")
+	}
+}
+
+func TestMCPHostMessages(t *testing.T) {
+	host := map[string]string{"darwin": "Mac", "linux": "Linux computer"}[runtime.GOOS]
+	f := inboxFixture(t)
+	if _, err := f.collect(firstWatch, "", 0); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sendCatalog()["description"].(string), "Acceptance means queued on the "+host+".") {
+		t.Fatal("wrong host in message tool description")
+	}
+	call := func(name string, args object) string {
+		t.Helper()
+		res := f.call("tools/call", object{"name": name, "arguments": args})["result"].(object)
+		if res["isError"] != false {
+			t.Fatal("unexpected tool error", name)
+		}
+		return res["content"].([]any)[0].(object)["text"].(string)
+	}
+
+	f.nowAt = f.nowAt.Add(petCheckInterval)
+	q, err := f.ask(f.chat.session, "Test question")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := call(answerTool, object{"request_id": q.id, "answer": "OK"})
+	if !strings.HasPrefix(reply, "Answer accepted by the "+host+". Optional separate Pet check") || f.chat.autoPet == nil {
+		t.Fatal("wrong answer receipt")
+	}
+	if call(confirmTool, object{"request_id": f.chat.autoPet.id, "result": "unavailable"}) != "Pet check received. The "+host+" will verify it separately. No message is needed." {
+		t.Fatal("wrong Pet receipt")
+	}
+	if call(recheckTool, object{}) != "Check queued on the "+host+". Wait for the subscribed conversation to confirm it. No message was sent to the watch." {
+		t.Fatal("wrong connection check receipt")
+	}
+	if !strings.HasPrefix(call(confirmTool, proof(f.requestID)), "Reply received by the "+host+". Use connection_id ") {
+		t.Fatal("wrong confirmation receipt")
+	}
+	msg := object{"connection_id": f.chat.inbox.connection, "message_id": message(1), "text": "Hello"}
+	if call(sendTool, msg) != "Accepted by the "+host+". Watch storage and display are unconfirmed." {
+		t.Fatal("wrong send receipt")
 	}
 }
 

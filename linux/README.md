@@ -32,3 +32,27 @@ cli ───────────┘                                      �
 
 Run `cd linux && python3 -m unittest discover -s tests` for host tests.
 Run `bash mac/check.sh` on macOS for the native client, helper and distribution checks.
+
+## Native helper checks
+
+On Ubuntu 24.04 x86-64 use the Go version in the modules, CMake 3.21 or later,
+a C++17 toolchain, curl, pkg-config, libfreetype-dev, libharfbuzz-dev and
+fonts-noto-color-emoji. Run `bash linux/check-helpers.sh` from the repository root.
+The native CI job runs these checks when helper sources or build inputs change.
+Go runs the existing voice, authorization, Pet, picture and offline recovery tests.
+The network helper uses the system FreeType, HarfBuzz and Noto Color Emoji packages.
+Speech uses the same pinned whisper.cpp release and multilingual model as macOS.
+
+For an optional recognition check, set `CHARM_SPEECH_TEST` to a private test
+directory containing the built `test-speech/Helpers/charm-speech`, the reference
+speech sample as `test.pcm` (mono 16 kHz signed little-endian 16-bit PCM) and a
+verified `.cache/whisper/ggml-small.bin`. With no local model, the test downloads
+it. In `mac/relay`, run `go test -tags=ts_omit_logtail -run '^TestSpeechSample$' -count=1 .`.
+Use public test material only. No hardware or account is needed for these checks.
+
+The Linux relay selects its AVX2/FMA/F16C worker at runtime when the processor
+and OS support it. The baseline worker also handles fallback. Set
+`CHARM_CHECK_AUDIO=1` when running `linux/check-helpers.sh` to exercise the
+packaged workers with 3, 10 and 30 seconds of public speech, silence and model
+reuse. This downloads the pinned model once into disposable test storage.
+The CI job enables the full audio test only for speech changes and manual runs.

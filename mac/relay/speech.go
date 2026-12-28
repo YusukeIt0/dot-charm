@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -28,16 +29,18 @@ type modelSpec struct {
 
 var small = modelSpec{modelSize, modelSHA, modelURL}
 
-func modelPaths(home string) []string {
+func commonModelPaths(home, support string, extraCaches ...string) []string {
 	cache := filepath.Join(home, ".cache")
 	repo := filepath.Join(cache, "huggingface", "hub", "models--ggerganov--whisper.cpp")
 	paths := []string{
-		filepath.Join(home, "Library", "Application Support", "Dot charm", "Models", modelName),
+		filepath.Join(support, "Dot charm", "Models", modelName),
 		filepath.Join(cache, "whisper", modelName), filepath.Join(cache, "whisper.cpp", modelName),
-		filepath.Join(home, "Library", "Caches", "whisper.cpp", modelName),
+	}
+	paths = append(paths, extraCaches...)
+	paths = append(paths,
 		filepath.Join(home, "whisper.cpp", "models", modelName),
 		filepath.Join(repo, "blobs", modelSHA),
-	}
+	)
 	if snapshots, err := os.ReadDir(filepath.Join(repo, "snapshots")); err == nil {
 		for _, snap := range snapshots {
 			if snap.IsDir() {
@@ -45,9 +48,22 @@ func modelPaths(home string) []string {
 			}
 		}
 	}
+	return paths
+}
+
+func modelPaths(home string) []string {
+	if runtime.GOOS == "linux" {
+		config, err := os.UserConfigDir()
+		if err != nil || !filepath.IsAbs(config) || !filepath.IsAbs(home) {
+			return nil
+		}
+		return commonModelPaths(home, config)
+	}
+	support := filepath.Join(home, "Library", "Application Support")
+	paths := commonModelPaths(home, support, filepath.Join(home, "Library", "Caches", "whisper.cpp", modelName))
+
 	// Only probe the exact model filename in standard per-app directories.
 	// Never walk other apps' trees or take a dependency on a particular app.
-	support := filepath.Join(home, "Library", "Application Support")
 	apps, _ := os.ReadDir(support)
 	for _, app := range apps {
 		if !app.IsDir() || app.Name() == "Dot charm" {
@@ -112,6 +128,9 @@ func (p *progress) Write(b []byte) (int, error) {
 }
 
 func (m modelSpec) prepare(ctx context.Context, paths []string, client *http.Client, report func(int)) (string, error) {
+	if len(paths) == 0 {
+		return "", speechError
+	}
 	for _, path := range paths {
 		if f := m.open(path); f != nil {
 			f.Close()

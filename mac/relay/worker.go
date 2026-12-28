@@ -6,10 +6,19 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sys/cpu"
 )
+
+// x/sys checks OS support for saving AVX registers as well as CPUID. The
+// compiler may also emit SSE4.2 and POPCNT instructions with -mavx2.
+var speechAVX2 = runtime.GOOS == "linux" && runtime.GOARCH == "amd64" &&
+	cpu.X86.HasAVX && cpu.X86.HasAVX2 && cpu.X86.HasFMA && cpu.X86.HasF16C &&
+	cpu.X86.HasSSE42 && cpu.X86.HasPOPCNT
 
 // The model is shared, but each request has its own decoder state. Only one
 // request can own the pipes, including while a cancelled worker is reaped.
@@ -28,10 +37,10 @@ func (w *speechWorker) warm() {
 	defer w.mu.Unlock()
 	// The child loads the model while the watch is idle. A failed start can be
 	// retried on the first request without delaying the rest of setup.
-	_ = w.startLocked()
+	_ = w.startLocked(speechAVX2)
 }
 
-func (w *speechWorker) startLocked() error {
+func (w *speechWorker) startLocked(avx2 bool) error {
 	if w.cmd != nil {
 		return nil
 	}
@@ -40,12 +49,23 @@ func (w *speechWorker) startLocked() error {
 		return speechError
 	}
 	defer f.Close()
-	cmd := exec.Command(w.binary)
+	if avx2 && !w.cpu {
+		if w.launchLocked(w.binary+"-avx2", f) == nil {
+			return nil
+		}
+		// A missing or unlaunchable optimized helper must not prevent speech.
+		w.cpu = true
+	}
+	return w.launchLocked(w.binary, f)
+}
+
+func (w *speechWorker) launchLocked(binary string, model *os.File) error {
+	cmd := exec.Command(binary)
 	if w.cpu {
 		cmd.Args = append(cmd.Args, "--cpu")
 	}
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
-	cmd.ExtraFiles = []*os.File{f}
+	cmd.ExtraFiles = []*os.File{model}
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return speechError
@@ -86,7 +106,7 @@ func (w *speechWorker) transcribe(ctx context.Context, pcm []byte) (string, erro
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for {
-		if ctx.Err() != nil || w.startLocked() != nil {
+		if ctx.Err() != nil || w.startLocked(speechAVX2) != nil {
 			return "", speechError
 		}
 		proc := w.cmd.Process
@@ -99,8 +119,8 @@ func (w *speechWorker) transcribe(ctx context.Context, pcm []byte) (string, erro
 		if ctx.Err() != nil || w.cpu {
 			return "", speechError
 		}
-		// The GPU helper can fail during initialization or inference. Retry only
-		// the local recognition, once. No transcript has been sent to Dot yet.
+		// Retry a failed local recognition once on the baseline CPU worker.
+		// No transcript has been sent to Dot yet.
 		w.cpu = true
 	}
 }

@@ -43,3 +43,35 @@ jobs:
       - name: Test and build public firmware
         if: steps.checks.outputs.scope != 'review'
         run: python tools/verify.py
+
+  helpers:
+    name: Linux companion helpers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Select native helper tests
+        id: native
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet HEAD^1 HEAD -- \
+            mac/relay mac/dot mac/speech mac/pack-dot.sh linux/pack-helpers.sh linux/pack-speech.sh \
+            linux/check-helpers.sh include/emoji_sequence.h include/emoji_table.h .github/workflows/checks.yml; then
+            echo 'run=true' >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet HEAD^1 HEAD -- \
+            mac/speech 'mac/relay/*speech*.go' 'mac/relay/*worker*.go' mac/relay/duration_linux_test.go linux/pack-speech.sh; then
+            echo 'audio=1' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build and test Linux helpers
+        if: steps.native.outputs.run == 'true'
+        env:
+          CHARM_CHECK_AUDIO: ${{ steps.native.outputs.audio }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libfreetype-dev libharfbuzz-dev fonts-noto-color-emoji
+          bash linux/check-helpers.sh
