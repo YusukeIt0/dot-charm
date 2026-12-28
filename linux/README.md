@@ -56,3 +56,18 @@ and OS support it. The baseline worker also handles fallback. Set
 packaged workers with 3, 10 and 30 seconds of public speech, silence and model
 reuse. This downloads the pinned model once into disposable test storage.
 The CI job enables the full audio test only for speech changes and manual runs.
+
+## StopWatch USB
+
+The Go USB helper owns serial discovery, the existing firmware checks, owner
+verification, write order and recovery. Detection only reads system device
+metadata. An explicit inspection restarts the device. A later write must match
+that inspection and still refer to the same connected device. The host clears
+its in-memory selection after a disconnect, cancel or ambiguous detection.
+Installation and updates require a ready network. Recovery can run offline.
+
+On Linux, run `python3 tools/verify.py --linux-watch` with the public firmware
+build dependencies, Go and OpenSSL. It validates an isolated Linux bundle using
+a disposable public key, performs the in-memory migration and recovery tests,
+and checks that the packaged USB tool starts. It never flashes a physical device.
+Keep the test bundle separate from any distribution build.

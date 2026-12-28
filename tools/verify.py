@@ -78,6 +78,10 @@ def verify(work, local):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--font", type=Path, help="Use a verified local copy instead of downloading")
+    parser.add_argument("--linux-watch", action="store_true",
+                        help="Test a disposable USB companion bundle with the public firmware")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="dot-charm-checks-") as folder:
         verify(Path(folder), args.font)
+        if args.linux_watch:
+            run(ROOT, "bash", "linux/check-watch.sh", Path(folder).resolve())

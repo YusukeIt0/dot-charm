@@ -42,7 +42,14 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Test and build public firmware
         if: steps.checks.outputs.scope != 'review'
-        run: python tools/verify.py
+        run: |
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet HEAD^1 HEAD -- \
+            mac/relay/cmd/watch mac/relay/internal mac/relay/go.mod mac/relay/go.sum \
+            linux/pack-watch.sh linux/check-watch.sh linux/dotcharm/host/usb.py tools/check_build.py; then
+            args+=(--linux-watch)
+          fi
+          python tools/verify.py "${args[@]}"
 
   helpers:
     name: Linux companion helpers
@@ -59,7 +66,8 @@ jobs:
         id: native
         run: |
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet HEAD^1 HEAD -- \
-            mac/relay mac/dot mac/speech mac/pack-dot.sh linux/pack-helpers.sh linux/pack-speech.sh \
+            ':(glob)mac/relay/*.go' mac/relay/internal mac/relay/go.mod mac/relay/go.sum \
+            mac/dot mac/speech mac/pack-dot.sh linux/pack-helpers.sh linux/pack-speech.sh \
             linux/check-helpers.sh include/emoji_sequence.h include/emoji_table.h .github/workflows/checks.yml; then
             echo 'run=true' >> "$GITHUB_OUTPUT"
           fi
