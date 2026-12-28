@@ -11,7 +11,7 @@ def desktop_session():
 
 
 def missing(desktop):
-    names = ["libharfbuzz0b", "libfreetype6", "fonts-noto-color-emoji"]
+    names = ["libharfbuzz0b", "libfreetype6", "libopenblas0-pthread", "fonts-noto-color-emoji"]
     if desktop:
         names.extend(("python3-gi", "gir1.2-gtk-3.0", "gir1.2-ayatanaappindicator3-0.1",
                       "librsvg2-common", "adwaita-icon-theme", "libsecret-tools", "gnome-keyring",

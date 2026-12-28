@@ -27,7 +27,9 @@ build_worker() {
   cmake --build "$build" --target charm-speech --parallel 4
   install -m 755 "$build/charm-speech" "$bundle/Helpers/$name"
 }
-build_worker charm-speech
+# Let the distribution's OpenBLAS dispatch large matrix products on CPUs
+# without the optimized worker's instruction set. Keep the same model.
+build_worker charm-speech -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=OpenBLAS
 build_worker charm-speech-avx2 -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
 {
   echo "whisper.cpp $version (https://github.com/ggml-org/whisper.cpp)"

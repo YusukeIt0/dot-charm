@@ -85,7 +85,7 @@ jobs:
         run: |
           packages=()
           if [[ "${{ steps.native.outputs.run }}" == true ]]; then
-            packages+=(libfreetype-dev libharfbuzz-dev fonts-noto-color-emoji)
+            packages+=(libfreetype-dev libharfbuzz-dev libopenblas-pthread-dev fonts-noto-color-emoji)
           fi
           if [[ "${{ steps.native.outputs.session }}" == true ]]; then
             packages+=(python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 librsvg2-common

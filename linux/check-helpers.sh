@@ -10,6 +10,9 @@ bash linux/pack-helpers.sh "$work/bundle" "$work/build"
 for name in network dot speech speech-avx2; do
   test -x "$work/bundle/Helpers/charm-$name"
 done
+# A baseline worker without its numerical backend can miss the turn deadline.
+dependencies=$(LC_ALL=C ldd "$work/bundle/Helpers/charm-speech")
+[[ "$dependencies" == *libopenblas.so.0* && "$dependencies" != *"not found"* ]]
 for file in Network Dot Speech; do
   test -s "$work/bundle/Resources/${file}Notices.txt"
 done
