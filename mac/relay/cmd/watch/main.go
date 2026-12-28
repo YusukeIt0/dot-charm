@@ -1,5 +1,4 @@
-// Command charm-watch owns a single, explicit inspection or installation.
-// The Mac sends its preferred language with the USB operation and selection token.
+// Command charm-watch owns a single USB operation.
 package main
 
 import (
@@ -24,13 +23,28 @@ var (
 	errUnsafe   = errors.New("unsupported device or firmware")
 	errMismatch = errors.New("payload differs")
 	errIO       = errors.New("USB communication failed")
-	portName    = regexp.MustCompile(`^/dev/cu\.usbmodem[A-Za-z0-9_.-]+$`)
 	address     = regexp.MustCompile(`(?i)MAC:\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})\b`)
 	bootLine    = regexp.MustCompile(`charm: ready board=30 (466x466|468x468) touch=1 prefs=1 pet=([01]) `)
 )
 
 type request struct{ Port, Action, Selection, Language string }
 type result struct{ State, Selection string }
+
+// Detection identifies a connection, never a board. Only inspection returns
+// the board selection used by transact to authorize a write or recovery.
+type usbPort struct {
+	State     string
+	Port      string `json:",omitempty"`
+	Selection string `json:",omitempty"`
+	node      os.FileInfo
+	location  string
+}
+
+func (p usbPort) matches(other usbPort) bool {
+	return p.State == "detected" && other.State == "detected" &&
+		p.Port == other.Port && p.Selection == other.Selection && os.SameFile(p.node, other.node)
+}
+
 type transport interface {
 	inspect(firmware) (string, error)
 	read(int, int) ([]byte, error)
@@ -40,18 +54,17 @@ type transport interface {
 	booted(bool) bool
 }
 type device struct {
-	port, tool, temp, id string
-	node                 os.FileInfo
+	usb            usbPort
+	tool, temp, id string
 }
 
 func (d *device) invoke(after string, args ...string) ([]byte, error) {
-	current, err := os.Lstat(d.port)
-	if err != nil || !os.SameFile(current, d.node) {
+	if !d.usb.matches(selectPort(d.usb.Port)) {
 		return nil, errIO
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	argv := []string{"--chip", "esp32s3", "--port", d.port, "--baud", "921600", "--after", after}
+	argv := []string{"--chip", "esp32s3", "--port", d.usb.Port, "--baud", "921600", "--after", after}
 	command := exec.CommandContext(ctx, d.tool, append(argv, args...)...)
 	command.Dir = d.temp
 	command.Env = []string{"PATH=/usr/bin:/bin", "NO_COLOR=1", "LC_ALL=C", "HOME=" + d.temp, "TMPDIR=" + d.temp}
@@ -203,18 +216,12 @@ func (d *device) booted(pet bool) bool {
 	deadline := time.Now().Add(28 * time.Second)
 	for time.Now().Before(deadline) {
 		time.Sleep(250 * time.Millisecond)
-		fd, e := unix.Open(d.port, unix.O_RDONLY|unix.O_NOCTTY|unix.O_NONBLOCK, 0)
+		fd, e := d.usb.openStatus()
 		if e != nil {
 			continue
 		}
 		defer unix.Close(fd)
-		t, e := unix.IoctlGetTermios(fd, unix.TIOCGETA)
-		if e != nil {
-			return false
-		}
-		t.Ispeed, t.Ospeed = 115200, 115200
-		t.Lflag &^= unix.ECHO | unix.ICANON
-		if unix.IoctlSetTermios(fd, unix.TIOCSETA, t) != nil {
+		if configureStatus(fd) != nil {
 			return false
 		}
 		var buf [1024]byte
@@ -238,12 +245,9 @@ func (d *device) booted(pet bool) bool {
 }
 
 func perform(r request, base string, paths hostpaths.Paths) (result, error) {
-	if !portName.MatchString(r.Port) {
-		return result{}, errUnsafe
-	}
-	info, e := os.Lstat(r.Port)
-	if e != nil || info.Mode()&os.ModeCharDevice == 0 {
-		return result{}, errUnsafe
+	usb := selectPort(r.Port)
+	if usb.State != "detected" {
+		return result{State: usb.State}, nil
 	}
 	f, e := loadFirmware(filepath.Join(base, "Resources", "Watch"))
 	if e != nil {
@@ -283,7 +287,7 @@ func perform(r request, base string, paths hostpaths.Paths) (result, error) {
 		return result{}, e
 	}
 	defer os.RemoveAll(temp)
-	d := &device{port: r.Port, node: info, tool: filepath.Join(base, "Helpers", "esptool"), temp: temp}
+	d := &device{usb: usb, tool: filepath.Join(base, "Helpers", "esptool"), temp: temp}
 	if e = d.check(); e != nil {
 		if d.id != "" {
 			_ = d.reboot()
@@ -449,9 +453,17 @@ func main() {
 	unix.Umask(0077)
 	var r request
 	answer := result{State: "usbRetry"}
+	if json.NewDecoder(io.LimitReader(os.Stdin, 2048)).Decode(&r) != nil {
+		_ = json.NewEncoder(os.Stdout).Encode(answer)
+		return
+	}
+	if r.Action == "detect" {
+		_ = json.NewEncoder(os.Stdout).Encode(detectUSB())
+		return
+	}
 	exe, ee := os.Executable()
 	paths, he := hostpaths.Current()
-	if ee == nil && he == nil && json.NewDecoder(io.LimitReader(os.Stdin, 2048)).Decode(&r) == nil {
+	if ee == nil && he == nil {
 		got, err := perform(r, filepath.Dir(filepath.Dir(exe)), paths)
 		if err == nil {
 			answer = got
