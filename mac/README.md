@@ -201,8 +201,43 @@ Before enabling distribution, verify on a C152 with the intended loader and rele
 
 ### Preparing a Mac distribution
 
-Use a stable, separate Sparkle signing key for this app. Set `CHARM_UPDATE_PUBLIC_KEY` to its base64 public key when running `mac/build.sh --distribution`. The private key must never enter the build, the app or Git. Preserve the bundle identifier and increment the integer build number independently of the StopWatch firmware. Keep the visible version distinct. Sign the embedded Sparkle components from the inside out, including the XPC services, Autoupdate, Updater.app and the framework before signing the host with the same Developer ID as the previous release. Keep the framework symlinks intact.
+Finder, the [Terminal installer](../install.sh) and Sparkle all use one versioned DMG in this repository. Finder installs in `/Applications`. Terminal uses `~/Applications` without administrator access. It checks both locations before installing, verifies the [GitHub asset digest](https://docs.github.com/en/rest/releases/releases), the Developer ID and Gatekeeper assessment of both the image and app, and checks the signed bundle ID, version and minimum OS.
 
-For an authorized release, notarize and staple the app. Create a disk image with **Dot charm.app** and an **Applications** shortcut. Sign, notarize and staple the image. Use one versioned GitHub Releases asset for the Mac download, the update and the Homebrew cask. Only document a command once the cask and its SHA-256 have been tested against the published image. Both install routes must open the same app and setup flow.
+#### Stage locally
 
-Use the pinned [Sparkle tools](https://sparkle-project.org/documentation/) to generate a signed appcast for that final disk image with its versioned HTTPS download URL. Supply the private key through a secure pipe to `generate_appcast --ed-key-file -`. Check that the channel contains the app's bundle identifier. Verify the signed feed and image before replacing `appcast.xml` on the dedicated `mac-updates` release. Keep the previous working image available. Check the actual upgrade from the preceding signed release and both resume and stop preferences before announcing it. Ordinary builds and tests publish nothing.
+Start from a clean copy of the reviewed commit with the [build dependencies](#development). Prepare the pinned font without `--sprite`. Set `CHARM_UPDATE_PUBLIC_KEY` to the base64 Sparkle public key and `CHARM_WATCH_PUBLIC_KEY` to the absolute path of the C152 public key. Use stable, separate keys. Keep private keys out of the checkout, build, environment variables and CI.
+
+```sh
+python3 -m pip install cryptography==51.0.1 ds_store==1.3.4 mac_alias==2.2.4
+mac/check.sh
+app=$(mac/build.sh --distribution)
+stage=$(dirname "$app")
+version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
+dmg="$stage/Dot-charm-$version.dmg"
+python3 mac/tests/release_metadata_test.py "$stage/sparkle/bin"
+python3 mac/tests/watch_assets.py "$stage/watch-build/wireless"
+```
+
+The tests use temporary keys, a disposable home for installer tests and a separate app for Sparkle replacement and relaunch. They publish nothing. Preserve the bundle identifier and signing team. Increase the visible Mac version and integer build for each Mac release. The watch build advances independently.
+
+#### Sign a release
+
+For an authorized release, sign the four `charm-*` helpers and Sparkle from the inside out with Developer ID Application, hardened runtime and a secure timestamp. Sign the Installer and Downloader XPC services (preserve Downloader entitlements), Autoupdate, Updater.app, the framework and finally the host app. Keep the framework symlinks and the esptool vendor signature intact. Verify with `codesign --verify --deep --strict "$app"`.
+
+Submit a ZIP of the app to Apple for notarization. After acceptance, staple and validate the app, then run `mac/package-dmg.sh "$app" "$dmg"`. Sign the DMG with the same Developer ID, submit it separately, staple and validate it. Check both with Gatekeeper. Do not change the DMG after this point.
+
+Pipe the base64 Ed25519 seed from the secret store to the following command on stdin. It uses the [pinned Sparkle tools](https://sparkle-project.org/documentation/publishing/) and verifies the feed and enclosure signatures, download URL, size and application metadata.
+
+```sh
+python3 mac/release_metadata.py --app "$app" --dmg "$dmg" \
+  --tools "$stage/sparkle/bin" --out "$stage/mac-updates"
+```
+
+For a watch release, [sign the watch assets](#wireless-watch-builds) from `"$stage/watch-build/wireless"`. Compare the versioned binary byte for byte with `"$app/Contents/Resources/Watch/Wireless/firmware.bin"`. Keep the stage private.
+
+#### Publish after approval
+
+1. Attach only the final `Dot-charm-<version>.dmg` to `mac-v<version>` at the reviewed commit. Mark that stable Mac release as Latest. Keep the two update channels below out of Latest. Keep prior versioned downloads available.
+2. Verify the public `releases/latest` API response, exact download URL and SHA-256 against the staged image. Test the [Finder and Terminal paths](../README.md#getting-started) in separate clean accounts and confirm the same setup screen. Repeating the command must leave an installed copy untouched.
+3. Upload the versioned watch binary on `watch-updates` before replacing `c152.v1`. Replace `appcast.xml` on `mac-updates` only after its versioned DMG is available. Download each public asset again and compare it with its staged file. Retain the previous signed manifests for recovery.
+4. Check manual and background update detection, an upgrade from the previous signed Mac release when available, and [wireless watch updates](#wireless-watch-builds) on compatible hardware. Verify settings, pairing, Pet, history and both connection preferences. Remove the first-release notice from the README once the installation paths are live.

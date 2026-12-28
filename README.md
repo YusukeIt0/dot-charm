@@ -38,11 +38,21 @@ Pictures appear right in the conversation. Tap one for a closer look.
 
 ## Getting started
 
-**Coming soon.** We’re preparing the first public version and deciding how to distribute it.
+You’ll need an Apple silicon Mac with macOS 14 or later, an [M5Stack StopWatch (C152)](https://docs.m5stack.com/en/core/StopWatch), a USB data cable and 2.4 GHz Wi-Fi. Check the [account requirements](#check-your-accounts) before you start.
 
-For the preview, you’ll need an [M5Stack StopWatch (C152)](https://docs.m5stack.com/en/core/StopWatch), a USB data cable, 2.4 GHz Wi-Fi and an Apple silicon Mac running macOS 14 or later.
+**First public release pending.** Both installation options below need the first signed DMG on [GitHub Releases](https://github.com/YusukeIt0/dot-charm/releases).
 
-Installation replaces the factory watch app. Before you start, check the account requirements under **First setup**.
+**In Finder**, open the DMG from the [latest release](https://github.com/YusukeIt0/dot-charm/releases/latest), drag **Dot charm** to **Applications**, then open it.
+
+**Or paste one command into Terminal.** The [installer](install.sh) verifies the same DMG, installs Dot charm in `~/Applications` and opens it.
+
+```sh
+curl -qfsS https://raw.githubusercontent.com/YusukeIt0/dot-charm/main/install.sh | /bin/bash
+```
+
+Continue with [first setup](#check-your-accounts). Installing the Mac app leaves the watch untouched. The USB step replaces the factory watch app.
+
+**Already installed?** The command leaves existing copies in place. Use [Settings → Update Mac app](mac/README.md#update-the-mac-app). If your preview has no update option, quit Dot charm and replace just the app in its current folder with the copy from the DMG. Your settings and watch pairing stay in place.
 
 ## User guide
 
