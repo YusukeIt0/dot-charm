@@ -2,9 +2,22 @@
 # macOS ships Bash 3.2. Parse the entire installer before doing anything on a pipe.
 dotcharm_install() (
   set -euo pipefail
-  export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
+  export PATH=/usr/bin:/bin:/usr/sbin:/sbin
   unset CDPATH
   fail() { printf 'Dot charm: %s\n' "$1" >&2; exit 1; }
+  if [[ "$(uname -s)" == Linux ]]; then
+    [[ "$(uname -m)" == x86_64 && $EUID != 0 ]] ||
+      fail "Use a regular user account on x86-64 Linux."
+    [[ -x /usr/bin/python3 ]] || fail "Install Python 3 first."
+    work=$(mktemp -d /tmp/dot-charm.XXXXXXXX)
+    trap 'rm -rf -- "$work"' EXIT
+    curl -qfsS --proto '=https' --retry 2 --connect-timeout 15 --max-time 90 \
+      --output "$work/bootstrap.py" \
+      'https://raw.githubusercontent.com/YusukeIt0/dot-charm/main/linux/bootstrap.py' </dev/null
+    /usr/bin/python3 -I -B "$work/bootstrap.py" </dev/null
+    return
+  fi
+  export LC_ALL=C
   [[ "$(uname -s)" == Darwin && "$(sysctl -n hw.optional.arm64)" == 1 ]] ||
     fail "An Apple silicon Mac is required."
   os=$(sw_vers -productVersion)

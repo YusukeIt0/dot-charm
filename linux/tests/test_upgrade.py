@@ -1,0 +1,185 @@
+"""Drive the real release switch with isolated homes and synthetic sessions."""
+from dataclasses import replace
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import Mock, patch
+
+from dotcharm.client import Client
+from dotcharm.core.session import Preferences
+from dotcharm.host.installation import Installation
+from dotcharm.host.settings import Settings
+from dotcharm.host.upgrade import Upgrade
+from dotcharm.paths import Layout
+from dotcharm.protocol import Error
+
+
+class UpgradeTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name).resolve()
+        self.layout = Layout(home / "dev", home, home / ".config")
+        self.layout.prepare()
+        self.files = Installation(self.layout)
+        self.root = self.files.root
+        self.root.mkdir(mode=0o700, parents=True)
+        self.prefs = Preferences("ja", stopped=True, paired=True, slot="a"*32, resume=True)
+        Settings(self.layout).write(self.prefs)
+        self.client = Mock()
+        self.client.request.side_effect = Error("closed")
+        self.server = self.mock("server.installed", False)
+        self.mock("packages.prepare", None)
+        self.mock("check", None)
+        self.desktop = self.enterContext(patch("dotcharm.host.installation.desktop_session", return_value=True))
+        self.enterContext(patch.dict(os.environ, {}, clear=True))
+        self.mock("subprocess.Popen", None)
+        self.enterContext(patch("builtins.print"))
+
+    def mock(self, name, result):
+        return self.enterContext(patch("dotcharm.host.upgrade." + name, return_value=result))
+
+    def stage(self, version):
+        bundle = Path(self.enterContext(TemporaryDirectory(dir=self.root))) / "bundle"
+        (bundle / "Resources").mkdir(parents=True)
+        (bundle / "Resources/version").write_text(version + "\n")
+        return self.operation(bundle)
+
+    def operation(self, bundle):
+        return Upgrade(replace(self.layout, bundle=bundle), lambda _: self.client)
+
+    def install(self, version="1.0.0"):
+        self.stage(version).install(version, version != "1.0.0")
+        return self.files.active()
+
+    def test_update_preserves_data_mode_and_disabled_login(self):
+        old = self.install()
+        path = self.layout.config / "autostart/dot-charm.desktop"
+        first = path.read_text() + "Hidden=true\n"
+        path.write_text(first)
+        self.desktop.return_value = False
+        data = self.layout.root / "Models"
+        data.mkdir()
+        (data / "model").write_bytes(b"model")
+        new = self.install("1.1.0")
+        self.assertNotEqual(new, old)
+        self.assertEqual(path.read_text(), first)
+        self.assertFalse((new / "server").exists())
+        self.client.quiesce.assert_not_called()
+        path.unlink()
+        last = self.install("1.1.1")
+        self.assertFalse(old.exists())
+        self.assertTrue(new.exists())
+        self.assertFalse(path.exists())
+        self.client.request.side_effect = None
+        self.operation(last).uninstall()
+        self.assertFalse(os.path.lexists(self.files.current))
+        self.assertFalse(any(os.path.lexists(p) for p in self.files.entries(True)))
+        self.assertEqual(Settings(self.layout).read("en"), self.prefs)
+        self.assertEqual((data / "model").read_bytes(), b"model")
+
+    def test_reinstall_respects_disabled_login_and_recovers_partial_removal(self):
+        original = self.install()
+        login = self.files.login_entry
+        login.write_text(login.read_text() + "Hidden=true\n")
+        operation = self.operation(original)
+        with patch.object(operation.files, "unlink", side_effect=PermissionError), self.assertRaises(PermissionError):
+            operation.uninstall()
+        self.assertIsNone(self.files.active())
+        new = self.install()
+        contents = login.read_text()
+        self.assertIn("Hidden=true", contents)
+        login.unlink()
+        login.write_text(contents)
+        self.operation(new).uninstall()
+        new = self.install()
+        self.assertEqual(login.read_text(), contents)
+        login.unlink()
+        self.operation(new).uninstall()
+        self.install()
+        self.assertFalse(login.exists())
+
+    def test_failed_preflight_does_not_bind_a_profile(self):
+        self.desktop.return_value = False
+        with patch("dotcharm.host.upgrade.check", side_effect=OSError), self.assertRaises(OSError):
+            self.install()
+        self.assertFalse(self.files.profile.exists())
+        self.desktop.return_value = True
+        self.install()
+        self.assertTrue(self.files.mode())
+
+    def test_bad_state_and_downgrades_cannot_stop_or_replace_the_app(self):
+        old = self.install()
+        with self.assertRaises(Error):
+            self.install("0.9.0")
+        Settings(self.layout).path.write_text('{"version":2}')
+        with self.assertRaises(Error):
+            self.install("1.1.0")
+        self.assertEqual(self.files.active(), old)
+        self.client.quiesce.assert_not_called()
+        self.assertEqual(Settings(self.layout).path.read_text(), '{"version":2}')
+
+    def test_busy_session_and_health_failure_restore_old_link(self):
+        old = self.install()
+        self.client.request.side_effect = None
+        self.client.quiesce.side_effect = Error("busy")
+        with self.assertRaisesRegex(Error, "busy"):
+            self.install("1.1.0")
+        self.assertEqual(self.files.active(), old)
+        self.client.quiesce.side_effect = None
+        self.client.request.side_effect = [dict(server=False), Error("service"), Error("closed"), dict(server=False)]
+        with self.assertRaisesRegex(Error, "service"):
+            self.install("1.1.0")
+        self.assertEqual(self.files.active(), old)
+        self.assertFalse(self.files.pending.exists())
+        self.assertEqual(Settings(self.layout).read("en"), self.prefs)
+
+    def test_interrupted_switch_is_reconciled_on_retry(self):
+        old = self.install()
+        operation = self.stage("1.1.0")
+        self.client.request.side_effect = None
+        with patch.object(operation, "_start", side_effect=KeyboardInterrupt), \
+                patch.object(operation, "_recover", side_effect=[None, KeyboardInterrupt]):
+            with self.assertRaises(KeyboardInterrupt):
+                operation.install("1.1.0", True)
+        failed = self.files.active()
+        self.assertNotEqual(failed, old)
+        self.assertTrue(self.files.pending.is_file())
+        self.client.request.side_effect = Error("closed")
+        with patch.object(Upgrade, "_start") as start:
+            self.install("1.1.0")
+            start.assert_called_once_with(old)
+        self.assertFalse(self.files.pending.exists())
+        self.assertFalse(failed.exists())
+
+    def test_stopped_unit_stays_stopped_and_active_unit_keeps_boot_preference(self):
+        self.desktop.return_value = False
+        first = self.install()
+        self.assertTrue((first / "server").exists())
+        self.server.return_value = True
+        self.install("1.1.0")
+        self.client.server.assert_not_called()
+        self.client.request.side_effect = None
+        self.client.request.return_value = dict(server=True)
+        last = self.install("1.1.1")
+        self.assertEqual([c.args[0] for c in self.client.server.call_args_list], ["stop", "start"])
+        self.operation(last).uninstall()
+        self.client.server.assert_called_with("disable")
+
+    def test_collisions_and_stale_clients(self):
+        command = self.layout.home / ".local/bin/dot-charm"
+        command.parent.mkdir()
+        command.write_text("unrelated")
+        with self.assertRaises(FileExistsError):
+            self.install()
+        self.assertEqual(command.read_text(), "unrelated")
+        command.unlink()
+        old = self.install()
+        files = Installation(replace(self.layout, bundle=old))
+        client = Client(files.layout, installation=files)
+        with files.lock(exclusive=True), self.assertRaisesRegex(Error, "busy"):
+            client.request("status")
+        self.install("1.1.0")
+        with self.assertRaisesRegex(Error, "replaced"):
+            client.request("status")
