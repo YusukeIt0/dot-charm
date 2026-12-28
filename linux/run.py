@@ -20,6 +20,8 @@ def run(args):
     if sys.platform != "linux" or os.getuid() == 0:
         raise Error("permission")
     os.umask(0o077)
+    if args[:1] in (["_install"], ["_uninstall"], ["update"], ["uninstall"]):
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
     layout = Layout.current()
     layout.prepare()
     installation = Installation(layout)

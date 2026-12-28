@@ -11,6 +11,7 @@ import platform
 import pwd
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -243,6 +244,7 @@ def activate(command):
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
     os.umask(0o077)
     try:
         sys.exit(run(sys.argv[1:]))

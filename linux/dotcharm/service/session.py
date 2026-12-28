@@ -42,6 +42,7 @@ class Session:
         if self.chat.dot != "confirmed":
             relay["offer"] = 0
         return dict(relay, dot=self.chat.dot, sync=self.chat.sync, usb=self.usb.state_for(view),
+                    build=self.layout.bundle.name if self.layout.bundle.name.startswith("build-") else "",
                     language=p.language, stopped=p.stopped, paired=p.paired, saved=bool(p.slot),
                     autoDot=p.resume and not self.keys.unavailable, server=self.keys.server,
                     error="storage" if self.keys.unavailable else self.error)

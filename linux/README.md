@@ -143,7 +143,8 @@ Any future Linux release must use `--latest=false`. Publishing is a separate ste
   If automatic detection would select the wrong mode, set `DOT_CHARM_MODE=desktop`
   or `DOT_CHARM_MODE=server` on the Bash side of the installer pipe. This also
   works after removal if there is no stored credential or server unit. Updating
-  a current installation always preserves its mode.
+  a current installation always preserves its mode. A server reinstall
+  prints the command to resume with its previous boot preference.
   Updates validate the saved settings, wait for shutdown, replace one symlink
   and check a previously running session. An interrupted switch is reconciled
   by running the installer again. A disabled session stays disabled.

@@ -30,12 +30,13 @@ class UpgradeTests(unittest.TestCase):
         self.client = Mock()
         self.client.request.side_effect = Error("closed")
         self.server = self.mock("server.installed", False)
+        self.enabled = self.mock("server.boot_enabled", False)
         self.mock("packages.prepare", None)
         self.mock("check", None)
         self.desktop = self.enterContext(patch("dotcharm.host.installation.desktop_session", return_value=True))
         self.enterContext(patch.dict(os.environ, {}, clear=True))
         self.mock("subprocess.Popen", None)
-        self.enterContext(patch("builtins.print"))
+        self.message = self.enterContext(patch("builtins.print"))
 
     def mock(self, name, result):
         return self.enterContext(patch("dotcharm.host.upgrade." + name, return_value=result))
@@ -222,9 +223,40 @@ class UpgradeTests(unittest.TestCase):
         self.client.request.side_effect = None
         self.client.request.return_value = dict(server=True)
         last = self.install("1.1.1")
-        self.assertEqual([c.args[0] for c in self.client.server.call_args_list], ["stop", "start"])
+        self.assertEqual([c.args[0] for c in self.client.server.call_args_list], ["restart"])
         self.operation(last).uninstall()
         self.client.server.assert_called_with("disable")
+
+    def test_server_reinstall_restores_the_boot_command(self):
+        self.server.return_value = True
+        os.environ["DOT_CHARM_MODE"] = "server"
+        for enabled in (True, False):
+            self.enabled.return_value = enabled
+            first = self.install()
+            self.assertTrue((first / "server").is_file())
+            self.operation(first).uninstall()
+            new = self.install()
+            action = "enable" if enabled else "start"
+            self.assertIn("server " + action, self.message.call_args.args[0])
+            self.operation(new).uninstall()
+
+    def test_lost_authorization_does_not_stop_or_switch_the_server(self):
+        self.desktop.return_value = False
+        old = self.install()
+        self.server.return_value = True
+        self.client.request.side_effect = None
+        self.client.request.return_value = dict(server=True, build=old.name)
+        self.client.server.side_effect = Error("permission")
+        with self.assertRaisesRegex(Error, "permission"):
+            self.install("1.1.0")
+        self.client.server.assert_called_once_with("restart")
+        self.client.quiesce.assert_not_called()
+        self.assertFalse(self.files.pending.exists())
+        self.assertEqual(self.files.active(), old)
+        self.client.request.return_value["usb"] = "writing"
+        with self.assertRaisesRegex(Error, "busy"):
+            self.install("1.1.0")
+        self.assertEqual(self.files.active(), old)
 
     def test_collisions_and_stale_clients(self):
         command = self.layout.home / ".local/bin/dot-charm"

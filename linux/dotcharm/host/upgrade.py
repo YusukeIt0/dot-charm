@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from uuid import uuid4
 
+from ..core.session import BUSY, UPDATING
 from ..protocol import Error
 from . import packages, server
 from .installation import Installation, write_file
@@ -34,7 +35,9 @@ def check(bundle):
 
 def running(client):
     try:
-        client.request("status", launch=False)
+        status = client.request("status", launch=False)
+        if status.get("usb") in BUSY or status.get("watchUpdate") in UPDATING:
+            raise Error("busy")
         return True
     except Error as exc:
         if str(exc) != "closed":
@@ -51,17 +54,12 @@ class Upgrade:
     def _start(self, bundle):
         client = self.client_for(bundle)
         if server.installed(self.layout):
-            client.server("start")
+            # The service manager authorizes and performs the entire restart.
+            # Losing sudo access before the handoff leaves the old service up.
+            client.server("restart")
         result = client.request("status")
         if result["server"] != (bundle / "server").is_file():
             raise Error("service")
-
-    def _stop(self, bundle):
-        client = self.client_for(bundle)
-        if server.installed(self.layout):
-            client.server("stop")
-        else:
-            client.quiesce()
 
     def _recover(self, desktop):
         files = self.files
@@ -78,12 +76,17 @@ class Upgrade:
                 (not previous.is_dir() or previous.is_symlink())):
             raise Error("settings")
         if current == candidate:
-            self._stop(candidate)
+            if not server.installed(self.layout):
+                self.client_for(candidate).quiesce()
             files.select(previous)
         if previous is None:
             files.unlink(desktop)
-        elif restart and not running(self.client_for(previous)):
-            self._start(previous)
+        elif restart:
+            client = self.client_for(previous)
+            if not running(client):
+                self._start(previous)
+            elif server.installed(self.layout) and client.request("status").get("build") == new:
+                self._start(previous)
         if candidate.exists():
             shutil.rmtree(candidate)
         files.pending.unlink()
@@ -94,6 +97,7 @@ class Upgrade:
                 or (bundle / "Resources/version").read_text() != expected + "\n"):
             raise Error("unsupported")
         with files.lock(exclusive=True):
+            fresh = not files.profile.exists()
             prior_mode = desktop = files.mode(create=True)
             self._recover(desktop)
             old = files.active()
@@ -103,13 +107,15 @@ class Upgrade:
                 raise Error("settings")
             prefs = Settings(self.layout).read("en")
             if not old:
+                if fresh and server.installed(self.layout):
+                    desktop = False
                 choice = os.environ.get("DOT_CHARM_MODE")
                 if choice is not None:
                     if choice not in ("desktop", "server"):
                         print("Choose DOT_CHARM_MODE=desktop or DOT_CHARM_MODE=server.")
                         raise Error("unsupported")
                     desktop = choice == "desktop"
-                    if desktop != prior_mode and (prefs.slot or server.installed(self.layout)):
+                    if not fresh and desktop != prior_mode and (prefs.slot or server.installed(self.layout)):
                         print("Keep the existing mode to preserve saved credentials and the server unit.")
                         raise Error("storage")
                 print("Installing Dot charm in", "desktop" if desktop else "server", "mode.", flush=True)
@@ -118,7 +124,6 @@ class Upgrade:
             packages.prepare(desktop, interactive=not update)
             files.generate(bundle, desktop)
             check(bundle)
-            fresh = not files.profile.exists()
             if fresh or desktop != prior_mode:
                 files.bind(desktop)
             try:
@@ -134,7 +139,8 @@ class Upgrade:
             if desktop:
                 print("Installed Dot charm. Open it from the applications menu.")
             elif server.installed(self.layout):
-                print("Installed Dot charm. Run ~/.local/bin/dot-charm server start to resume.")
+                action = "enable" if (files.root / "resume-at-boot").is_file() else "start"
+                print(f"Installed Dot charm. Run ~/.local/bin/dot-charm server {action} to resume.")
             else:
                 print("Installed Dot charm. Run ~/.local/bin/dot-charm setup to get started.")
             if desktop and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
@@ -154,8 +160,8 @@ class Upgrade:
             self.layout.bundle.rename(new)
             if not old:
                 files.link(desktop)
-            if restart:
-                self._stop(old)
+            if restart and not server.installed(self.layout):
+                self.client_for(old).quiesce()
             # Re-read after all earlier writes have drained.
             Settings(self.layout).read("en")
             files.select(new)
@@ -179,6 +185,11 @@ class Upgrade:
             desktop = files.mode()
             client = self.client_for(self.layout.bundle)
             if server.installed(self.layout):
+                marker = files.root / "resume-at-boot"
+                if server.boot_enabled():
+                    write_file(marker, "")
+                else:
+                    marker.unlink(missing_ok=True)
                 client.server("disable")
             else:
                 client.quiesce()
