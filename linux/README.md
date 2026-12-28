@@ -56,6 +56,8 @@ and OS support it. The baseline worker also handles fallback. Set
 packaged workers with 3, 10 and 30 seconds of public speech, silence and model
 reuse. This downloads the pinned model once into disposable test storage.
 The CI job enables the full audio test only for speech changes and manual runs.
+It checks both normal selection and fallback when the optimized executable is
+missing. Both use the same model and the application's 75-second deadline.
 
 ## StopWatch USB
 
@@ -121,6 +123,12 @@ fresh home and a private display and session bus. It runs the GTK tests and
 then exercises background launch, activation, close, stop, reopening and quit
 with the actual launcher. It does not sign in, read an existing configuration
 or establish a live connection.
+
+Changes to the Linux session also run this desktop test on an Ubuntu runner.
+The hosted server test uses a transient systemd unit, an unprivileged process
+and a generated offline credential encrypted on that runner. It checks the
+credential, language and stop setting after restarting the service. This test
+does not enable a service at boot or use an existing installation.
 
 ## Linux installation and updates
 

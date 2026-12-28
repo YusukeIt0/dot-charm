@@ -67,6 +67,9 @@ You don’t need a phone app.
 
 The Mac app guides you through each step.
 
+**Using Linux?** The [Linux guide](docs/linux.md) covers desktop and server setup.
+The first Linux package has not been published yet. The Mac download is unchanged.
+
 ### 1. Set up your Mac
 
 1. **[Download Dot charm](https://github.com/YusukeIt0/dot-charm/releases/latest)** and open the downloaded file.
