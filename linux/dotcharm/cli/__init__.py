@@ -87,7 +87,7 @@ def _run(client, argv, labels):
     elif len(argv) == 2 and argv[0] == "language" and argv[1] in LANGUAGES:
         status = client.request("language", language=argv[1])
     elif command in ("usb detect", "usb cancel"):
-        status = client.request("usb", action=argv[1])
+        status = client.request("usb", action="cancel-all" if command == "usb cancel" else "detect")
         print(catalog(client.layout, status["language"])[status["usb"]])
         return 0
     elif command in ("setup", "login", "usb", "dot save", "server save", "dot id",

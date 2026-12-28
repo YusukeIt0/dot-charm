@@ -194,6 +194,22 @@ print(json.dumps(result))
         await s.usb_completed("usbRetry")
         await self.wait("dot", "confirmed")
 
+    async def test_leaving_watch_page_preserves_another_views_confirmation(self):
+        s = self.session
+        for offer in ("install", "blank", "recover", "update"):
+            s.usb.state, s.usb.view = offer, "b"*32
+            result = await s.request("usb", action="cancel", view="a"*32)
+            self.assertEqual(result["usb"], "detected")
+            self.assertEqual((await s.request("status", view="b"*32))["usb"], offer)
+            with patch.object(s.usb.watch, "perform", return_value="restored") as write:
+                await s.request("usb", action=offer, view="b"*32)
+                await s.usb.finish()
+                self.assertEqual(write.call_args.args[0], offer)
+        for view, action in (("b", "cancel"), ("a", "cancel-all")):
+            s.usb.state, s.usb.view = "install", "b"*32
+            await s.request("usb", action=action, view=view*32)
+            self.assertIsNone(s.usb.view)
+
     async def test_two_views_cannot_confirm_each_others_inspection(self):
         s = self.session
         s.usb.state = "recover"
