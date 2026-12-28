@@ -44,6 +44,8 @@ class Relay:
     def __post_init__(self):
         if self.state != "ready":
             self.watch, self.pet, self.watchUpdate = "unknown", "", ""
+        if self.watchUpdate not in ("", "watchFailed", "watchOffline"):
+            self.offer = 0
         if self.watch != "recent":
             self.offer = 0
             if self.watchUpdate not in UPDATING | {"watchUnconfirmed", "watchOffline"}:

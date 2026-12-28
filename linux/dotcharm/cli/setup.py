@@ -157,7 +157,7 @@ def setup(client, status, labels):
         status = client.request("dot-connect")
     status = wait(client, status, "dot", ("starting",), labels, 75)
     if status["dot"] in ("plugin", "enableVoice"):
-        if status["dot"] == "plugin":
+        if status["dot"] == "plugin" and not status["autoDot"]:
             print(labels["pluginIntro"], "https://chatgpt.com/plugins", labels["dotPlugin"],
                   "To view your saved ID, run dot-charm dot id in a private terminal.", sep="\n")
         print(labels["dotRequest"], labels["dotPrompt"], sep="\n")

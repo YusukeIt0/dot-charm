@@ -39,6 +39,8 @@ class Session:
         p = self.prefs
         relay = asdict(self.relay)
         del relay["link"]
+        if self.chat.dot != "confirmed":
+            relay["offer"] = 0
         return dict(relay, dot=self.chat.dot, sync=self.chat.sync, usb=self.usb.state,
                     language=p.language, stopped=p.stopped, paired=p.paired, saved=bool(p.slot),
                     autoDot=p.resume, server=self.keys.server, error=self.error)
@@ -196,7 +198,7 @@ class Session:
                 self.chat.sync = "failed"
                 raise
         elif op == "install-watch":
-            if not self.relay.may_install(args.get("offer")):
+            if self.chat.dot != "confirmed" or not self.relay.may_install(args.get("offer")):
                 raise Error("expired")
             offer = self.relay.offer
             self.relay.offer, self.relay.watchUpdate = 0, "watchConnecting"

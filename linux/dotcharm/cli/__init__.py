@@ -119,7 +119,8 @@ def _run(client, argv, labels):
     if command == "pet":
         if not confirm(labels["syncFirst"] + "\n" + labels["syncPet"]):
             raise Error("cancel")
-        status = wait(client, client.request("refresh-pet"), "sync", ("checking",), labels, 120)
+        # The Dot helper keeps the request open for five minutes.
+        status = wait(client, client.request("refresh-pet"), "sync", ("checking",), labels, 310)
         _status(status, labels)
         return 0 if status["sync"] in ("waiting", "done", "same") else 1
     if command == "update-watch":

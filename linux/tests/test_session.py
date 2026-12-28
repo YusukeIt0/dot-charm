@@ -134,6 +134,9 @@ print(json.dumps(result))
         await s.request("language", language="ja")
         await s.request("connect")
         await self.wait("state", "ready")
+        self.assertEqual(s.status()["offer"], 0)
+        with self.assertRaisesRegex(Error, "expired"):
+            await s.request("install-watch", offer=18)
         with self.assertRaisesRegex(Error, "pairing"):
             await s.request("dot-save", pair=pair(), replacing=False)
         await s.request("usb", action="inspect", view="x"*32)
@@ -234,6 +237,10 @@ class Wireless(unittest.TestCase):
     def test_only_matching_recent_offer(self):
         for watch in ("silent", "unknown"):
             self.assertFalse(Relay("ready", watch, offer=1).may_install(1))
+        for progress in ("watchCharge", "watchBusy", "watchUnconfirmed", "watchRestarting"):
+            self.assertFalse(Relay("ready", "recent", progress, 1).may_install(1))
+        for retry in ("watchFailed", "watchOffline"):
+            self.assertTrue(Relay("ready", "recent", retry, 1).may_install(1))
         active = Relay("ready", "recent", offer=1)
         self.assertFalse(active.may_install(True))
         self.assertTrue(active.may_install(1))

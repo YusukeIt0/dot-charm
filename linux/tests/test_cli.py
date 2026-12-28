@@ -89,6 +89,12 @@ class Terminal(unittest.TestCase):
         client = self.invoke(["setup"], [status(stopped=True)], [""], code=1)
         client.request.assert_called_once_with("status")
 
+    def test_renewal_skips_plugin_creation(self):
+        self.invoke(["setup"], [status(paired=True, saved=True, autoDot=True, dot="plugin"),
+                                status(dot="confirmed")], [""])
+        self.assertNotIn("https://chatgpt.com/plugins", self.output)
+        self.assertIn("Subscribe to charm.connection_check", self.output)
+
     def test_missing_voice_consent_requires_explicit_reconnect(self):
         client = self.invoke(["setup"], [status(paired=True, saved=True, dot="enableVoice"),
                                          status(dot="keyRejected")], ["", ""], code=1)
