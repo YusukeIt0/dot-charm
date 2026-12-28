@@ -14,6 +14,13 @@
 
 constexpr size_t rate = 16000;
 
+// At 20 ms per encoder step, 512 steps cover 10.24 s. Keep ample
+// context even for speech right up to release. Zero uses the model default.
+constexpr int audioContext(size_t samples) {
+  return samples <= 4 * rate ? 512 : 0;
+}
+static_assert(audioContext(4 * rate) == 512 && audioContext(4 * rate + 1) == 0);
+
 static void wipe(void* data, size_t n) { if (n) memset_s(data, n, 0, n); }
 
 static bool decode(whisper_context* ctx, std::vector<float>& pcm, std::string* text) {
@@ -28,6 +35,7 @@ static bool decode(whisper_context* ctx, std::vector<float>& pcm, std::string* t
   opt.no_context = true;
   opt.no_timestamps = true;
   opt.print_realtime = opt.print_progress = opt.print_timestamps = opt.print_special = false;
+  opt.audio_ctx = audioContext(pcm.size());
   opt.n_threads = 4;
   opt.temperature_inc = 0;
   if (!text) opt.max_tokens = 1;
