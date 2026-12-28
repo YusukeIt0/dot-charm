@@ -94,6 +94,37 @@ func TestSpeechConnectionLifetime(t *testing.T) {
 	}
 }
 
+// Run both selection paths against a harmless peer on every test host. No
+// actual AVX instructions are needed to exercise the optimized worker path.
+func TestSpeechVariants(t *testing.T) {
+	w := testWorker(t)
+	fast := w.binary + "-avx2"
+	if err := os.Link(w.binary, fast); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.startLocked(false); err != nil || w.cmd.Path != w.binary || w.cpu {
+		t.Fatal("the baseline worker was not selected")
+	}
+	w.stop()
+	if err := w.startLocked(true); err != nil || w.cmd.Path != fast || w.cpu {
+		t.Fatal("the optimized worker was not selected")
+	}
+	// The peer fails this turn unless it receives --cpu. A failed optimized
+	// worker must never be restarted with --cpu in place of the baseline.
+	pcm := make([]byte, 6400)
+	pcm[0] = 1
+	if _, err := w.transcribe(t.Context(), pcm); err != nil || w.cmd.Path != w.binary || !w.cpu {
+		t.Fatal("failed to retry with the baseline worker")
+	}
+	w.stop()
+	if err := os.Remove(fast); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.startLocked(true); err != nil || w.cmd.Path != w.binary || !w.cpu {
+		t.Fatal("missing optimized worker prevented startup")
+	}
+}
+
 func TestSpeechRecovery(t *testing.T) {
 	w := testWorker(t)
 	pcm := make([]byte, 6400)

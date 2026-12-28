@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build one local CPU recognizer with the same pinned source as the Mac app.
+# Build both local CPU recognizers with the same pinned source as the Mac app.
 set -euo pipefail
 if [[ $# != 2 || $1 != /* || $2 != /* ]]; then
   echo "Usage: bash linux/pack-speech.sh /absolute/bundle /absolute/scratch" >&2
@@ -18,10 +18,17 @@ fi
 echo "7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445  $archive" | sha256sum -c -
 tar -xzf "$archive" -C "$stage"
 source="$stage/whisper.cpp-$version"
-cmake -S "$(dirname "$0")/../mac/speech" -B "$stage/build" -DWHISPER_DIR="$source" -DCMAKE_BUILD_TYPE=Release
-cmake --build "$stage/build" --target charm-speech --parallel 4
 mkdir -p "$bundle/Helpers" "$bundle/Resources"
-install -m 755 "$stage/build/charm-speech" "$bundle/Helpers/charm-speech"
+build_worker() {
+  local name=$1
+  shift
+  local build="$stage/$name"
+  cmake -S "$(dirname "$0")/../mac/speech" -B "$build" -DWHISPER_DIR="$source" -DCMAKE_BUILD_TYPE=Release "$@"
+  cmake --build "$build" --target charm-speech --parallel 4
+  install -m 755 "$build/charm-speech" "$bundle/Helpers/$name"
+}
+build_worker charm-speech
+build_worker charm-speech-avx2 -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON
 {
   echo "whisper.cpp $version (https://github.com/ggml-org/whisper.cpp)"
   cat "$source/LICENSE"

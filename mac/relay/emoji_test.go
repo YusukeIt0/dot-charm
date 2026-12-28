@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -77,6 +78,7 @@ func TestPairedEmoji(t *testing.T) {
 			}
 			pix := got[len(key)+1 : len(key)+1+emojiPixels]
 			color, visible, redMinusBlue := 0, 0, 0
+			dark, light := false, false
 			for i := 0; i < len(pix); i += 3 {
 				v := int(pix[i]) | int(pix[i+1])<<8
 				r, g, b := v>>11, (v>>6)&31, v&31
@@ -87,12 +89,17 @@ func TestPairedEmoji(t *testing.T) {
 				redMinusBlue += r - b
 				if pix[i+2] > 100 {
 					visible++
+					dark = dark || max(r, g, b) < 5
+					light = light || min(r, g, b) > 22
 					if max(r, g, b)-min(r, g, b) > 3 {
 						color++
 					}
 				}
 			}
-			if color == 0 || visible < 40 {
+			// Noto Color Emoji uses a neutral family silhouette. Preserve
+			// its contrast while still requiring color on all other samples.
+			family := runtime.GOOS == "linux" && s == "👨‍👩‍👧‍👦"
+			if visible < 40 || (color == 0 && !(family && dark && light)) {
 				t.Fatal("no color or too little coverage", s, color, visible)
 			}
 			if s == "❤️" && redMinusBlue <= 0 {

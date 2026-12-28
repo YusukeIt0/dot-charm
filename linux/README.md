@@ -49,3 +49,10 @@ speech sample as `test.pcm` (mono 16 kHz signed little-endian 16-bit PCM) and a
 verified `.cache/whisper/ggml-small.bin`. With no local model, the test downloads
 it. In `mac/relay`, run `go test -tags=ts_omit_logtail -run '^TestSpeechSample$' -count=1 .`.
 Use public test material only. No hardware or account is needed for these checks.
+
+The Linux relay selects its AVX2/FMA/F16C worker at runtime when the processor
+and OS support it. The baseline worker also handles fallback. Set
+`CHARM_CHECK_AUDIO=1` when running `linux/check-helpers.sh` to exercise the
+packaged workers with 3, 10 and 30 seconds of public speech, silence and model
+reuse. This downloads the pinned model once into disposable test storage.
+The CI job enables the full audio test only for speech changes and manual runs.
