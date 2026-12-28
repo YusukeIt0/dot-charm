@@ -76,7 +76,11 @@ class Server(unittest.TestCase):
         elif command == "ln":
             os.link(*args[-2:])
         elif command == "mv":
+            if self.fail == "replace" and args[-1] == self.target:
+                raise Error("service")
             os.replace(*args[-2:])
+        elif command == "test":
+            return args[1].samefile(args[-1])
         elif command == "rm":
             args[-1].unlink(missing_ok=True)
         elif command == "mkdir":
@@ -141,13 +145,28 @@ class Server(unittest.TestCase):
         old = self.target.read_bytes()
         prefs = replace(self.settings.read("en"), paired=True, resume=True)
         self.settings.write(prefs)
-        for self.fail in ("encrypt", "stale", "launch"):
+        for self.fail in ("encrypt", "replace", "stale", "launch"):
             with self.assertRaises(Error):
                 self.manage("save", PAIR, True)
             self.assertEqual(self.target.read_bytes(), old)
             self.assertEqual(self.settings.read("en"), prefs)
             self.assertTrue(self.active and self.enabled)
             self.assertEqual(list(self.store.iterdir()), [self.target])
+
+    def test_failed_enrollment_restores_prior_unit(self):
+        self.fail = "launch"
+        with self.assertRaises(Error):
+            self.manage("save", PAIR)
+        self.assertFalse(self.unit.exists() or self.target.exists() or self.enabled or self.active)
+        self.fail = ""
+        self.manage("enable")
+        self.manage("disable")
+        old = self.unit.read_bytes()
+        self.fail = "launch"
+        with self.assertRaises(Error):
+            self.manage("save", PAIR)
+        self.assertEqual(self.unit.read_bytes(), old)
+        self.assertFalse(self.target.exists() or self.enabled or self.active)
 
     def test_reject_locked_or_busy_before_change(self):
         self.manage("save", PAIR)

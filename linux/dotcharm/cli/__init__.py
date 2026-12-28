@@ -4,7 +4,7 @@ import sys
 
 from ..i18n import catalog, default_language
 from ..protocol import Error, LANGUAGES, valid_id
-from .setup import LOGIN, UPDATING, confirm, login, save, setup, terminal, usb, wait
+from .setup import LOGIN, UPDATING, confirm, login, save, setup as wizard, terminal, usb, wait
 
 HELP = """Usage: dot-charm COMMAND
 
@@ -26,9 +26,14 @@ Server configuration and key changes may require administrator approval."""
 
 
 def _error(code, labels):
+    messages = {"unsupported": "This command is unavailable in this installation.",
+                "permission": "Permission denied. Check the requested administrator approval.",
+                "settings": "Could not load the saved settings. Check the installed version."}
+    if code in messages:
+        print(messages[code], file=sys.stderr)
+        return
     key = {"credentials": "dotBadKey", "storage": "dotReadError", "service": "serviceError",
-           "pairing": "nextUSB", "confirm": "continueSetup", "expired": "watchUnconfirmed",
-           "permission": "serviceError", "settings": "serviceError"}.get(code, code)
+           "pairing": "nextUSB", "confirm": "continueSetup", "expired": "watchUnconfirmed"}.get(code, code)
     print(labels.get(key, labels["serviceError"]), file=sys.stderr)
 
 
@@ -54,14 +59,15 @@ def _status(status, labels):
         print("→ dot-charm login")
     elif stage == "stopped":
         print("→ dot-charm resume")
-    elif stage == "idle" or (stage == "ready" and status["dot"] in ("idle", "plugin", "failed", "enableVoice", "keyRejected")):
+    elif stage == "idle" or (stage == "ready" and status["dot"] in
+                             ("idle", "plugin", "failed", "enableVoice", "keyRejected")):
         print("→ dot-charm setup")
     elif status["offer"]:
         print("→ dot-charm update-watch")
 
 
 def _run(client, argv, labels):
-    if any(not part or any(c.isspace() for c in part) for part in argv):
+    if any(not part or " " in part for part in argv):
         print(HELP, file=sys.stderr)
         return 2
     command = " ".join(argv)
@@ -90,7 +96,7 @@ def _run(client, argv, labels):
         return 2
     labels.update(catalog(client.layout, status["language"]))
     if command == "setup":
-        return setup(client, status, labels)
+        return wizard(client, status, labels)
     if command == "login":
         login(client, labels)
         return 0

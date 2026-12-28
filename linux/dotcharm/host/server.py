@@ -17,7 +17,7 @@ _STORE = Path("/etc/credstore.encrypted")
 
 
 def installed(layout):
-    return (_UNITS / (credential_name(os.getuid()) + ".service")).is_file()
+    return os.path.lexists(_UNITS / (credential_name(os.getuid()) + ".service"))
 
 
 def _unit(layout, uid, credential):
@@ -68,8 +68,12 @@ def _admin(*command, data=b"", allowed=(0,)):
 
 def _write(unit, contents):
     pending = unit.with_suffix(".new")
-    _admin("install", "-m", "0644", "/dev/stdin", pending, data=contents.encode())
-    _admin("mv", "-T", pending, unit)
+    try:
+        _admin("install", "-m", "0644", "/dev/stdin", pending, data=contents.encode())
+        _admin("mv", "-T", pending, unit)
+    except (Error, KeyboardInterrupt):
+        _admin("rm", "-f", pending)
+        raise
     _admin("systemctl", "daemon-reload")
 
 
@@ -120,7 +124,9 @@ def _manage(layout, action, pair, replacing, quiesce):
     name = credential_name(uid)
     unit = _UNITS / (name + ".service")
     plain, enrolled = _unit(layout, uid, False), _unit(layout, uid, True)
-    old = unit.read_text() if installed(layout) else None
+    if installed(layout) and (unit.is_symlink() or not unit.is_file()):
+        raise Error("service")
+    old = unit.read_text() if unit.is_file() else None
     if old not in (None, plain, enrolled) or (old is None and action not in ("save", "enable")):
         raise Error("service")
     saving = action == "save"
@@ -146,15 +152,14 @@ def _manage(layout, action, pair, replacing, quiesce):
     pending, backup = target.with_suffix(".new"), target.with_suffix(".previous")
     slot = uuid4().hex
     settings = Settings(layout)
-    if saving:
-        previous = settings.read("en")
-        if replacing:
-            _verify(target, name)
+    if saving and replacing:
+        _verify(target, name)
     if not old or saving:
         quiesce()
-    changed = writing = starting = False
+    backed_up = changed = writing = starting = False
     try:
         if saving:
+            previous = settings.read("en")
             _admin("mkdir", "-p", "-m", "0700", _STORE)
             payload = json.dumps(dict(slot=slot, pair=pair)).encode()
             _admin("systemd-creds", "encrypt", "--with-key=host", "--name=" + name, "-", pending, data=payload)
@@ -162,6 +167,7 @@ def _manage(layout, action, pair, replacing, quiesce):
             _verify(pending, name)
             if replacing:
                 _admin("ln", "-T", target, backup)
+                backed_up = True
                 _admin("mv", "-T", pending, target)
             else:
                 # No replacement even if a credential survived a lost unit.
@@ -177,11 +183,13 @@ def _manage(layout, action, pair, replacing, quiesce):
         if saving and settings.read("en").slot != slot:
             raise Error("storage")
     except (Error, KeyboardInterrupt):
-        if changed:
-            if replacing:
-                _admin("mv", "-T", backup, target)
+        if backed_up:
+            if _admin("test", backup, "-ef", target, allowed=(0, 1)):
+                _admin("rm", "-f", backup)
             else:
-                _admin("rm", "-f", target)
+                _admin("mv", "-T", backup, target)
+        elif changed:
+            _admin("rm", "-f", target)
         if starting and (saving or not active):
             _admin("systemctl", "stop", service, allowed=(0, 5))
         if starting and not enabled:

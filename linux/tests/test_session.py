@@ -175,6 +175,17 @@ print(json.dumps(result))
         await self.wait("state", "ready")
         self.assertEqual(s.chat.dot, "idle")
 
+    async def test_ready_during_usb_resumes_once_when_it_finishes(self):
+        s = self.session
+        slot = self.save(pair())
+        s.commit(replace(s.prefs, network=True, slot=slot, paired=True, resume=True))
+        s.usb.state = "inspecting"
+        with patch.object(s.helpers, "current", return_value=True):
+            await s.receive("network", 1, {"state": "ready"})
+        self.assertEqual(s.chat.dot, "idle")
+        await s.usb_completed("usbRetry")
+        await self.wait("dot", "confirmed")
+
     async def test_two_views_cannot_confirm_each_others_inspection(self):
         s = self.session
         s.usb.state = "recover"

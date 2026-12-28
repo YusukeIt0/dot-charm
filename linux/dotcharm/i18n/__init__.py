@@ -30,7 +30,12 @@ def _labels(resources, language):
             key, sep, value = line.removesuffix(";").partition(" = ")
             if not sep or not line.endswith(";"):
                 raise Error("settings")
-            labels[json.loads(key)] = json.loads(value)
+            name = json.loads(key)
+            if not isinstance(name, str) or name in labels:
+                raise Error("settings")
+            labels[name] = json.loads(value)
+        if not {"resultPending", "resultUnknown", "dotPrompt"} <= labels.keys():
+            raise Error("settings")
         labels.update(json.loads(overlay.read_text(encoding="utf-8")))
         if not all(isinstance(value, str) and value for value in labels.values()):
             raise Error("settings")

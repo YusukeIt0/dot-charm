@@ -25,7 +25,7 @@ def login(client, labels):
     terminal()
     status = client.request("login")
     link = status["link"]
-    if not (link.isascii() and link.isprintable() and
+    if not (isinstance(link, str) and link.isascii() and link.isprintable() and
             (link.startswith("https://login.tailscale.com/") or
              link == "https://console.tailscale.com/admin/machines")):
         raise Error("service")
@@ -59,7 +59,7 @@ def wait(client, status, field, pending, labels, timeout=None):
 def usb(client, labels):
     terminal()
     status = client.request("usb", action="detect")
-    while status["usb"] in ("unplugged", "multiple", "usbPermission"):
+    while status["usb"] in ("unplugged", "multiple", "usbPermission", "usbRetry"):
         print(labels[status["usb"]])
         if not confirm(labels["again"]):
             raise Error("cancel")
@@ -94,6 +94,8 @@ def save(client, status, labels):
     replacing = status["saved"]
     if replacing and not confirm(labels["replaceSaved"]):
         raise Error("cancel")
+    if status["server"]:
+        print("Saving the encrypted key requires administrator approval and restarts the service.")
     print(labels["idIntro"], "https://platform.openai.com/settings/organization/tunnels",
           labels["dotIDGuide"], sep="\n")
     # Fail closed if getpass cannot turn off echo.

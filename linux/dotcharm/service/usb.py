@@ -7,9 +7,9 @@ from ..protocol import Error
 
 
 class USB:
-    def __init__(self, layout, verified):
+    def __init__(self, layout, completed):
         self.watch = Watch(layout)
-        self.verified = verified
+        self.completed = completed
         self.state = "unplugged"
         self.task = None
         self.view = None
@@ -18,13 +18,17 @@ class USB:
     def busy(self):
         return self.state in BUSY
 
+    def cancel(self):
+        self.view = None
+        self.state = self.watch.cancel()
+
     async def request(self, action, prefs, ready, view):
         if not isinstance(view, str) or len(view) != 32:
             raise Error("unsupported")
         if self.busy:
             raise Error("busy")
         if action == "cancel":
-            self.state = self.watch.cancel()
+            self.cancel()
         elif action == "detect":
             self.state = await asyncio.to_thread(self.watch.detect)
         elif action in ("inspect", "install", "blank", "update", "recover"):
@@ -40,11 +44,9 @@ class USB:
     async def _perform(self, action, language, ready):
         try:
             state = await asyncio.to_thread(self.watch.perform, action, language, ready)
-            if state in ("current", "installed"):
-                await self.verified()
-            self.state = state
         except Exception:
-            self.state = "usbRetry"
+            state = "usbRetry"
+        await self.completed(state)
 
     async def finish(self):
         if self.task:

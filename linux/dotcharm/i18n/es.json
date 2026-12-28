@@ -1,5 +1,5 @@
 {
-  "permissionHelp": "Este permiso permite que el reloj se conecte a este equipo cuando estés fuera de casa. Por sí solo, no hace públicos el equipo ni tus chats.\n\nSi compartes Tailscale con familiares o compañeros de trabajo, es posible que también puedan publicar servicios en Internet desde sus dispositivos.",
+  "permissionHelp": "Con este permiso, el reloj puede conectarse a este equipo cuando estés fuera de casa. El permiso por sí solo no hace públicos el equipo ni tus chats.\n\nSi compartes Tailscale con familiares o compañeros de trabajo, es posible que también puedan publicar servicios en Internet desde sus dispositivos.",
   "ready": "La red de este equipo está lista.",
   "about": "Este equipo transcribe tu voz y envía solo el texto a Dot. Solo puede conectarse el reloj vinculado por USB.",
   "startHelp": "Dot charm incluye Tailscale. Si es la primera vez que lo usas, crea una cuenta e inicia sesión aquí.",

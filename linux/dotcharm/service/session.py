@@ -21,7 +21,8 @@ class Session:
         self.commit(self.keys.enroll(self.prefs))
         self.relay = Relay()
         self.chat = Conversation()
-        self.usb = USB(layout, self.verified)
+        self.usb = USB(layout, self.usb_completed)
+        self.defer_resume = False
         self.helpers = Helpers(layout, self.receive)
         self.error = ""
         self.quitting = False
@@ -68,7 +69,8 @@ class Session:
         await self.helpers.stop("dot")
         await self.helpers.stop("network")
         self.relay, self.chat = Relay(), Conversation()
-        self.usb.state = self.usb.watch.cancel()
+        self.usb.cancel()
+        self.defer_resume = False
 
     async def close(self):
         self.quitting = True
@@ -76,9 +78,26 @@ class Session:
         async with self.lock:
             await self._disconnect()
 
-    async def verified(self):
+    async def usb_completed(self, state):
         async with self.lock:
-            self.commit(replace(self.prefs, paired=True))
+            self.usb.state = state
+            try:
+                if state in ("current", "installed"):
+                    self.commit(replace(self.prefs, paired=True))
+                if self.defer_resume and self.ready and not self.quitting:
+                    await self._resume()
+            except Error as exc:
+                self.error = str(exc)
+                if not self.prefs.paired:
+                    self.usb.cancel()
+            finally:
+                self.defer_resume = False
+
+    async def _resume(self):
+        if self.chat.dot == "confirmed":
+            self.commit(replace(self.prefs, resume=True))
+        elif self.prefs.resume and self.chat.dot != "keyRejected":
+            await self._dot()
 
     async def _dot(self):
         if not self.ready:
@@ -105,11 +124,11 @@ class Session:
                     was_ready = self.ready
                     self.relay = Relay(**event) if event else Relay("unavailable")
                     # Relay changes never interrupt a live Dot transport.
-                    if self.ready and not was_ready and not self.usb.busy:
-                        if self.chat.dot == "confirmed":
-                            self.commit(replace(self.prefs, resume=True))
-                        elif self.prefs.resume and self.chat.dot != "keyRejected":
-                            await self._dot()
+                    if self.ready and not was_ready:
+                        if self.usb.busy:
+                            self.defer_resume = True
+                        else:
+                            await self._resume()
                 else:
                     self.chat.receive(event)
                     if self.chat.dot in ("failed", "keyRejected"):
