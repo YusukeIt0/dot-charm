@@ -5,10 +5,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"runtime"
 	"sync"
 )
 
 const confirmTool = "confirm_charm_connection"
+
+func mcpHost() string {
+	if runtime.GOOS == "linux" {
+		return "Linux computer"
+	}
+	return "Mac"
+}
 
 func schema(fields object, required ...string) object {
 	s := object{"type": "object", "properties": fields, "additionalProperties": false}
@@ -89,7 +97,7 @@ func (b *bridge) dispatch(req request, callbacks *sync.WaitGroup) (object, int) 
 		}
 		if call.Name == recheckTool {
 			failed := b.requestDestination(call.Arguments, callbacks) != nil
-			msg := "Check queued on the Mac. Wait for the subscribed conversation to confirm it. No message was sent to the watch."
+			msg := "Check queued on the " + mcpHost() + ". Wait for the subscribed conversation to confirm it. No message was sent to the watch."
 			if failed {
 				msg = "Check unavailable or already requested. Do not repeat, change the destination or send an unconfirmed message."
 			}
@@ -98,7 +106,7 @@ func (b *bridge) dispatch(req request, callbacks *sync.WaitGroup) (object, int) 
 		if call.Name == sendTool {
 			m, ok := decodeMessage(call.Arguments)
 			failed := !ok || b.send(m) != nil
-			msg := "Accepted by the Mac. Watch storage and display are unconfirmed."
+			msg := "Accepted by the " + mcpHost() + ". Watch storage and display are unconfirmed."
 			if failed {
 				msg = "Message rejected. Check the active connection, request, watch and message ID. Do not change the destination or retry as a new message."
 			}
@@ -114,7 +122,7 @@ func (b *bridge) dispatch(req request, callbacks *sync.WaitGroup) (object, int) 
 				check, err = b.respond(a)
 			}
 			failed := err != nil
-			msg := "Answer accepted by the Mac."
+			msg := "Answer accepted by the " + mcpHost() + "."
 			if !failed && check != "" {
 				msg += " Optional separate Pet check without message, include_pet=true, request_id " + check + ". If already authorized and free, use confirm_charm_connection once to privately sync this Dot’s verified current Pet. Use unavailable if unsure. Skip if busy or approval is needed. Do not interrupt work or send a message."
 			}
@@ -137,11 +145,12 @@ func (b *bridge) dispatch(req request, callbacks *sync.WaitGroup) (object, int) 
 			if !handled && err == nil {
 				connection, err = b.confirm(r)
 			} else if handled && err == nil {
-				return object{"isError": false, "content": []object{{"type": "text", "text": "Pet check received. The Mac will verify it separately. No message is needed."}}}, 0
+				msg := "Pet check received. The " + mcpHost() + " will verify it separately. No message is needed."
+				return object{"isError": false, "content": []object{{"type": "text", "text": msg}}}, 0
 			}
 		}
 		failed := err != nil
-		msg := "Reply received by the Mac."
+		msg := "Reply received by the " + mcpHost() + "."
 		if !failed && connection != "" {
 			msg += " Use connection_id " + connection + " only for independent messages authorized for this watch via send_message_to_charm."
 		}

@@ -1,4 +1,4 @@
-// Command charm-dot owns one private tunnel while the Mac app is running.
+// Command charm-dot owns one private tunnel while the host app is running.
 // A closed input pipe ends the session, even if the parent crashes.
 package main
 

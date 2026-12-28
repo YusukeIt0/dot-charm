@@ -56,7 +56,7 @@ type state struct {
 
 func randomID() string { return rand.Text() + rand.Text() }
 
-// Keep one atomic, owner-only record per Mac user and private tunnel.
+// Keep one atomic, owner-only record per local user and private tunnel.
 func (b *bridge) update(change func(*state) error) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()

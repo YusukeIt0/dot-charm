@@ -21,7 +21,14 @@ constexpr int audioContext(size_t samples) {
 }
 static_assert(audioContext(4 * rate) == 512 && audioContext(4 * rate + 1) == 0);
 
-static void wipe(void* data, size_t n) { if (n) memset_s(data, n, 0, n); }
+static void wipe(void* data, size_t n) {
+  if (!n) return;
+#ifdef __linux__
+  explicit_bzero(data, n);
+#else
+  memset_s(data, n, 0, n);
+#endif
+}
 
 static bool decode(whisper_context* ctx, std::vector<float>& pcm, std::string* text) {
   auto* state = whisper_init_state(ctx);
@@ -72,7 +79,7 @@ static bool transcribe(whisper_context* ctx, const std::vector<int16_t>& input, 
 static int serve(whisper_context* ctx) {
   setvbuf(stdin, nullptr, _IONBF, 0);
   setvbuf(stdout, nullptr, _IONBF, 0);
-  // Private pipes on the same Mac. Both ends use little-endian byte counts.
+  // Private pipes on the same host. Both ends use little-endian byte counts.
   for (;;) {
     uint32_t length = 0;
     size_t bytes = fread(&length, 1, sizeof(length), stdin);
@@ -100,7 +107,11 @@ int main(int argc, char** argv) {
   if (model == MAP_FAILED) return 2;
   whisper_log_set([](enum ggml_log_level, const char*, void*){}, nullptr);
   auto params = whisper_context_default_params();
+#ifdef __APPLE__
   params.use_gpu = argc == 1;
+#else
+  params.use_gpu = false;
+#endif
   auto* ctx = whisper_init_from_buffer_with_params_no_state(model, st.st_size, params);
   munmap(model, st.st_size);
   if (!ctx) return 2;

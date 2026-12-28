@@ -1,4 +1,4 @@
-//go:build darwin && cgo
+//go:build (darwin || linux) && cgo
 
 package main
 
@@ -40,6 +40,20 @@ func TestPairedEmoji(t *testing.T) {
 	rendering.Store(true)
 	request("POST", valid, true, 429)
 	rendering.Store(false)
+	// Unsupported glyphs must never repeat pixels from a previous tile.
+	func() {
+		original := drawEmoji
+		defer func() { drawEmoji = original }()
+		drawEmoji = func(key, out []byte) bool {
+			return bytes.Equal(key, valid[1:]) && original(key, out)
+		}
+		missing := encode("🐰")
+		got := request("POST", append(valid, missing...), true, 200)
+		offset := len(valid) + 1 + emojiPixels
+		if len(got) != offset+len(missing)+1 || !bytes.Equal(got[offset:], append(missing, 0)) {
+			t.Fatal("expected a single zero flag for the unsupported glyph")
+		}
+	}()
 	sample := []string{"😊", "🐰", "👍", "☀️", "❤️", "🎉", "🍣", "🥺", "🇯🇵", "👍🏽", "👩‍💻", "👨‍👩‍👧‍👦", "1️⃣"}
 	var tooMany []byte
 	for _, v := range sample[:9] {
@@ -62,10 +76,15 @@ func TestPairedEmoji(t *testing.T) {
 				t.Fatal("unexpected render", s)
 			}
 			pix := got[len(key)+1 : len(key)+1+emojiPixels]
-			color, visible := 0, 0
+			color, visible, redMinusBlue := 0, 0, 0
 			for i := 0; i < len(pix); i += 3 {
 				v := int(pix[i]) | int(pix[i+1])<<8
 				r, g, b := v>>11, (v>>6)&31, v&31
+				a := int(pix[i+2])
+				if max(r, b) > a>>3 || (v>>5)&63 > a>>2 {
+					t.Fatal("RGB565 is not premultiplied", s)
+				}
+				redMinusBlue += r - b
 				if pix[i+2] > 100 {
 					visible++
 					if max(r, g, b)-min(r, g, b) > 3 {
@@ -75,6 +94,9 @@ func TestPairedEmoji(t *testing.T) {
 			}
 			if color == 0 || visible < 40 {
 				t.Fatal("no color or too little coverage", s, color, visible)
+			}
+			if s == "❤️" && redMinusBlue <= 0 {
+				t.Fatal("expected a red heart")
 			}
 			got = got[len(key)+1+emojiPixels:]
 		}
