@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import subprocess
 
+GUIDE_FILES = frozenset({b"README.md", b"docs/linux.md", b"linux/README.md"})
+
 REVIEW_FILES = frozenset({
     b".github/workflows/review-request.yml", b".github/workflows/review.yml",
     b"tools/review.py", b"tests/test_review.py",
@@ -27,26 +29,12 @@ def git(*args):
     return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL, timeout=15)
 
 
-def review_docs(before, after):
-    """Only the body of the existing Independent review section may differ."""
-    title = b"### Independent review\n"
-    def outside(data):
-        if data.count(title) != 1:
-            return None
-        prefix, body = data.split(title)
-        end = re.search(rb"(?m)^#{1,6}[ \t]", body)
-        if not prefix.endswith(b"\n") or not end or not body[end.start():].startswith(b"## Build for a watch\n"):
-            return None
-        return prefix, body[end.start():]
-    old = outside(before)
-    return old is not None and old == outside(after)
-
-
 def pull_request_scope(event, sha):
     pr = event["pull_request"]
     base, head = pr["base"]["sha"], pr["head"]["sha"]
     count = pr["changed_files"]
-    if type(count) is not int or not 1 <= count <= max(len(REVIEW_FILES) + 1, len(PRESENTATION_FILES)):
+    max_files = max(len(GUIDE_FILES), len(REVIEW_FILES), len(PRESENTATION_FILES))
+    if type(count) is not int or not 1 <= count <= max_files:
         return "full"
     if not all(isinstance(s, str) and re.fullmatch("[0-9a-f]{40}", s) for s in (sha, base, head)):
         return "full"
@@ -66,10 +54,9 @@ def pull_request_scope(event, sha):
         names.add(name)
     if names <= PRESENTATION_FILES:
         return "presentation"
-    other = names - REVIEW_FILES
-    if not other:
-        return "review"
-    if other == {b"README.md"} and review_docs(git("show", base + ":README.md"), git("show", sha + ":README.md")):
+    if names <= GUIDE_FILES:
+        return "guides"
+    if names <= REVIEW_FILES:
         return "review"
     return "full"
 

@@ -1,4 +1,5 @@
 """Verify that only isolated known edits can narrow the required job."""
+from itertools import combinations
 import json
 from pathlib import Path
 import subprocess
@@ -18,8 +19,6 @@ class CheckSelection(unittest.TestCase):
         self.env = dict(GITHUB_EVENT_NAME="pull_request", GITHUB_EVENT_PATH=str(self.path),
                         GITHUB_SHA=self.merge)
         self.parents = f"{self.merge} {self.base} {self.head}\n".encode()
-        self.before = b"Intro\n### Independent review\nOne\n## Build for a watch\nEnd"
-        self.after = self.before.replace(b"One", b"Two")
         self.event()
         self.changed = self.raw(b"tools/review.py")
 
@@ -32,12 +31,12 @@ class CheckSelection(unittest.TestCase):
         return b":100644 100644 1234567 abcdef0 M\x00" + name + b"\x00"
 
     def choice(self):
-        with patch.object(scope, "git", side_effect=[self.parents, self.changed, self.before, self.after]):
+        with patch.object(scope, "git", side_effect=[self.parents, self.changed]):
             return scope.select(self.env)
 
     def test_review_only(self):
         paths = [b"tools/review.py", b"tests/test_review.py", b".github/workflows/review.yml",
-                 b".github/workflows/review-request.yml", b"README.md"]
+                 b".github/workflows/review-request.yml"]
         for name in paths:
             self.changed = self.raw(name)
             self.assertEqual(self.choice(), "review")
@@ -69,8 +68,14 @@ class CheckSelection(unittest.TestCase):
             self.changed = self.raw(b"linux/dotcharm/i18n/en.json") + self.raw(path)
             self.assertEqual(self.choice(), "full", path)
 
-    def test_linux_unverified_changes(self):
-        raw = self.raw(b"linux/dotcharm/desktop/setup.py")
+    def test_unverified_changes(self):
+        for path in (b"linux/dotcharm/desktop/setup.py", b"docs/linux.md"):
+            with self.subTest(path=path):
+                self.check_unverified_changes(path)
+
+    def check_unverified_changes(self, path):
+        self.event()
+        raw = self.raw(path)
         for edit in (raw.replace(b" M", b" R100"), raw.replace(b" M", b" A"),
                      raw.replace(b" M", b" D"), raw.replace(b"100644 ", b"100755 ", 1),
                      raw.replace(b"100644", b"120000"), raw[:-1]):
@@ -85,8 +90,8 @@ class CheckSelection(unittest.TestCase):
         self.changed = raw
         with patch.object(scope, "git", side_effect=[self.parents, subprocess.TimeoutExpired("git", 15)]):
             self.assertEqual(scope.select(self.env), "full")
-        self.env["GITHUB_EVENT_NAME"] = "workflow_dispatch"
-        self.assertEqual(self.choice(), "full")
+        with patch.dict(self.env, GITHUB_EVENT_NAME="workflow_dispatch"):
+            self.assertEqual(self.choice(), "full")
 
     def test_mixed_or_unrecognized(self):
         for name in [b"src/main.cpp", b"include/voice.h", b"requirements.txt", b"platformio.ini",
@@ -99,12 +104,28 @@ class CheckSelection(unittest.TestCase):
             self.changed += self.raw(b"tools/review.py")
             self.assertEqual(self.choice(), "full")
 
-    def test_documentation_boundary(self):
-        self.changed = self.raw(b"README.md")
-        for edit in [self.after + b"more", self.after[1:], b"", self.after.replace(b"Two", b"### More"),
-                     self.after.replace(b"Two", b"### Independent review\n")]:
-            with patch.object(self, "after", edit):
-                self.assertEqual(self.choice(), "full")
+    def test_guide_edits(self):
+        guides = (b"README.md", b"docs/linux.md", b"linux/README.md")
+        for count in range(1, len(guides) + 1):
+            self.event(count)
+            for paths in combinations(guides, count):
+                self.changed = b"".join(map(self.raw, paths))
+                self.assertEqual(self.choice(), "guides", paths)
+
+    def test_guide_boundaries(self):
+        for path in (b"docs/guide.md", b"docs/development.md", b"mac/README.md", b"docs/linux.md\n",
+                     b"assets/readme/icon.svg", b"install.sh", b"src/main.cpp", b"tools/review.py",
+                     b".github/workflows/checks.yml", b"linux/dotcharm/desktop/app.py"):
+            self.event(2)
+            self.changed = self.raw(b"README.md") + self.raw(path)
+            self.assertEqual(self.choice(), "full", path)
+        self.event(2)
+        self.changed = (self.raw(b"README.md").replace(b" M", b" D") +
+                        self.raw(b"docs/linux.md").replace(b" M", b" A"))
+        self.assertEqual(self.choice(), "full")
+        self.event(3)
+        self.changed = self.raw(b"README.md") + self.raw(b"docs/linux.md")
+        self.assertEqual(self.choice(), "full")
 
     def test_missing_or_ambiguous_diff(self):
         for count in [0, 2, True, None, "1"]:
