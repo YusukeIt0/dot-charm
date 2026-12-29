@@ -26,6 +26,17 @@ class Languages(unittest.TestCase):
                 os.environ[key] = code
                 self.assertEqual(default_language(), code)
 
+    def test_linux_overrides_are_complete_before_shared_labels_are_merged(self):
+        # A missing override can still yield a complete catalog with Mac wording.
+        folder = Path(__file__).resolve().parents[1] / "dotcharm/i18n"
+        expected = json.loads((folder / "en.json").read_text(encoding="utf-8"))
+        for language in LANGUAGES:
+            with self.subTest(language=language):
+                overlay = json.loads((folder / f"{language}.json").read_text(encoding="utf-8"))
+                self.assertEqual(overlay.keys(), expected.keys())
+                for key in ("macApp", "macUpdate"):
+                    self.assertIn("Linux", overlay[key])
+
     def test_all_nine_catalogs_share_the_original_prompts(self):
         root = Path(__file__).resolve().parents[1]
         layout = Layout(root, root, root)
