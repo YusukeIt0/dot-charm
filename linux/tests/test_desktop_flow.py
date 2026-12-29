@@ -81,6 +81,7 @@ class Polling(unittest.TestCase):
         self.addCleanup(patches.stop)
         root = Path(__file__).resolve().parents[1]
         self.client = Mock(layout=Layout(root, root, root))
+        self.client.can_manage.return_value = False
         self.client.request.return_value = snapshot(autoDot=True, dot="confirmed",
                                                     sync="confirm", language="en")
         self.ui = controller.Controller(Mock(), self.client)
