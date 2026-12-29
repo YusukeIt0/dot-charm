@@ -9,6 +9,7 @@ from ..protocol import Error
 from . import dashboard, flow, setup
 from .dot import DotForm
 from .tray import Tray
+from .updates import UpdateChecks
 from .window import Window
 from .widgets import button, column, label
 
@@ -18,6 +19,9 @@ class Controller:
         self.app, self.client = app, client
         self.can_manage = client.can_manage()
         self.relaunch_background = None
+        self.updates = UpdateChecks(GLib, client.check_update, self._checked_update)
+        self.checking_update = False
+        self.update_offer = None
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.window = Window(app, self)
         self.tray = Tray(self)
@@ -33,6 +37,8 @@ class Controller:
 
     def start(self, silent):
         self.window.replace(label(self.t["checking"]), True)
+        if self.can_manage:
+            self.updates.check()
         if not silent:
             self.show()
         self.call("status")
@@ -154,6 +160,8 @@ class Controller:
         self._navigate(page)
 
     def _navigate(self, page):
+        if page != "settings":
+            self.checking_update = False
         if self.page == "dot" and page != "dot":
             self.dot.reset()
         if page != "watch":
@@ -177,9 +185,28 @@ class Controller:
             self.call("usb", action="cancel", then=lambda _: self.go("watch"))
 
     def update(self):
-        if self._available("settings"):
-            self.confirm(self.t["macConfirm"] + "\n\n" + self.t["macKeep"],
-                         self.t["macRestart"], lambda: self._maintain("update"))
+        if self._available("settings") and not self.checking_update:
+            self.checking_update = True
+            self.updates.check()
+            self.redraw()
+
+    def _checked_update(self, offer, failed):
+        manual = self.checking_update
+        self.checking_update = False
+        changed = not failed and self.update_offer != offer
+        if changed:
+            self.update_offer = offer
+        if (manual or (changed and not self.pending)) and self.page in ("home", "settings"):
+            self.redraw()
+        if manual and self._available("settings"):
+            if offer:
+                recovery = self.version == offer[0]
+                prompt = self.t["resumeUpdate" if recovery else "macConfirm"]
+                versions = self.version if recovery else f"{self.version} → {offer[0]}"
+                self.confirm("\n\n".join((prompt, versions, self.t["macKeep"])),
+                             self.t["macRestart"], lambda: self._maintain("update", offer))
+            else:
+                self.window.message(self.t["macFailed" if failed else "macCurrent"])
 
     def uninstall(self):
         self._maintain("uninstall")
@@ -188,15 +215,18 @@ class Controller:
         return (self.can_manage and self.page == page and not self.closed
                 and not self.pending and not flow.busy(self.s))
 
-    def _maintain(self, action):
+    def _maintain(self, action, offer=None):
         # A poll can change the page or start showing a busy watch during confirmation.
         if not self._available("settings" if action == "update" else "uninstall"):
+            return
+        if action == "update" and (not offer or self.update_offer != offer):
+            self.error("confirm")
             return
         self.pending = True
         self.window.container.set_sensitive(False)
         progress = "macInstalling" if action == "update" else "uninstall"
         self.window.replace(label(self.t[progress], "heading"), True)
-        task = self.worker.submit(self.client.maintain, action)
+        task = self.worker.submit(self.client.maintain, action, offer)
         task.add_done_callback(lambda future: GLib.idle_add(self._maintained, future, action))
 
     def _maintained(self, task, action):
@@ -221,8 +251,10 @@ class Controller:
                 message = "macCurrent"
         self.pending = False
         self.window.container.set_sensitive(True)
+        if message in ("macCurrent", "confirm"):
+            self.update_offer = None
         self.redraw()
-        if message != "macCurrent":
+        if message not in ("macCurrent", "confirm"):
             # A failed swap may already have stopped the old service.
             self.call("status")
         self.window.message(self._message(message))
@@ -263,6 +295,7 @@ class Controller:
         self.closed = True
         if self.timer:
             GLib.source_remove(self.timer)
+        self.updates.close()
         self.worker.shutdown(wait=False, cancel_futures=True)
         self.dot.reset()
         self.tray.close()

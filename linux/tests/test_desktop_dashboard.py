@@ -32,6 +32,7 @@ class Dashboard(unittest.TestCase):
                       saved=True, watch="recent", offer=0, watchUpdate="", sync="confirm", usb="unplugged")
         self.ui = SimpleNamespace(client=SimpleNamespace(layout=layout), version="1.2.3",
                                   s=self.s, t=catalog(layout, "en"), can_manage=False,
+                                  checking_update=False, update_offer=None,
                                   go=Mock(), call=Mock(), confirm=Mock(), error=Mock(), quit=Mock(),
                                   main_page=Mock(return_value="home"), watch_setup=Mock(),
                                   dot=Mock(), update=Mock(), uninstall=Mock())
@@ -116,6 +117,37 @@ class Dashboard(unittest.TestCase):
         self.render("uninstall")
         self.click("uninstall")
         self.ui.uninstall.assert_called_once_with()
+
+    def test_app_update_notice_and_manual_check_in_each_language(self):
+        self.ui.can_manage = True
+        self.render("home")
+        self.assertNotIn(self.ui.t["macAvailable"], self.buttons)
+        self.ui.update_offer = ("1.2.4", "a" * 64)
+        for code in LANGUAGES:
+            self.ui.t = catalog(self.ui.client.layout, code)
+            self.render("home")
+            self.click("macAvailable")
+            self.ui.go.assert_called_with("settings")
+            self.render("settings")
+            self.assertIn(self.ui.t["macAvailable"], self.labels)
+            self.click("macUpdate")
+        self.assertEqual(self.ui.update.call_count, len(LANGUAGES))
+        self.ui.checking_update = True
+        self.render("settings")
+        self.assertFalse(self.buttons[self.ui.t["checking"]].get_sensitive())
+
+    def test_recovery_does_not_advertise_a_new_version(self):
+        self.ui.can_manage = True
+        self.ui.update_offer = (self.ui.version, "a" * 64)
+        for code in LANGUAGES:
+            self.ui.t = catalog(self.ui.client.layout, code)
+            self.render("home")
+            self.assertNotIn(self.ui.t["macAvailable"], self.buttons)
+            self.click("resumeUpdate")
+            self.ui.go.assert_called_with("settings")
+            self.render("settings")
+            self.assertIn(self.ui.t["resumeUpdate"], self.labels)
+        self.ui.update.assert_not_called()
 
     def test_return_to_setup_or_resume(self):
         self.render("welcome")

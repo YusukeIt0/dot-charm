@@ -16,6 +16,7 @@
   "keyIntro": "OpenAIでAPIキーを作ります。このPCのキーリングに保存します。",
   "macUpdate": "Linux版を更新",
   "macConfirm": "Linux版を更新しますか？",
+  "resumeUpdate": "中断した更新を再開",
   "macInstalling": "Linux版を更新中…",
   "macIncompatible": "このPCではこのバージョンを使えません。",
   "usbPermission": "USB機器へのアクセス許可が必要です。",

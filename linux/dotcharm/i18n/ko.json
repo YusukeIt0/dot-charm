@@ -16,6 +16,7 @@
   "keyIntro": "OpenAI에서 API 키를 만드세요. 이 PC의 키 모음에 저장됩니다.",
   "macUpdate": "Linux 앱 업데이트",
   "macConfirm": "Linux 앱을 업데이트할까요?",
+  "resumeUpdate": "중단된 업데이트 재개",
   "macInstalling": "Linux 앱 업데이트 중…",
   "macIncompatible": "이 PC에서는 이 버전을 실행할 수 없습니다.",
   "usbPermission": "USB 기기에 대한 접근 권한이 필요합니다.",

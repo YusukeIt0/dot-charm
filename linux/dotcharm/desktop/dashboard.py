@@ -73,6 +73,10 @@ def _watch(ui, connected):
     return line
 
 
+def _update_notice(ui):
+    return ui.t["resumeUpdate" if ui.update_offer[0] == ui.version else "macAvailable"]
+
+
 def _home(ui):
     s, t = ui.s, ui.t
     if s["state"] == "offline":
@@ -81,7 +85,10 @@ def _home(ui):
     connected = s["state"] == "ready" and s["dot"] == "confirmed"
     checking = s["state"] in ("checking", "preparing") or s["dot"] in ("starting", "waiting")
     status = "connected" if connected else "checking" if checking else "notConnected"
-    app = row(icon("computer-symbolic"), label(t["macApp"]), spacer(), label(ui.version, "muted"))
+    value = label(ui.version, "muted")
+    if ui.can_manage and ui.update_offer:
+        value = button(_update_notice(ui), lambda: ui.go("settings"), "link", sensitive=not busy(s))
+    app = row(icon("computer-symbolic"), label(t["macApp"]), spacer(), value)
     return column(_header(ui, status), card(app, Gtk.Separator(), _watch(ui, connected), gap=16))
 
 
@@ -112,8 +119,8 @@ def _sync(ui):
 def _settings(ui):
     s, t = ui.s, ui.t
 
-    def item(image, key, action, style="link"):
-        control = button(t[key], action, style, sensitive=not busy(s))
+    def item(image, key, action, style="link", sensitive=True):
+        control = button(t[key], action, style, sensitive=sensitive and not busy(s))
         control.get_child().set_justify(Gtk.Justification.LEFT)
         return row(icon(image), control)
 
@@ -127,7 +134,12 @@ def _settings(ui):
                  label(t["settings"], "heading"), spacer())
     actions = []
     if ui.can_manage:
-        actions.append(item("software-update-available-symbolic", "macUpdate", ui.update))
+        checking = ui.checking_update
+        update = item("software-update-available-symbolic", "checking" if checking else "macUpdate",
+                      ui.update, sensitive=not checking)
+        if ui.update_offer and not checking:
+            update = row(update, spacer(), label(_update_notice(ui), "muted", 19))
+        actions.append(update)
     if s["dot"] == "confirmed":
         actions.append(item("view-refresh-symbolic", "syncPet", pet))
     actions.append(item("alarm-symbolic", "watchSettings", ui.watch_setup))

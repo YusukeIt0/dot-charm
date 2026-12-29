@@ -27,10 +27,15 @@ class Client:
             return nullcontext()
         return self.installation.lock(exclusive=False)
 
-    def maintain(self, action):
+    def check_update(self):
         if not self.can_manage():
             raise Error("unsupported")
-        return self.installation.maintain(action)
+        return self.installation.check_update()
+
+    def maintain(self, action, offer=None):
+        if not self.can_manage():
+            raise Error("unsupported")
+        return self.installation.maintain(action, offer)
 
     def relaunch(self, background):
         self.installation.relaunch(background)

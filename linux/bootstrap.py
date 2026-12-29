@@ -213,6 +213,10 @@ def unpack(archive, bundle, version):
 
 
 def run(args):
+    # Desktop consent is tied to the exact release shown in its dialog.
+    expected = None
+    if len(args) == 3 and args[0] == "update":
+        expected, args = args[1:], ["update"]
     if args not in ([], ["update"]):
         raise Error("Usage: bootstrap.py [update]")
     check_host()
@@ -222,6 +226,8 @@ def run(args):
     if args and not current and not pending:
         raise Error("Install Dot charm before requesting an update.")
     version, url, digest = latest()
+    if expected is not None and expected != [version, digest]:
+        return 4
     if current and number(current) > number(version):
         raise Error("A newer version of Dot charm is installed. Refusing to downgrade.")
     if current == version and not pending:

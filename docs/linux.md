@@ -68,7 +68,9 @@ After quitting on a server, run `dot-charm server start`. Automatic reconnection
 
 ## Updates and removal
 
-- **Linux app** — Choose **Settings → Update Linux app** or run `dot-charm update` from the same account, home and configuration directory. Updates keep your settings and respect a stopped connection. If interrupted or a required package is missing, rerun the installer.
+- **Linux app** — Choose **Settings → Update Linux app** to check manually. After preview 0.1.0, the desktop also checks GitHub Releases at startup and every 24 hours. If a check fails, it retries after 5 minutes and gradually waits longer between attempts, up to 6 hours. The home screen keeps any previous **Update available** notice until the next successful check.
+  Review the current and new stable versions, then choose **Update and restart** to install. If the release changes, check again. If the latest version was selected before an interruption, choose **Resume interrupted update** and confirm in Settings.
+  From a terminal, run `dot-charm update` from the same account, home and configuration directory. Updates keep your settings and respect a stopped connection. If the first installation was interrupted, the app won't start or a required package is missing, rerun the installer.
 - **Watch** — When offered, choose **Update** next to StopWatch or run `dot-charm update-watch` and confirm. For USB, use **Settings → Set up or restore StopWatch** or `dot-charm usb`.
 - **Remove the app** — Choose **Settings → Uninstall** or run `dot-charm uninstall` and confirm. This stops the connection and disables the Dot charm service on a server. Settings, credentials, pairing, recovery copies and watch data remain. To retire the installation, revoke the key and remove the ChatGPT plugin and Tailscale device separately. To resume after reinstalling on a server, follow the printed command.
 
