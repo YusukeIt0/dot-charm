@@ -19,6 +19,7 @@ class Controller:
         self.app, self.client = app, client
         self.can_manage = client.can_manage()
         self.relaunch_background = None
+        self.update_timer = self.update_check = self.update_offer = None
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.window = Window(app, self)
         self.tray = Tray(self)
@@ -31,17 +32,16 @@ class Controller:
         self.maintenance = self.registering = self.waiting_browser = self.login_pending = False
         self.pending = self.polling = self.closed = False
         self.timer = None
-        self.update_timer = self.update_check = self.update_offer = None
 
     def start(self, silent):
         self.window.replace(label(self.t["checking"]), True)
+        if self.can_manage:
+            self._check_updates()
+            self.update_timer = GLib.timeout_add_seconds(24 * 60 * 60, self._check_updates)
         if not silent:
             self.show()
         self.call("status")
         self.timer = GLib.timeout_add(900, self._tick)
-        if self.can_manage:
-            self._check_updates()
-            self.update_timer = GLib.timeout_add_seconds(24 * 60 * 60, self._check_updates)
 
     def _tick(self):
         if self.closed:
