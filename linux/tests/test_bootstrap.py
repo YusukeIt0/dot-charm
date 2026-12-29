@@ -126,9 +126,36 @@ class Bootstrap(unittest.TestCase):
             bootstrap.run([])
         self.install.assert_not_called()
 
+    def test_initial_preview_only_until_stable(self):
+        preview = release(self.body, "0.1.0", prerelease=True)
+        other = release(b"", "0.2.0", prerelease=True)
+        self.releases = [other, preview]
+        self.assertEqual(bootstrap.latest(), ("0.1.0", BASE + "linux-v0.1.0/" + ASSET,
+                                              sha256(self.body).hexdigest()))
+        self.current(b"0.1.0\n")
+        self.assertEqual(bootstrap.run(["update"]), 3)
+        self.releases.append(release(self.body))
+        self.assertEqual(bootstrap.run(["update"]), 0)
+        self.assertEqual(self.install.call_args.args[0][-2:], ["0.10.2", "update"])
+        self.releases = [release(b"", "0.0.9"), preview]
+        self.assertEqual(bootstrap.latest()[0], "0.0.9")
+        self.releases = [preview, release(b"", assets=[])]
+        with self.assertRaises(bootstrap.Error):
+            bootstrap.latest()
+
+    def test_preview_draft_duplicates_and_invalid_flags_are_rejected(self):
+        preview = release(self.body, "0.1.0", prerelease=True)
+        for entries in ([preview | {"draft": True}], [preview | {"prerelease": 1}],
+                        [preview | {"draft": None}], [preview, preview],
+                        [preview, release(b"", "0.1.0")], [preview | {"assets": []}]):
+            self.releases = entries
+            with self.assertRaises(bootstrap.Error):
+                bootstrap.run([])
+        self.install.assert_not_called()
+
     def test_missing_linux_release(self):
         self.releases = [release(b"", tag_name="mac-v1.2.3"), release(b"", prerelease=True)]
-        with self.assertRaisesRegex(bootstrap.Error, "No stable.*Linux"):
+        with self.assertRaisesRegex(bootstrap.Error, "No installable.*Linux"):
             bootstrap.run([])
         self.assertFalse(self.root.exists())
         self.install.assert_not_called()

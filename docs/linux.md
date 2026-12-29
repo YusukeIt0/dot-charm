@@ -3,7 +3,9 @@
 [Overview](../README.md) · [Install](#install) · [First setup](#first-setup) · [Troubleshooting](#troubleshooting)
 
 > [!IMPORTANT]
-> **The Linux app has not been released yet.** Use these steps once the first stable Linux build appears in [GitHub Releases](https://github.com/YusukeIt0/dot-charm/releases).
+> **Linux preview 0.1.0** · [Release notes](https://github.com/YusukeIt0/dot-charm/releases/tag/linux-v0.1.0)
+>
+> The preview has been tested in virtual environments. Physical USB setup, wireless updates and a live watch conversation still need testing on Linux. If your watch is already paired with a Mac, installing this app on a PC won’t transfer that pairing.
 
 Your Linux computer transcribes speech locally and sends text to your Dot. Leave it **awake, online and running Dot charm**.
 
