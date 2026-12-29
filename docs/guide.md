@@ -1,6 +1,8 @@
 # Dot charm user guide
 
-[Overview](../README.md) · [Quickstart](../README.md#quickstart) · [Dot charm for Mac](../mac/README.md)
+[Overview](../README.md) · [Quickstart](../README.md#quickstart) · [Dot charm for Mac](../mac/README.md) · [Dot charm for Linux](linux.md)
+
+**Using Linux?** The watch works the same way. For setup, updates and troubleshooting on the computer, follow the [Linux guide](linux.md).
 
 - [First setup](#first-setup)
 - [Buttons and gestures](#buttons-and-gestures)

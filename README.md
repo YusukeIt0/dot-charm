@@ -4,9 +4,11 @@
 
 Dot charm puts [your Dot in ChatGPT](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) on a small round watch, the [M5Stack StopWatch](https://shop.m5stack.com/products/m5stack-stopwatch-dev-kit-esp32-s3). Hold a button, talk, and read the reply on the screen. Your phone can stay in your pocket.
 
+**Works with a Mac or a Linux PC.** Leave the computer at home and take the watch with you.
+
 <p align="center">
   <a href="https://github.com/YusukeIt0/dot-charm/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Mac-1a55d0?style=for-the-badge" alt="Download for Mac"></a>
-  <a href="docs/linux.md#install"><img src="https://img.shields.io/badge/Linux-183043?style=for-the-badge" alt="Linux"></a>
+  <a href="#on-linux"><img src="https://img.shields.io/badge/Install%20on%20Linux-1a55d0?style=for-the-badge" alt="Install on Linux"></a>
   <a href="#quickstart"><img src="https://img.shields.io/badge/Quickstart-183043?style=for-the-badge" alt="Quickstart"></a>
   <a href="docs/guide.md"><img src="https://img.shields.io/badge/User%20guide-183043?style=for-the-badge" alt="User guide"></a>
   <a href="docs/guide.md#troubleshooting"><img src="https://img.shields.io/badge/Get%20help-183043?style=for-the-badge" alt="Get help"></a>
@@ -38,10 +40,10 @@ The Pet you chose for your Dot lives on the clock. Hang the watch from its strap
 ## How it works
 
 <p align="center">
-  <img src="assets/readme/how-it-works.svg" alt="The StopWatch sends your voice to your Mac. Your Mac sends text to your Dot. Replies travel back through the Mac." width="820">
+  <img src="assets/readme/how-it-works.svg" alt="The StopWatch sends your voice to your Mac or Linux PC. The computer sends text to your Dot. Replies travel back through the computer." width="820">
 </p>
 
-Your Mac or Linux computer turns your voice into text and passes it to your Dot. It can stay at home while you go out. Just leave it **awake, online and running Dot charm**, and connect the watch to Wi-Fi wherever you are.
+Your computer turns your voice into text and passes it to your Dot. It can stay at home while you go out. Just leave it **awake, online and running Dot charm**, and connect the watch to Wi-Fi wherever you are.
 
 <a id="check-your-accounts"></a>
 
@@ -50,7 +52,7 @@ Your Mac or Linux computer turns your voice into text and passes it to your Dot.
 | | |
 | --- | --- |
 | **Watch** | [M5Stack StopWatch (C152)](https://docs.m5stack.com/en/core/StopWatch) |
-| **Computer** | Apple silicon Mac (M1 or later) with macOS 14 or later, or an x86-64 PC running [Ubuntu, Linux Mint or Debian](docs/linux.md#what-you-need) |
+| **Computer** | One of these, kept awake and online:<br>**Mac** with Apple silicon (M1 or later) and macOS 14 or later<br>**Linux PC** with a 64-bit Intel or AMD processor and [Ubuntu, Linux Mint or Debian](docs/linux.md#what-you-need) |
 | **Cable** | A USB cable that carries data. Charge-only cables won’t work. |
 | **Wi-Fi** | A 2.4 GHz network. The watch can’t join 5 GHz networks. |
 | **ChatGPT** | An account with [Dot](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) that can use [private tunnels](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) and custom plugins. Check this before buying a watch. |
@@ -63,21 +65,17 @@ You don’t need a phone app.
 ## Quickstart
 
 <p align="center">
-  <img src="assets/readme/quickstart.svg" alt="Four steps: set up your Mac, connect your watch with a USB cable and then Wi-Fi, connect your Dot on the Mac and in ChatGPT, then hold blue and say hello." width="880">
+  <img src="assets/readme/quickstart.svg" alt="Four steps: install Dot charm on your Mac or Linux PC, connect your watch with a USB cable and then Wi-Fi, connect your Dot on the computer and in ChatGPT, then hold blue and say hello." width="880">
 </p>
 
-The Mac app guides you through each step.
+Only the installation differs between Mac and Linux. After that, the app guides you through the same steps.
 
-**Linux** · [Install on a desktop or server](docs/linux.md#install) with the same Terminal command. Follow the Linux guide for setup, updates and USB access.
+### 1. Set up your computer
 
-### 1. Set up your Mac
+#### On a Mac
 
 1. **[Download Dot charm](https://github.com/YusukeIt0/dot-charm/releases/latest)** and open the downloaded file.
 2. Drag **Dot charm** to **Applications**, then open it.
-3. Sign in to **Tailscale** when the app asks. If it asks for permission, review it and choose **Enable Funnel**. This lets the watch reach your Mac from outside.
-4. Wait while the app prepares speech recognition (a download of up to 488 MB).
-
-[Already installed?](docs/guide.md#updates) · [Help with this step](mac/README.md#set-up)
 
 <details>
 <summary>Prefer Terminal?</summary>
@@ -90,25 +88,47 @@ curl -qfsS https://raw.githubusercontent.com/YusukeIt0/dot-charm/main/install.sh
 
 </details>
 
+#### On Linux
+
+1. Open a terminal and paste this command. If it asks to install missing packages, review and approve them.
+
+   ```sh
+   curl -qfsS https://raw.githubusercontent.com/YusukeIt0/dot-charm/main/install.sh | /bin/bash
+   ```
+
+2. If the window doesn’t open, choose **Dot charm** in your applications menu.
+
+No desktop on your Linux computer? [Set it up as a server](docs/linux.md#install).
+
+> [!NOTE]
+> The Linux version is new. So far it has been tested in virtual environments. USB setup, wireless updates and conversations with a real watch haven’t been tested on Linux yet.
+
+#### Then, on either one
+
+1. Sign in to **Tailscale** when the app asks. If it asks for permission, review it and choose **Enable Funnel**. This lets the watch reach your computer from outside.
+2. Wait while the app prepares speech recognition (a download of up to 488 MB).
+
+**Help with this step:** [Mac](mac/README.md#set-up) · [Linux](docs/linux.md#first-setup) · **Already installed?** [Mac](docs/guide.md#updates) · [Linux](docs/linux.md#updates-and-removal)
+
 ### 2. Connect your watch
 
 > [!IMPORTANT]
 > This replaces the app that came with the watch.
 
-1. Connect the watch to your Mac with the USB cable. Choose **Check**, then **Install firmware**.
-2. Keep the cable connected until the Mac says the watch has started.
+1. Connect the watch to your computer with the USB cable. Choose **Check**, then **Install firmware**.
+2. Keep the cable connected until the app says the watch has started.
 3. On the watch, press **yellow and blue together** and release. Tap **Wi-Fi**, choose your network and tap **Join**.
-4. Back on the Mac, choose **Next**.
+4. Back on the computer, choose **Next**.
 
-[Help with this step](mac/README.md#set-up-the-stopwatch-over-usb)
+**Help with this step:** [Mac](mac/README.md#set-up-the-stopwatch-over-usb) · [Linux](docs/linux.md#first-setup) · [USB access on Linux](docs/linux.md#troubleshooting)
 
 ### 3. Connect your Dot
 
-1. Follow the Mac app to create a **tunnel** and an **API key** on the OpenAI website, then paste both into the app. They give your Mac a private connection to your Dot.
+1. Follow the app to create a **tunnel** and an **API key** on the OpenAI website, then paste both into the app. They give your computer a private connection to your Dot.
 2. In ChatGPT, add **Dot charm** as a plugin. The app shows you what to choose.
 3. Copy the request from the app and send it to your usual Dot. When Dot replies, choose **Get started**.
 
-[Help with this step](mac/README.md#save-your-dot-settings)
+**Help with this step:** [Mac](mac/README.md#save-your-dot-settings) · [Linux](docs/linux.md#first-setup)
 
 ### 4. Say hello
 
@@ -131,6 +151,8 @@ If the screen is dark, press any button once to wake it.
 
 **More in the user guide:** [Messages and pictures](docs/guide.md#messages-and-pictures) · [Your Pet](docs/guide.md#your-pet) · [Settings](docs/guide.md#settings) · [Battery life](docs/guide.md#battery-life) · [Updates](docs/guide.md#updates) · [Troubleshooting](docs/guide.md#troubleshooting)
 
+**Using Linux?** The [Linux guide](docs/linux.md) covers everyday commands, updates and troubleshooting.
+
 ## Privacy
 
 - **Your voice stays between your watch and computer.** The computer turns it into text and doesn’t save the recording. Only the text goes to your Dot in ChatGPT.
@@ -141,7 +163,7 @@ If the screen is dark, press any button once to wake it.
 
 ## Development
 
-[Development guide](docs/development.md) · [Dot charm for Mac](mac/README.md) · [Report a problem](https://github.com/YusukeIt0/dot-charm/issues)
+[Development guide](docs/development.md) · [Dot charm for Mac](mac/README.md) · [Dot charm for Linux](linux/README.md) · [Report a problem](https://github.com/YusukeIt0/dot-charm/issues)
 
 ## License
 
