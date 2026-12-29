@@ -232,13 +232,18 @@ class Controller:
         self.relaunch_background = background
         self.close()
 
-    def show(self):
+    def show(self, *, launch=False):
         hidden = not self.window.widget.get_visible()
         self.window.widget.show()
         self.window.widget.present()
+        # A launcher activation can reach the tray after a terminal quit.
+        # Queue an explicit request even if an older poll is still in flight.
+        if launch:
+            self.call("status")
         if hidden and self.s:
             self._schedule_poll()
-            self._tick()
+            if not launch:
+                self._tick()
 
     def hide(self):
         if not self.s:

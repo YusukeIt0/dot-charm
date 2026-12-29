@@ -2,9 +2,10 @@
 from pathlib import Path
 from queue import Queue
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from dotcharm.paths import Layout
+from dotcharm.protocol import Error
 
 try:
     from dotcharm.desktop.flow import main_page, transition
@@ -25,7 +26,6 @@ def snapshot(**fields):
 class Entries(unittest.TestCase):
     def test_login_and_reopen_use_the_same_launcher(self):
         from dotcharm.host.entries import desktop_entry
-        from dotcharm.protocol import Error
         home = Path('/home/test user 50%')
         launch = desktop_entry(home)
         self.assertIn('"/home/test user 50%%/.local/share/dot-charm/current/run.py" _desktop', launch)
@@ -149,6 +149,26 @@ class Polling(unittest.TestCase):
         self.dispatch()
         self.client.request.assert_called_with("usb", launch=True, action="cancel")
         self.assertFalse(ui.polling)
+
+    def test_launcher_wins_over_an_in_flight_closed_poll(self):
+        ui = self.ui
+        ui.start(silent=True)
+        self.dispatch()
+        self.client.request.reset_mock()
+        self.client.request.side_effect = [Error("closed"), dict(ui.s, stopped=True), Error("closed")]
+        ui._tick()
+        ui.show(launch=True)
+        self.dispatch()
+        self.dispatch()
+        self.assertEqual(self.client.request.call_args_list,
+                         [call("status", launch=False), call("status", launch=True)])
+        self.assertFalse(ui.closed)
+        self.assertEqual(ui.page, "stopped")
+        ui.hide()
+        ui._tick()
+        self.dispatch()
+        self.client.request.assert_called_with("status", launch=False)
+        self.assertTrue(ui.closed)
 
     def test_fast_tray_updates_during_work(self):
         ui = self.ui

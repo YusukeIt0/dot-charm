@@ -19,7 +19,7 @@ def start(client, background=False):
             controller = Controller(application, client)
             controller.start(silent)
         elif not silent:
-            controller.show()
+            controller.show(launch=True)
         return 0
 
     app.connect("command-line", command)
