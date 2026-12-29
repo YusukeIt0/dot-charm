@@ -52,8 +52,13 @@ Use public test material only. No hardware or account is needed for these checks
 
 The Linux relay selects its AVX2/FMA/F16C worker at runtime when the processor
 and OS support it. The baseline worker handles fallback and uses the system
-OpenBLAS library (`libopenblas0-pthread`) for large matrix operations. Set
-`CHARM_CHECK_AUDIO=1` when running `linux/check-helpers.sh` to exercise the
+OpenBLAS library (`libopenblas0-pthread`) for large matrix operations.
+At worker startup the relay uses the Go runtime's CPU budget (including affinity
+and cgroup quota hints) to select up to six threads for recognition and OpenBLAS.
+Go rounds fractional quotas up and can choose two threads for a one-CPU quota
+when affinity allows it. The worker keeps the same model loaded across turns.
+
+Set `CHARM_CHECK_AUDIO=1` when running `linux/check-helpers.sh` to exercise the
 packaged workers with 3, 10 and 30 seconds of public speech, silence and model
 reuse. This downloads the pinned model once into disposable test storage.
 The CI job enables the full audio test only for speech changes and manual runs.
