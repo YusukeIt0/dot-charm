@@ -29,14 +29,25 @@ class Controller:
         self.page = self.rendered = None
         self.maintenance = self.registering = self.waiting_browser = self.login_pending = False
         self.pending = self.polling = self.closed = False
-        self.timer = None
+        self.timer = self.poll_interval = None
 
     def start(self, silent):
         self.window.replace(label(self.t["checking"]), True)
         if not silent:
             self.show()
         self.call("status")
-        self.timer = GLib.timeout_add(900, self._tick)
+
+    def _schedule_poll(self):
+        # Keep the tray in sync while hidden, with faster feedback during work.
+        active = (self.window.widget.get_visible() or flow.busy(self.s)
+                  or self.s["state"] in ("checking", "preparing")
+                  or self.s["dot"] in ("starting", "waiting") or self.s["sync"] == "checking")
+        interval = 900 if active else 5000
+        if interval != self.poll_interval:
+            if self.timer:
+                GLib.source_remove(self.timer)
+            self.timer = GLib.timeout_add(interval, self._tick)
+            self.poll_interval = interval
 
     def _tick(self):
         if self.closed:
@@ -108,6 +119,7 @@ class Controller:
         if old == snapshot:
             return
         self.s = snapshot
+        self._schedule_poll()
         if old.get("usb") != snapshot["usb"]:
             self.usb_started = monotonic()
         if old.get("language") != snapshot["language"]:
@@ -221,8 +233,12 @@ class Controller:
         self.close()
 
     def show(self):
+        hidden = not self.window.widget.get_visible()
         self.window.widget.show()
         self.window.widget.present()
+        if hidden and self.s:
+            self._schedule_poll()
+            self._tick()
 
     def hide(self):
         if not self.s:
@@ -235,6 +251,7 @@ class Controller:
             self.maintenance = False
             self._navigate(self.main_page())
             self.window.widget.hide()
+            self._schedule_poll()
         return True
 
     def close(self):
