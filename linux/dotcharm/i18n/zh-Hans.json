@@ -16,6 +16,7 @@
   "keyIntro": "在 OpenAI 创建 API 密钥。密钥将保存在这台电脑的密钥环中。",
   "macUpdate": "更新 Linux 应用",
   "macConfirm": "更新 Linux 应用？",
+  "resumeUpdate": "继续中断的更新",
   "macInstalling": "正在更新 Linux 应用…",
   "macIncompatible": "这台电脑无法运行此版本。",
   "usbPermission": "需要 USB 设备访问权限。",

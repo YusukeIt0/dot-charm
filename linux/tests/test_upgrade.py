@@ -208,12 +208,17 @@ class UpgradeTests(unittest.TestCase):
         failed = self.files.active()
         self.assertNotEqual(failed, old)
         self.assertTrue(self.files.pending.is_file())
+        with patch("bootstrap.latest", return_value=("1.1.0", "", "a" * 64)):
+            offer = self.operation(failed).files.check_update()
+        self.assertEqual(offer, ("1.1.0", "a" * 64))
+        self.assertEqual(self.files.active(), failed)
         self.client.request.side_effect = Error("closed")
         with patch.object(Upgrade, "_start") as start:
-            self.install("1.1.0")
+            self.install(offer[0])
             start.assert_called_once_with(old)
         self.assertFalse(self.files.pending.exists())
         self.assertFalse(failed.exists())
+        self.assertEqual(Settings(self.layout).read("en"), self.prefs)
 
     def test_stopped_unit_stays_stopped_and_active_unit_keeps_boot_preference(self):
         self.desktop.return_value = False

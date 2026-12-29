@@ -16,6 +16,7 @@
   "keyIntro": "在 OpenAI 建立 API 金鑰。金鑰將會儲存在這部電腦的鑰匙圈中。",
   "macUpdate": "更新 Linux 應用程式",
   "macConfirm": "更新 Linux 應用程式？",
+  "resumeUpdate": "繼續中斷的更新",
   "macInstalling": "正在更新 Linux 應用程式…",
   "macIncompatible": "這部電腦無法執行此版本。",
   "usbPermission": "需要 USB 裝置的存取權限。",

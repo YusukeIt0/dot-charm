@@ -65,10 +65,7 @@ class Upgrade:
         files = self.files
         if not files.pending.exists():
             return
-        old, new, restart = json.loads(files.pending.read_bytes())
-        if ((old is not None and not files.build_name(old)) or not files.build_name(new)
-                or old == new or type(restart) is not bool):
-            raise Error("settings")
+        old, new, restart = files.read_journal()
         previous = files.root / old if old else None
         candidate = files.root / new
         current = files.active()

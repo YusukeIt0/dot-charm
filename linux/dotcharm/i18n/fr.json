@@ -16,6 +16,7 @@
   "keyIntro": "Créez une clé API dans OpenAI. Elle sera enregistrée dans le trousseau de cet ordinateur.",
   "macUpdate": "Mettre à jour l’application Linux",
   "macConfirm": "Mettre à jour l’application Linux ?",
+  "resumeUpdate": "Reprendre la mise à jour interrompue",
   "macInstalling": "Mise à jour de l’application Linux…",
   "macIncompatible": "Cette version est incompatible avec cet ordinateur.",
   "usbPermission": "Autorisez l’accès au périphérique USB.",

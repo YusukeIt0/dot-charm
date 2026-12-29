@@ -31,6 +31,7 @@ class Archive(unittest.TestCase):
             self.write(f"linux/dotcharm/{subdir}/__init__.py", "")
         shutil.copyfile(LINUX / "dotcharm/protocol.py", self.app / "dotcharm/protocol.py")
         self.write("linux/dotcharm/host/example.py")
+        shutil.copyfile(LINUX / "dotcharm/desktop/updates.py", self.app / "dotcharm/desktop/updates.py")
         self.write("linux/dotcharm/desktop/style.css")
         self.write("assets/readme/icon.svg")
         for code in LANGUAGES:
@@ -84,7 +85,8 @@ echo EXCLUDED > "$1/Resources/Watch/private.bin"
             self.assertEqual(names, sorted(set(names)))
             self.assertEqual({n.split("/")[0] for n in names},
                              {"run.py", "bootstrap.py", "Helpers", "Resources", "dotcharm"})
-            for name in ("dotcharm/host/example.py", "dotcharm/desktop/style.css", "Resources/dot-charm.svg",
+            for name in ("dotcharm/host/example.py", "dotcharm/desktop/style.css",
+                         "dotcharm/desktop/updates.py", "Resources/dot-charm.svg",
                          "Resources/Watch/font.bin", "Helpers/charm-speech-avx2", "Helpers/esptool"):
                 self.assertIn(name, names)
             self.assertNotIn("Resources/Watch/Wireless", names)

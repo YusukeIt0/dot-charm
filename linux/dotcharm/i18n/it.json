@@ -16,6 +16,7 @@
   "keyIntro": "Crea una chiave API in OpenAI. Verrà salvata nel portachiavi di questo computer.",
   "macUpdate": "Aggiorna l’app Linux",
   "macConfirm": "Aggiornare l’app Linux?",
+  "resumeUpdate": "Riprendi l’aggiornamento interrotto",
   "macInstalling": "Aggiornamento dell’app Linux…",
   "macIncompatible": "Questa versione non è compatibile con il computer.",
   "usbPermission": "Consenti l’accesso al dispositivo USB.",

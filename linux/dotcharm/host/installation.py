@@ -84,6 +84,13 @@ class Installation:
             if self.mode() == (self.layout.bundle / "server").exists():
                 raise Error("settings")
 
+    def read_journal(self):
+        old, new, restart = json.loads(self.pending.read_bytes())
+        if ((old is not None and not self.build_name(old)) or not self.build_name(new)
+                or old == new or type(restart) is not bool):
+            raise Error("settings")
+        return old, new, restart
+
     def check_update(self):
         """Read release metadata only. Don't hold an installation lock over the network."""
         import bootstrap
@@ -95,11 +102,16 @@ class Installation:
             current = bootstrap.bundle_version(self.layout.bundle)
             version, _, digest = bootstrap.latest()
             self.check()
-            # The initial preview is only a first-install fallback.
-            floor = max(bootstrap.number(current), bootstrap.number(bootstrap.INITIAL_PREVIEW))
-            if bootstrap.number(version) > floor:
+            pending = self.pending.exists()
+            if pending and self.read_journal()[0] is None:
+                # An interrupted first install has no previous build to update.
+                raise Error("macFailed")
+            if bootstrap.number(version) <= bootstrap.number(bootstrap.INITIAL_PREVIEW):
+                return None
+            # The selector can already point at the latest build before commit.
+            if bootstrap.number(version) > bootstrap.number(current) or (pending and version == current):
                 return version, digest
-        except (bootstrap.Error, OSError, ValueError, RecursionError):
+        except (bootstrap.Error, OSError, ValueError, TypeError, RecursionError):
             raise Error("macFailed") from None
 
     def maintain(self, action, offer=None):

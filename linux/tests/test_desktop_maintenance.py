@@ -3,7 +3,7 @@ from pathlib import Path
 from queue import Queue
 from threading import Event, get_ident
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 from dotcharm.paths import Layout
 from dotcharm.protocol import Error
@@ -50,20 +50,70 @@ class Maintenance(unittest.TestCase):
         ui.page = "home"
         ui.call = Mock()
         ui.start(True)
-        self.loop.timeout_add_seconds.assert_called_once_with(86400, ui._check_updates)
         self.dispatch()
+        self.loop.timeout_add_seconds.assert_called_once_with(86400, ANY)
         self.assertEqual(ui.update_offer, self.offer)
         ui.redraw.assert_called_once_with()
         ui.window.widget.present.assert_not_called()
         self.client.check_update.side_effect = Error("macFailed")
-        self.assertTrue(ui._check_updates())
+        for seconds in (300, 900, 2700, 8100, 21600, 21600):
+            self.assertFalse(self.loop.timeout_add_seconds.call_args.args[1]())
+            self.dispatch()
+            self.assertEqual(ui.update_offer, self.offer)
+            self.loop.timeout_add_seconds.assert_called_with(seconds, ANY)
+        ui.redraw.assert_called_once_with()
+        self.client.check_update.side_effect = None
+        self.client.check_update.return_value = None
+        self.assertFalse(self.loop.timeout_add_seconds.call_args.args[1]())
         self.dispatch()
         self.assertIsNone(ui.update_offer)
+        self.loop.timeout_add_seconds.assert_called_with(86400, ANY)
         ui.window.message.assert_not_called()
         self.client.maintain.assert_not_called()
         ui.close()
-        self.loop.source_remove.assert_any_call(ui.update_timer)
+        self.loop.source_remove.assert_any_call(self.loop.timeout_add_seconds.return_value)
         ui.window.message.assert_not_called()
+
+    def test_login_offline_retry_and_manual_check_share_one_lookup(self):
+        ui = self.ui
+        self.client.check_update.side_effect = [Error("macFailed"), self.offer, Error("macFailed")]
+        ui.updates.check()
+        self.dispatch()
+        self.loop.timeout_add_seconds.assert_called_once_with(300, ANY)
+        ui.window.message.assert_not_called()
+        ui.window.message.return_value = False
+        self.assertFalse(self.loop.timeout_add_seconds.call_args.args[1]())
+        ui.update()
+        self.dispatch()
+        self.assertEqual(self.client.check_update.call_count, 2)
+        self.assertEqual(ui.update_offer, self.offer)
+        self.loop.timeout_add_seconds.assert_called_with(86400, ANY)
+        timer = self.loop.timeout_add_seconds.return_value
+        ui.update()
+        self.loop.source_remove.assert_called_once_with(timer)
+        self.dispatch()
+        self.loop.timeout_add_seconds.assert_called_with(300, ANY)
+        self.assertEqual(ui.update_offer, self.offer)
+        ui.window.message.assert_called_with(ui.t["macFailed"])
+        self.client.maintain.assert_not_called()
+
+    def test_same_version_recovery_is_distinct_and_requires_consent(self):
+        ui = self.ui
+        ui.version = self.offer[0]
+        ui.window.message.return_value = False
+        ui.update()
+        self.dispatch()
+        ui.window.message.assert_called_once_with(
+            "\n\n".join((ui.t["resumeUpdate"], ui.version, ui.t["macKeep"])),
+            ui.t["macRestart"], ui.t["cancel"])
+        self.client.maintain.assert_not_called()
+        ui.window.message.return_value = True
+        self.client.maintain.return_value = "updated"
+        ui.update()
+        self.dispatch()
+        self.dispatch()
+        self.client.maintain.assert_called_once_with("update", self.offer)
+        self.assertIs(ui.relaunch_background, False)
 
     def test_slow_metadata_does_not_block_status_or_quit(self):
         started, release = Event(), Event()
@@ -75,7 +125,7 @@ class Maintenance(unittest.TestCase):
 
         self.addCleanup(release.set)
         self.client.check_update.side_effect = delayed
-        self.ui._check_updates()
+        self.ui.updates.check()
         self.assertTrue(started.wait(2))
         self.ui._tick()
         self.dispatch()
@@ -87,10 +137,10 @@ class Maintenance(unittest.TestCase):
 
     def test_manual_check_can_join_background_and_leave_settings(self):
         ui = self.ui
-        ui._check_updates()
+        ui.updates.check()
         ui.update()
         ui.update()
-        self.assertEqual(ui.update_check, "manual")
+        self.assertTrue(ui.checking_update)
         ui._navigate("home")
         ui._navigate("settings")
         self.dispatch()

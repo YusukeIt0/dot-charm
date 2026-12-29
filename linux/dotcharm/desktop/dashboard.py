@@ -73,6 +73,10 @@ def _watch(ui, connected):
     return line
 
 
+def _update_notice(ui):
+    return ui.t["resumeUpdate" if ui.update_offer[0] == ui.version else "macAvailable"]
+
+
 def _home(ui):
     s, t = ui.s, ui.t
     if s["state"] == "offline":
@@ -83,7 +87,7 @@ def _home(ui):
     status = "connected" if connected else "checking" if checking else "notConnected"
     value = label(ui.version, "muted")
     if ui.can_manage and ui.update_offer:
-        value = button(t["macAvailable"], lambda: ui.go("settings"), "link", sensitive=not busy(s))
+        value = button(_update_notice(ui), lambda: ui.go("settings"), "link", sensitive=not busy(s))
     app = row(icon("computer-symbolic"), label(t["macApp"]), spacer(), value)
     return column(_header(ui, status), card(app, Gtk.Separator(), _watch(ui, connected), gap=16))
 
@@ -130,11 +134,11 @@ def _settings(ui):
                  label(t["settings"], "heading"), spacer())
     actions = []
     if ui.can_manage:
-        checking = ui.update_check == "manual"
+        checking = ui.checking_update
         update = item("software-update-available-symbolic", "checking" if checking else "macUpdate",
                       ui.update, sensitive=not checking)
         if ui.update_offer and not checking:
-            update = row(update, spacer(), label(t["macAvailable"], "muted", 19))
+            update = row(update, spacer(), label(_update_notice(ui), "muted", 19))
         actions.append(update)
     if s["dot"] == "confirmed":
         actions.append(item("view-refresh-symbolic", "syncPet", pet))
