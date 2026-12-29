@@ -3,9 +3,9 @@
 [Overview](../README.md) · [Install](#install) · [First setup](#first-setup) · [Troubleshooting](#troubleshooting)
 
 > [!IMPORTANT]
-> **Linux preview 0.1.0** · [Release notes](https://github.com/YusukeIt0/dot-charm/releases/tag/linux-v0.1.0)
+> **Linux 0.1.1** · [Release notes](https://github.com/YusukeIt0/dot-charm/releases/tag/linux-v0.1.1)
 >
-> The preview has been tested in virtual environments. Physical USB setup, wireless updates and a live watch conversation still need testing on Linux. If your watch is already paired with a Mac, installing this app on a PC won’t transfer that pairing.
+> Testing has used virtual Linux environments. Physical USB setup, wireless updates and a live watch conversation still need testing on Linux. If your watch is already paired with a Mac, installing this app on a PC won’t transfer that pairing.
 
 Your Linux computer transcribes speech locally and sends text to your Dot. Leave it **awake, online and running Dot charm**.
 
@@ -68,7 +68,9 @@ After quitting on a server, run `dot-charm server start`. Automatic reconnection
 
 ## Updates and removal
 
-- **Linux app** — Choose **Settings → Update Linux app** to check manually. After preview 0.1.0, the desktop also checks GitHub Releases at startup and every 24 hours. If a check fails, it retries after 5 minutes and gradually waits longer between attempts, up to 6 hours. The home screen keeps any previous **Update available** notice until the next successful check.
+**Upgrading from the 0.1.0 preview?** Choose **Settings → Update Linux app** or run `~/.local/bin/dot-charm update` as the user who installed it. The preview requires a manual check.
+
+- **Linux app** — Starting with 0.1.1, the desktop checks GitHub Releases at startup and every 24 hours. You can also check manually in **Settings → Update Linux app**. If a check fails, it retries after 5 minutes and gradually waits longer between attempts, up to 6 hours. The home screen keeps any previous **Update available** notice until the next successful check.
   Review the current and new stable versions, then choose **Update and restart** to install. If the release changes, check again. If the latest version was selected before an interruption, choose **Resume interrupted update** and confirm in Settings.
   From a terminal, run `dot-charm update` from the same account, home and configuration directory. Updates keep your settings and respect a stopped connection. If the first installation was interrupted, the app won't start or a required package is missing, rerun the installer.
 - **Watch** — When offered, choose **Update** next to StopWatch or run `dot-charm update-watch` and confirm. For USB, use **Settings → Set up or restore StopWatch** or `dot-charm usb`.
