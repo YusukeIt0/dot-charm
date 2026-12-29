@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -65,6 +66,12 @@ func (w *speechWorker) launchLocked(binary string, model *os.File) error {
 		cmd.Args = append(cmd.Args, "--cpu")
 	}
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
+	if runtime.GOOS == "linux" {
+		// Go already accounts for CPU affinity and container quotas. Sample
+		// once per worker so the decoder and BLAS use the same budget.
+		threads := strconv.Itoa(min(runtime.GOMAXPROCS(0), 6))
+		cmd.Env = append(cmd.Env, "CHARM_SPEECH_THREADS="+threads, "OPENBLAS_NUM_THREADS="+threads)
+	}
 	cmd.ExtraFiles = []*os.File{model}
 	in, err := cmd.StdinPipe()
 	if err != nil {

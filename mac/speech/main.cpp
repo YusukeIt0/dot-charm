@@ -11,6 +11,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
+#ifdef __linux__
+#include <cstdlib>
+#endif
 
 constexpr size_t rate = 16000;
 
@@ -44,6 +47,12 @@ static bool decode(whisper_context* ctx, std::vector<float>& pcm, std::string* t
   opt.print_realtime = opt.print_progress = opt.print_timestamps = opt.print_special = false;
   opt.audio_ctx = audioContext(pcm.size());
   opt.n_threads = 4;
+#ifdef __linux__
+  // Only the local relay supplies a budget. Standalone builds keep the default.
+  const char* threads = std::getenv("CHARM_SPEECH_THREADS");
+  if (threads && threads[0] >= '1' && threads[0] <= '6' && !threads[1])
+    opt.n_threads = threads[0] - '0';
+#endif
   opt.temperature_inc = 0;
   if (!text) opt.max_tokens = 1;
   int result = whisper_full_with_state(ctx, state, opt, pcm.data(), int(pcm.size()));
