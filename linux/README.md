@@ -1,6 +1,6 @@
 # Linux host architecture
 
-Development target only. The existing Mac download and update feed remain independent.
+Linux preview for x86-64 desktops and servers. The Mac download and update feed remain independent.
 
 The package runs from an immutable application directory. Keep mutable user data outside it.
 The desktop and terminal are two views of **one** session. Neither starts a second relay,
@@ -134,9 +134,12 @@ does not enable a service at boot or use an existing installation.
 ## Linux installation and updates
 
 The root installer selects the Linux downloader only on Linux. The downloader
-uses a stable `linux-vX.Y.Z` tag and checks the exact GitHub asset URL and
-SHA-256 digest before extraction. Keep the Mac DMG as GitHub's latest release.
-Any future Linux release must use `--latest=false`. Publishing is a separate step.
+prefers stable `linux-vX.Y.Z` releases and checks the exact GitHub asset URL and
+SHA-256 digest before extraction. Until the first stable release it also accepts
+the published GitHub prerelease `linux-v0.1.0`. Drafts and other prereleases are
+excluded. Use a higher version for the first stable build so preview installations
+can update. Keep the Mac DMG as GitHub's latest release with `--latest=false`
+on Linux releases. Publishing is a separate step.
 
 - Build on x86-64 Ubuntu 24.04 with the helper and public firmware prerequisites.
   Run `bash linux/build.sh X.Y.Z /absolute/output` with a fresh output location.

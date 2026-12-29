@@ -6,12 +6,13 @@ Dot charm puts [your Dot in ChatGPT](https://help.openai.com/en/articles/2000153
 
 <p align="center">
   <a href="https://github.com/YusukeIt0/dot-charm/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Mac-1a55d0?style=for-the-badge" alt="Download for Mac"></a>
+  <a href="docs/linux.md#install"><img src="https://img.shields.io/badge/Linux%20preview-183043?style=for-the-badge" alt="Linux preview"></a>
   <a href="#quickstart"><img src="https://img.shields.io/badge/Quickstart-183043?style=for-the-badge" alt="Quickstart"></a>
   <a href="docs/guide.md"><img src="https://img.shields.io/badge/User%20guide-183043?style=for-the-badge" alt="User guide"></a>
   <a href="docs/guide.md#troubleshooting"><img src="https://img.shields.io/badge/Get%20help-183043?style=for-the-badge" alt="Get help"></a>
 </p>
 
-**Nine languages on the watch and Mac:** English · 日本語 · 한국어 · 繁體中文 · 简体中文 · Français · Deutsch · Italiano · Español
+**Nine languages on the watch, Mac and Linux:** English · 日本語 · 한국어 · 繁體中文 · 简体中文 · Français · Deutsch · Italiano · Español
 
 https://github.com/user-attachments/assets/5db81c54-1b5a-4b18-b8a9-8050c805f5c8
 
@@ -40,7 +41,7 @@ The Pet you chose for your Dot lives on the clock. Hang the watch from its strap
   <img src="assets/readme/how-it-works.svg" alt="The StopWatch sends your voice to your Mac. Your Mac sends text to your Dot. Replies travel back through the Mac." width="820">
 </p>
 
-Your Mac turns your voice into text and passes it to your Dot. It can stay at home while you go out. Just leave it **awake, online and running Dot charm**, and connect the watch to Wi-Fi wherever you are.
+Your Mac or Linux computer turns your voice into text and passes it to your Dot. It can stay at home while you go out. Just leave it **awake, online and running Dot charm**, and connect the watch to Wi-Fi wherever you are.
 
 <a id="check-your-accounts"></a>
 
@@ -49,11 +50,11 @@ Your Mac turns your voice into text and passes it to your Dot. It can stay at ho
 | | |
 | --- | --- |
 | **Watch** | [M5Stack StopWatch (C152)](https://docs.m5stack.com/en/core/StopWatch) |
-| **Mac** | Apple silicon (M1 or later) with macOS 14 or later |
+| **Computer** | Apple silicon Mac (M1 or later) with macOS 14 or later, or an x86-64 PC running [Ubuntu, Linux Mint or Debian](docs/linux.md#what-you-need) |
 | **Cable** | A USB cable that carries data. Charge-only cables won’t work. |
 | **Wi-Fi** | A 2.4 GHz network. The watch can’t join 5 GHz networks. |
 | **ChatGPT** | An account with [Dot](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) that can use [private tunnels](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) and custom plugins. Check this before buying a watch. |
-| **Tailscale** | An account. It lets the watch reach your Mac from outside. You can create one during setup. |
+| **Tailscale** | An account. It lets the watch reach your computer from outside. You can create one during setup. |
 
 You don’t need a phone app.
 
@@ -67,8 +68,7 @@ You don’t need a phone app.
 
 The Mac app guides you through each step.
 
-**Using Linux?** The [Linux guide](docs/linux.md) covers desktop and server setup.
-The first Linux package has not been published yet. The Mac download is unchanged.
+**Linux preview** · [Install on a desktop or server](docs/linux.md#install) with the same Terminal command. Follow the Linux guide for setup, updates and USB access.
 
 ### 1. Set up your Mac
 
@@ -133,7 +133,7 @@ If the screen is dark, press any button once to wake it.
 
 ## Privacy
 
-- **Your voice stays between your watch and Mac.** The Mac turns it into text and doesn’t save the recording. Only the text goes to your Dot in ChatGPT.
+- **Your voice stays between your watch and computer.** The computer turns it into text and doesn’t save the recording. Only the text goes to your Dot in ChatGPT.
 - **The developer runs no server in between.** Messages travel through your own Tailscale and OpenAI accounts.
 - **Keep the watch with you.** Anyone holding it can read messages and talk to your Dot.
 

@@ -25,6 +25,7 @@ import zlib
 REPO = "YusukeIt0/dot-charm"
 RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
 ASSET = "Dot-charm-linux-x86_64.tar.gz"
+INITIAL_PREVIEW = "0.1.0"
 VERSION = r"(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}"
 MAX_DOWNLOAD = 256 << 20
 MAX_EXPANDED = 512 << 20
@@ -87,15 +88,21 @@ def latest():
     linux = {}
     for release in releases:
         tag = release.get("tag_name")
-        if (isinstance(tag, str) and re.fullmatch("linux-v" + VERSION, tag)
-                and release.get("draft") is False and release.get("prerelease") is False):
-            version = tag.removeprefix("linux-v")
-            if version in linux:
-                raise Error("Duplicate Linux release.")
-            linux[version] = release
+        if (release.get("draft") is not False or not isinstance(tag, str)
+                or not re.fullmatch("linux-v" + VERSION, tag)):
+            continue
+        version = tag.removeprefix("linux-v")
+        preview = release.get("prerelease")
+        if preview is not False and not (preview is True and version == INITIAL_PREVIEW):
+            continue
+        if version in linux:
+            raise Error("Duplicate Linux release.")
+        linux[version] = release
     if not linux:
-        raise Error("No stable Dot charm release for Linux has been published yet.")
-    version = max(linux, key=number)
+        raise Error("No installable Dot charm release for Linux is available.")
+    # A stable release always wins. Never fall back on a bad asset or checksum.
+    stable = [v for v, release in linux.items() if not release["prerelease"]]
+    version = max(stable, key=number) if stable else INITIAL_PREVIEW
     url = f"https://github.com/{REPO}/releases/download/linux-v{version}/{ASSET}"
     assets = linux[version].get("assets")
     if not isinstance(assets, list):

@@ -29,7 +29,8 @@ def run(archive, desktop):
     if digest != Path(str(archive) + ".sha256").read_text().split()[0]:
         raise SystemExit("Local archive digest does not match")
     url = f"https://github.com/{bootstrap.REPO}/releases/download/linux-v{version}/{bootstrap.ASSET}"
-    listing = [dict(tag_name="linux-v" + version, draft=False, prerelease=False, assets=[
+    preview = version == bootstrap.INITIAL_PREVIEW
+    listing = [dict(tag_name="linux-v" + version, draft=False, prerelease=preview, assets=[
         dict(name=bootstrap.ASSET, browser_download_url=url, digest="sha256:" + digest)])]
 
     def download(address, output, limit):
