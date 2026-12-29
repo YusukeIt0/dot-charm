@@ -6,7 +6,7 @@ Dot charm puts [your Dot in ChatGPT](https://help.openai.com/en/articles/2000153
 
 <p align="center">
   <a href="https://github.com/YusukeIt0/dot-charm/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Mac-1a55d0?style=for-the-badge" alt="Download for Mac"></a>
-  <a href="docs/linux.md#install"><img src="https://img.shields.io/badge/Linux%20preview-183043?style=for-the-badge" alt="Linux preview"></a>
+  <a href="docs/linux.md#install"><img src="https://img.shields.io/badge/Linux-183043?style=for-the-badge" alt="Linux"></a>
   <a href="#quickstart"><img src="https://img.shields.io/badge/Quickstart-183043?style=for-the-badge" alt="Quickstart"></a>
   <a href="docs/guide.md"><img src="https://img.shields.io/badge/User%20guide-183043?style=for-the-badge" alt="User guide"></a>
   <a href="docs/guide.md#troubleshooting"><img src="https://img.shields.io/badge/Get%20help-183043?style=for-the-badge" alt="Get help"></a>
@@ -68,7 +68,7 @@ You don’t need a phone app.
 
 The Mac app guides you through each step.
 
-**Linux preview** · [Install on a desktop or server](docs/linux.md#install) with the same Terminal command. Follow the Linux guide for setup, updates and USB access.
+**Linux** · [Install on a desktop or server](docs/linux.md#install) with the same Terminal command. Follow the Linux guide for setup, updates and USB access.
 
 ### 1. Set up your Mac
 
