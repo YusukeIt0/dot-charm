@@ -112,6 +112,9 @@ print(json.dumps(result))
         store.load.side_effect = self.db.__getitem__
         store.remove.side_effect = self.db.pop
         store.save.side_effect = self.save
+        routes = patch("dotcharm.service.session.watch_routes")
+        self.routes = routes.start()
+        self.addCleanup(routes.stop)
         self.session = Session(self.layout)
 
     def save(self, value):
@@ -182,6 +185,81 @@ print(json.dumps(result))
         await s.request("connect")
         await self.wait("state", "ready")
         self.assertEqual(s.chat.dot, "idle")
+
+    async def test_offline_route_change_refreshes_only_the_live_relay(self):
+        self.helper("network", """
+import sys
+print('{"state":"offline"}', flush=True)
+print('{"state":"offline"}', flush=True)
+for line in sys.stdin:
+    assert line.strip() == "refresh"
+    print('{"state":"ready","watchUpdate":"watchUpdating"}', flush=True)
+""")
+        s = self.session
+        await s.request("connect")
+        await self.wait("state", "offline")
+        await asyncio.sleep(0)
+        self.routes.assert_awaited_once()
+        retry, = self.routes.call_args.args
+        s.chat.dot = "waiting"
+        before = s.prefs
+        with patch.object(s.helpers, "send", wraps=s.helpers.send) as send:
+            for state in ("inspecting", "writing", "restoring"):
+                s.usb.state = state
+                await retry()
+            s.usb.state = "unplugged"
+            send.assert_not_awaited()
+            await retry()
+            await self.wait("state", "ready")
+            self.assertIsNone(s.route_task)
+            await retry()  # A stale notification cannot interfere with an update.
+            send.assert_awaited_once_with("network", "refresh")
+        self.assertEqual(s.relay.watchUpdate, "watchUpdating")
+        self.assertEqual(s.chat.dot, "waiting")
+        self.assertEqual(s.prefs, before)
+
+    async def test_offline_monitor_stops_with_the_session(self):
+        s = self.session
+        started = asyncio.Event()
+
+        async def watch(retry):
+            started.set()
+            await asyncio.Future()
+
+        self.routes.side_effect = watch
+        with patch.object(s.helpers, "current", return_value=True), \
+                patch.object(s.helpers, "running", return_value=True), \
+                patch.object(s.helpers, "send") as send:
+            for action in ("stop", "cancel", "quit"):
+                started.clear()
+                s.commit(Preferences("en", network=True))
+                await s.receive("network", 1, {"state": "offline"})
+                await asyncio.wait_for(started.wait(), 1)
+                task = s.route_task
+                retry, = self.routes.call_args.args
+                await s.request(action)
+                if action == "quit":
+                    await retry()
+                    await s.close()
+                self.assertTrue(task.cancelled())
+                self.assertIsNone(s.route_task)
+                await retry()
+                self.assertEqual(s.chat.dot, "idle")
+                send.assert_not_awaited()
+
+    async def test_route_hint_preserves_offline_state_if_the_helper_fails(self):
+        s = self.session
+        s.commit(Preferences("en", network=True))
+        s.relay = Relay("offline")
+        with patch.object(s.helpers, "send", side_effect=Error("service")) as send, \
+                patch.object(s.helpers, "start_network") as start:
+            await s._retry_offline()
+            send.assert_not_awaited()
+            with patch.object(s.helpers, "running", return_value=True):
+                await s._retry_offline()
+                send.assert_awaited_once_with("network", "refresh")
+            start.assert_not_awaited()
+        self.assertEqual(s.relay.state, "offline")
 
     async def test_ready_during_usb_resumes_once_when_it_finishes(self):
         s = self.session

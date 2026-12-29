@@ -1,4 +1,4 @@
-"""Launch a background desktop, activate twice and quit via the real client."""
+"""Exercise the launcher before and after quitting from the terminal."""
 from pathlib import Path
 import os
 import subprocess
@@ -41,11 +41,19 @@ def run():
                 window.close()
                 return True
             assert client.request("status", launch=False)["stopped"]
+            if len(activating) == 2:
+                window.close()
+                return True
             client.request("quit")
             passed.append(True)
             return False
-        elif len(activating) == 1 and not window.get_visible() and activating[0].poll() == 0:
-            assert client.request("stop", launch=False)["stopped"]
+        elif not window.get_visible() and activating[-1].poll() == 0:
+            if len(activating) == 1:
+                assert client.request("stop", launch=False)["stopped"]
+            else:
+                # Reopen before the hidden desktop's next passive poll.
+                client.request("quit")
+                assert not layout.socket.exists()
             activating.append(subprocess.Popen(launcher + ["_desktop"]))
         return True
 
@@ -54,7 +62,7 @@ def run():
     try:
         assert app.start(client, background=True) == 0
         assert passed and not layout.socket.exists()
-        print("Background, activation, close, stop, reopen and CLI quit passed")
+        print("Background, activation, close, stop, reopen after CLI quit and passive exit passed")
     finally:
         client.quiesce()
 
