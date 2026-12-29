@@ -84,7 +84,25 @@ class Installation:
             if self.mode() == (self.layout.bundle / "server").exists():
                 raise Error("settings")
 
-    def maintain(self, action):
+    def check_update(self):
+        """Read release metadata only. Don't hold an installation lock over the network."""
+        import bootstrap
+
+        if not self.packaged:
+            raise Error("unsupported")
+        try:
+            self.check()
+            current = bootstrap.bundle_version(self.layout.bundle)
+            version, _, digest = bootstrap.latest()
+            self.check()
+            # The initial preview is only a first-install fallback.
+            floor = max(bootstrap.number(current), bootstrap.number(bootstrap.INITIAL_PREVIEW))
+            if bootstrap.number(version) > floor:
+                return version, digest
+        except (bootstrap.Error, OSError, ValueError, RecursionError):
+            raise Error("macFailed") from None
+
+    def maintain(self, action, offer=None):
         if not self.packaged or action not in ("update", "uninstall"):
             raise Error("unsupported")
         update = action == "update"
@@ -93,6 +111,9 @@ class Installation:
             self.check()
             command = [sys.executable, "-I", "-B", self.layout.bundle / script,
                        "update" if update else "_uninstall"]
+            if update and offer is not None:
+                version, digest = offer
+                command.extend((version, digest))
             # Ctrl-C reaches the whole foreground process group. Wait for
             # recovery before returning to the CLI.
             with subprocess.Popen(command) as process:
@@ -105,6 +126,8 @@ class Installation:
                 return "updated" if update else "removed"
             if update and rc == 3:
                 return "current"
+            if update and offer is not None and rc == 4:
+                raise Error("confirm")
         except (OSError, ValueError, TypeError, subprocess.SubprocessError):
             pass
         raise Error("macFailed" if update else "removeFailed")

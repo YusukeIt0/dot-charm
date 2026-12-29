@@ -1,5 +1,6 @@
 """Only presentation and navigation. All host actions go through Client."""
 from concurrent.futures import ThreadPoolExecutor
+from threading import Thread
 from time import monotonic
 
 from gi.repository import GLib
@@ -30,6 +31,7 @@ class Controller:
         self.maintenance = self.registering = self.waiting_browser = self.login_pending = False
         self.pending = self.polling = self.closed = False
         self.timer = None
+        self.update_timer = self.update_check = self.update_offer = None
 
     def start(self, silent):
         self.window.replace(label(self.t["checking"]), True)
@@ -37,6 +39,9 @@ class Controller:
             self.show()
         self.call("status")
         self.timer = GLib.timeout_add(900, self._tick)
+        if self.can_manage:
+            self._check_updates()
+            self.update_timer = GLib.timeout_add_seconds(24 * 60 * 60, self._check_updates)
 
     def _tick(self):
         if self.closed:
@@ -142,6 +147,8 @@ class Controller:
         self._navigate(page)
 
     def _navigate(self, page):
+        if page != "settings" and self.update_check == "manual":
+            self.update_check = "automatic"
         if self.page == "dot" and page != "dot":
             self.dot.reset()
         if page != "watch":
@@ -166,8 +173,46 @@ class Controller:
 
     def update(self):
         if self._available("settings"):
-            self.confirm(self.t["macConfirm"] + "\n\n" + self.t["macKeep"],
-                         self.t["macRestart"], lambda: self._maintain("update"))
+            self._check_updates(manual=True)
+
+    def _check_updates(self, manual=False):
+        # A manual check can join the scheduled request. Metadata must never
+        # occupy the service worker or delay quitting while offline.
+        if self.closed:
+            return False
+        if self.update_check is None:
+            self.update_check = "automatic"
+            Thread(target=self._fetch_update, daemon=True).start()
+        if manual and self.update_check != "manual":
+            self.update_check = "manual"
+            self.redraw()
+        return True
+
+    def _fetch_update(self):
+        try:
+            offer = self.client.check_update()
+        except Error:
+            GLib.idle_add(self._checked_update, None, True)
+        else:
+            GLib.idle_add(self._checked_update, offer, False)
+
+    def _checked_update(self, offer, failed):
+        if self.closed:
+            return False
+        manual = self.update_check == "manual"
+        self.update_check = None
+        changed = self.update_offer != offer
+        self.update_offer = offer
+        if (manual or (changed and not self.pending)) and self.page in ("home", "settings"):
+            self.redraw()
+        if manual and self._available("settings"):
+            if offer:
+                versions = f"{self.version} → {offer[0]}"
+                self.confirm("\n\n".join((self.t["macConfirm"], versions, self.t["macKeep"])),
+                             self.t["macRestart"], lambda: self._maintain("update", offer))
+            else:
+                self.window.message(self.t["macFailed" if failed else "macCurrent"])
+        return False
 
     def uninstall(self):
         self._maintain("uninstall")
@@ -176,15 +221,20 @@ class Controller:
         return (self.can_manage and self.page == page and not self.closed
                 and not self.pending and not flow.busy(self.s))
 
-    def _maintain(self, action):
+    def _maintain(self, action, offer=None):
         # A poll can change the page or start showing a busy watch during confirmation.
         if not self._available("settings" if action == "update" else "uninstall"):
             return
+        if action == "update":
+            if not offer or self.update_offer != offer:
+                self.error("confirm")
+                return
+            self.update_offer = None
         self.pending = True
         self.window.container.set_sensitive(False)
         progress = "macInstalling" if action == "update" else "uninstall"
         self.window.replace(label(self.t[progress], "heading"), True)
-        task = self.worker.submit(self.client.maintain, action)
+        task = self.worker.submit(self.client.maintain, action, offer)
         task.add_done_callback(lambda future: GLib.idle_add(self._maintained, future, action))
 
     def _maintained(self, task, action):
@@ -210,7 +260,7 @@ class Controller:
         self.pending = False
         self.window.container.set_sensitive(True)
         self.redraw()
-        if message != "macCurrent":
+        if message not in ("macCurrent", "confirm"):
             # A failed swap may already have stopped the old service.
             self.call("status")
         self.window.message(self._message(message))
@@ -241,6 +291,8 @@ class Controller:
         self.closed = True
         if self.timer:
             GLib.source_remove(self.timer)
+        if self.update_timer:
+            GLib.source_remove(self.update_timer)
         self.worker.shutdown(wait=False, cancel_futures=True)
         self.dot.reset()
         self.tray.close()

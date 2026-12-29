@@ -276,3 +276,29 @@ class UpgradeTests(unittest.TestCase):
         self.install("1.1.0")
         with self.assertRaisesRegex(Error, "replaced"):
             client.request("status")
+
+    def test_desktop_check_reads_only_metadata_and_applies_only_the_offer(self):
+        bundle = self.install()
+        files = Installation(replace(self.layout, bundle=bundle))
+        client = Client(files.layout, installation=files)
+        digest = "a" * 64
+        with patch("bootstrap.latest") as latest, patch("subprocess.Popen") as launch:
+            for version in ("0.10.2", "1.0.0"):
+                latest.return_value = version, "url", digest
+                self.assertIsNone(client.check_update())
+            latest.return_value = "1.10.0", "url", digest
+            offer = client.check_update()
+            self.assertEqual(offer, ("1.10.0", digest))
+            latest.side_effect = OSError()
+            with self.assertRaisesRegex(Error, "macFailed"):
+                client.check_update()
+            launch.assert_not_called()
+            self.assertEqual(files.active(), bundle)
+            result = launch.return_value.__enter__.return_value.wait
+            result.return_value = 4
+            with self.assertRaisesRegex(Error, "confirm"):
+                client.maintain("update", offer)
+            self.assertEqual(launch.call_args.args[0][-4:], [bundle / "bootstrap.py", "update", *offer])
+            result.return_value = 3
+            self.assertEqual(client.maintain("update"), "current")
+            self.assertEqual(launch.call_args.args[0][-2:], [bundle / "bootstrap.py", "update"])

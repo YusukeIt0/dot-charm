@@ -1,7 +1,7 @@
 """Exercise maintenance with a real worker and a controlled UI event queue."""
 from pathlib import Path
 from queue import Queue
-from threading import get_ident
+from threading import Event, get_ident
 import unittest
 from unittest.mock import Mock, patch
 
@@ -24,15 +24,18 @@ class Maintenance(unittest.TestCase):
         self.client = Mock(layout=Layout(root, root, root))
         self.client.can_manage.return_value = True
         self.client.request.return_value = {}
+        self.offer = ("0.2.0", "b" * 64)
+        self.client.check_update.return_value = self.offer
         self.queue = Queue()
-        loop = Mock(idle_add=lambda *args: self.queue.put(args))
-        patches = patch.multiple(controller, GLib=loop, Window=Mock(), Tray=Mock(),
+        self.loop = Mock(idle_add=lambda *args: self.queue.put(args))
+        patches = patch.multiple(controller, GLib=self.loop, Window=Mock(), Tray=Mock(),
                                  DotForm=Mock(), label=Mock())
         patches.start()
         self.addCleanup(patches.stop)
         self.ui = controller.Controller(Mock(), self.client)
         self.addCleanup(self.ui.worker.shutdown)
         self.ui.s = dict(usb="unplugged", watchUpdate="")
+        self.ui.version = "0.1.0"
         self.ui.page = "settings"
         self.ui.redraw = Mock()
         self.ui._accept = Mock()
@@ -42,22 +45,83 @@ class Maintenance(unittest.TestCase):
         callback, *args = self.queue.get(timeout=3)
         self.assertFalse(callback(*args))
 
+    def test_automatic_check_only_updates_the_existing_view(self):
+        ui = self.ui
+        ui.page = "home"
+        ui.call = Mock()
+        ui.start(True)
+        self.loop.timeout_add_seconds.assert_called_once_with(86400, ui._check_updates)
+        self.dispatch()
+        self.assertEqual(ui.update_offer, self.offer)
+        ui.redraw.assert_called_once_with()
+        ui.window.widget.present.assert_not_called()
+        self.client.check_update.side_effect = Error("macFailed")
+        self.assertTrue(ui._check_updates())
+        self.dispatch()
+        self.assertIsNone(ui.update_offer)
+        ui.window.message.assert_not_called()
+        self.client.maintain.assert_not_called()
+        ui.close()
+        self.loop.source_remove.assert_any_call(ui.update_timer)
+        ui.window.message.assert_not_called()
+
+    def test_slow_metadata_does_not_block_status_or_quit(self):
+        started, release = Event(), Event()
+
+        def delayed():
+            started.set()
+            release.wait(5)
+            return self.offer
+
+        self.addCleanup(release.set)
+        self.client.check_update.side_effect = delayed
+        self.ui._check_updates()
+        self.assertTrue(started.wait(2))
+        self.ui._tick()
+        self.dispatch()
+        self.ui._accept.assert_called_once_with({})
+        self.ui.close()
+        release.set()
+        self.dispatch()
+        self.ui.redraw.assert_not_called()
+
+    def test_manual_check_can_join_background_and_leave_settings(self):
+        ui = self.ui
+        ui._check_updates()
+        ui.update()
+        ui.update()
+        self.assertEqual(ui.update_check, "manual")
+        ui._navigate("home")
+        ui._navigate("settings")
+        self.dispatch()
+        self.client.check_update.assert_called_once_with()
+        self.assertEqual(ui.update_offer, self.offer)
+        ui.window.message.assert_not_called()
+        self.client.maintain.assert_not_called()
+
     def test_requires_permission_and_fresh_confirmation(self):
         ui = self.ui
         self.assertTrue(ui.can_manage)
         ui.can_manage = False
         ui.update()
+        self.client.check_update.assert_not_called()
         ui.window.message.assert_not_called()
         ui.can_manage = True
         ui.window.message.return_value = False
         ui.update()
-        ui.window.message.assert_called_once_with(ui.t["macConfirm"] + "\n\n" + ui.t["macKeep"],
+        self.dispatch()
+        ui.window.message.assert_called_once_with(ui.t["macConfirm"] + "\n\n0.1.0 → 0.2.0\n\n" + ui.t["macKeep"],
                                                   ui.t["macRestart"], ui.t["cancel"])
         ui.uninstall()  # Not on the removal page.
         ui.confirm = Mock()
         ui.update()
+        self.dispatch()
         ui.s["usb"] = "writing"
         ui.confirm.call_args.args[2]()
+        ui.s["usb"] = "unplugged"
+        ui.update_offer = ("0.2.1", "c" * 64)
+        ui.confirm.call_args.args[2]()
+        ui.window.message.assert_called_with(ui.t["confirmAgain"])
         self.assertFalse(ui.pending)
         self.client.maintain.assert_not_called()
 
@@ -65,13 +129,14 @@ class Maintenance(unittest.TestCase):
         ui = self.ui
         workers = []
 
-        def update(action):
+        def update(action, offer):
             workers.append(get_ident())
             return "updated"
 
         self.client.maintain.side_effect = update
-        ui._tick()
+        ui.window.message.side_effect = lambda *_: ui._tick()
         ui.update()
+        self.dispatch()
         ui.update()
         ui.quit()
         ui.hide()
@@ -82,18 +147,36 @@ class Maintenance(unittest.TestCase):
         ui._accept.assert_not_called()
         self.dispatch()
         self.client.request.assert_called_once_with("status", launch=False)
-        self.client.maintain.assert_called_once_with("update")
+        self.client.maintain.assert_called_once_with("update", self.offer)
         self.assertNotEqual(workers, [get_ident()])
         self.assertIs(ui.relaunch_background, False)
         ui.app.quit.assert_called_once_with()
         self.client.relaunch.assert_not_called()
 
     def test_current_keeps_the_desktop(self):
-        self.client.maintain.return_value = "current"
+        self.client.check_update.return_value = None
         self.ui.update()
         self.dispatch()
         self.ui.window.message.assert_called_with(self.ui.t["macCurrent"])
+        self.client.maintain.assert_not_called()
         self.assertFalse(self.ui.closed or self.ui.pending)
+        self.client.request.assert_not_called()
+
+    def test_offline_and_changed_release_do_not_trigger_an_install_or_restart(self):
+        ui = self.ui
+        self.client.check_update.side_effect = Error("macFailed")
+        ui.update()
+        self.dispatch()
+        ui.window.message.assert_called_once_with(ui.t["macFailed"])
+        self.client.maintain.assert_not_called()
+        self.client.check_update.side_effect = None
+        self.client.maintain.side_effect = Error("confirm")
+        ui.update()
+        self.dispatch()
+        self.dispatch()
+        ui.window.message.assert_called_with(ui.t["confirmAgain"])
+        self.assertIsNone(ui.update_offer)
+        self.assertFalse(ui.closed or ui.pending)
         self.client.request.assert_not_called()
 
     def test_uninstall_closes_without_another_confirmation_or_restart(self):
@@ -101,7 +184,7 @@ class Maintenance(unittest.TestCase):
         self.client.maintain.return_value = "removed"
         self.ui.uninstall()
         self.dispatch()
-        self.client.maintain.assert_called_once_with("uninstall")
+        self.client.maintain.assert_called_once_with("uninstall", None)
         self.ui.window.message.assert_not_called()
         self.ui.app.quit.assert_called_once_with()
         self.assertIsNone(self.ui.relaunch_background)
@@ -113,6 +196,8 @@ class Maintenance(unittest.TestCase):
             ui.page = page
             self.client.maintain.side_effect = Error(code)
             trigger()
+            if page == "settings":
+                self.dispatch()
             self.dispatch()
             ui.window.message.assert_called_with(ui.t[code])
             self.dispatch()
