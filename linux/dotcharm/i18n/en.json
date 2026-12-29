@@ -16,6 +16,7 @@
   "keyIntro": "Create an API key in OpenAI. It will be saved in this computer’s keyring.",
   "macUpdate": "Update Linux app",
   "macConfirm": "Update the Linux app?",
+  "resumeUpdate": "Resume interrupted update",
   "macInstalling": "Updating Linux app…",
   "macIncompatible": "This version can’t run on this computer.",
   "usbPermission": "Allow access to the USB device.",

@@ -12,6 +12,9 @@ from unittest.mock import patch
 from urllib.request import Request
 
 import bootstrap
+from dotcharm.host.installation import Installation
+from dotcharm.paths import Layout
+from dotcharm.protocol import Error
 
 
 API = "https://api.github.com/repos/YusukeIt0/dot-charm/releases?per_page=100"
@@ -109,6 +112,44 @@ class Bootstrap(unittest.TestCase):
         self.assertEqual(bootstrap.run(["update"]), 0)
         self.assertEqual(self.install.call_args.args[0][-3:], ["_install", "0.10.2", "update"])
 
+    def test_desktop_requires_the_confirmed_version_and_asset(self):
+        old = self.current(b"0.9.1\n")
+        digest = sha256(self.body).hexdigest()
+        for expected in (["0.10.1", digest], ["0.10.2", "0" * 64]):
+            self.assertEqual(bootstrap.run(["update", *expected]), 4)
+            self.assertTrue(all(call.args[0] == API for call in self.open.call_args_list))
+            self.install.assert_not_called()
+            self.assertEqual((self.root / "current").resolve(), old.resolve())
+        self.assertEqual(bootstrap.run(["update", "0.10.2", digest]), 0)
+        self.assertEqual(self.install.call_args.args[0][-3:], ["_install", "0.10.2", "update"])
+
+    def test_desktop_can_confirm_recovery_of_the_selected_version(self):
+        selected = self.current(b"0.10.2\n").resolve()
+        files = Installation(Layout(selected, self.home.resolve(), self.home / ".config"))
+        files.bind(True)
+        self.assertIsNone(files.check_update())
+        files.pending.write_text(json.dumps(["build-" + "b" * 32, selected.name, True]))
+        offer = files.check_update()
+        self.assertEqual(offer, ("0.10.2", sha256(self.body).hexdigest()))
+        self.install.assert_not_called()
+        self.assertEqual(bootstrap.run(["update", *offer]), 0)
+        self.assertEqual(self.install.call_args.args[0][-3:], ["_install", "0.10.2", "update"])
+        files.pending.unlink()
+        self.assertIsNone(files.check_update())
+        self.assertEqual(bootstrap.run(["update", *offer]), 3)
+        self.install.assert_called_once()
+
+    def test_interrupted_first_install_requires_the_installer(self):
+        selected = self.current(b"0.10.2\n").resolve()
+        files = Installation(Layout(selected, self.home.resolve(), self.home / ".config"))
+        files.bind(True)
+        files.pending.write_text(json.dumps([None, selected.name, False]))
+        with self.assertRaisesRegex(Error, "macFailed"):
+            files.check_update()
+        self.assertEqual(files.active(), selected)
+        self.assertTrue(files.pending.is_file())
+        self.install.assert_not_called()
+
     def test_failed_update_preserves_old_install_and_exit_code(self):
         old = self.current(b"0.9.1\n")
         self.install.return_value = 7
@@ -142,6 +183,19 @@ class Bootstrap(unittest.TestCase):
         self.releases = [preview, release(b"", assets=[])]
         with self.assertRaises(bootstrap.Error):
             bootstrap.latest()
+
+    def test_desktop_offers_only_newer_stable_releases_to_the_preview(self):
+        old = self.current(b"0.1.0\n").resolve()
+        files = Installation(Layout(old, self.home.resolve(), self.home / ".config"))
+        files.bind(True)
+        self.releases = [release(b"", "0.1.0", prerelease=True), release(b"", "0.3.0", prerelease=True)]
+        self.assertIsNone(files.check_update())
+        self.releases.append(release(b"", "0.0.9"))
+        self.assertIsNone(files.check_update())
+        self.releases.append(release(self.body, "0.1.1"))
+        self.assertEqual(files.check_update(), ("0.1.1", sha256(self.body).hexdigest()))
+        self.assertTrue(all(call.args[0] == API for call in self.open.call_args_list))
+        self.install.assert_not_called()
 
     def test_preview_draft_duplicates_and_invalid_flags_are_rejected(self):
         preview = release(self.body, "0.1.0", prerelease=True)

@@ -32,7 +32,7 @@ class DesktopSetup(unittest.TestCase):
             s=dict(state="ready", percent=34, usb="detected", paired=False, saved=False),
             maintenance=False, registering=False, waiting_browser=False, login_pending=False, usb_started=0,
             go=Mock(), call=Mock(), open=Mock(return_value=True), redraw=Mock(), error=Mock(),
-            confirm=Mock(), help=Mock())
+            confirm=Mock(), help=Mock(), _schedule_poll=Mock())
 
     def render(self, page="network", **state):
         from dotcharm.desktop import setup

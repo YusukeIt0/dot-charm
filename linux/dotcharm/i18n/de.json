@@ -16,6 +16,7 @@
   "keyIntro": "Erstelle bei OpenAI einen API-Schlüssel. Er wird im Schlüsselbund dieses Computers gespeichert.",
   "macUpdate": "Linux-App aktualisieren",
   "macConfirm": "Linux-App aktualisieren?",
+  "resumeUpdate": "Unterbrochenes Update fortsetzen",
   "macInstalling": "Linux-App wird aktualisiert…",
   "macIncompatible": "Diese Version ist mit diesem Computer nicht kompatibel.",
   "usbPermission": "Zugriff auf das USB-Gerät erforderlich.",
