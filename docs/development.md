@@ -37,6 +37,12 @@ python -m tools.review_config
 python -m unittest discover -v -s tests -p test_review.py
 ```
 
+Edits confined to listed Linux desktop modules, styles, translations and their
+tests run the selector tests and the Linux suite, including the architecture
+and installation checks. The companion job still runs the GTK and service
+checks. These edits skip the watch build tools, font download and firmware builds.
+The desktop launcher entries and shared Mac resources still get full checks.
+
 The selector also recognizes edits confined to the body of the former **Independent review** section in the root README, with its original heading boundaries intact. Changes under `docs/` run the full checks. Mixed changes, additions, removals, edits to shared CI, manual runs and missing or ambiguous evidence also use the full suite.
 
 ### Extending the checks

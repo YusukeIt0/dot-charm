@@ -1,4 +1,4 @@
-"""Verify that only known review edits can narrow the required job."""
+"""Verify that only isolated known edits can narrow the required job."""
 import json
 from pathlib import Path
 import subprocess
@@ -44,6 +44,49 @@ class CheckSelection(unittest.TestCase):
         self.event(len(paths))
         self.changed = b"".join(map(self.raw, paths))
         self.assertEqual(self.choice(), "review")
+
+    def test_linux_presentation(self):
+        paths = [b"linux/dotcharm/i18n/en.json", b"linux/dotcharm/i18n/zh-Hant.json",
+                 b"linux/dotcharm/desktop/app.py", b"linux/dotcharm/desktop/style.css",
+                 b"linux/tests/test_desktop_setup.py", b"linux/tests/test_i18n.py"]
+        for path in paths:
+            self.changed = self.raw(path)
+            self.assertEqual(self.choice(), "presentation")
+        self.event(len(paths))
+        self.changed = b"".join(map(self.raw, paths))
+        self.assertEqual(self.choice(), "presentation")
+
+    def test_linux_boundaries(self):
+        for path in (b"src/main.cpp", b"mac/Resources/en.lproj/Localizable.strings",
+                     b"assets/readme/icon.svg", b"linux/run.py", b"linux/build.sh", b"linux/archive.py",
+                     b"linux/dotcharm/host/installation.py", b"linux/dotcharm/service/session.py",
+                     b"linux/dotcharm/cli/setup.py", b"linux/dotcharm/i18n/__init__.py",
+                     b"linux/dotcharm/desktop/new.py", b"linux/dotcharm/desktop/app.py\n",
+                     b"linux/tests/test_boundaries.py", b"linux/check-desktop.sh",
+                     b".github/workflows/checks.yml", b"tools/verify.py", b"tools/review.py",
+                     b"README.md", b"docs/linux.md"):
+            self.event(2)
+            self.changed = self.raw(b"linux/dotcharm/i18n/en.json") + self.raw(path)
+            self.assertEqual(self.choice(), "full", path)
+
+    def test_linux_unverified_changes(self):
+        raw = self.raw(b"linux/dotcharm/desktop/setup.py")
+        for edit in (raw.replace(b" M", b" R100"), raw.replace(b" M", b" A"),
+                     raw.replace(b" M", b" D"), raw.replace(b"100644 ", b"100755 ", 1),
+                     raw.replace(b"100644", b"120000"), raw[:-1]):
+            self.changed = edit
+            self.assertEqual(self.choice(), "full")
+        self.event(2)
+        for edit in (raw + raw, raw.replace(b" M", b" D") +
+                     self.raw(b"linux/dotcharm/desktop/dot.py").replace(b" M", b" A")):
+            self.changed = edit
+            self.assertEqual(self.choice(), "full")
+        self.event()
+        self.changed = raw
+        with patch.object(scope, "git", side_effect=[self.parents, subprocess.TimeoutExpired("git", 15)]):
+            self.assertEqual(scope.select(self.env), "full")
+        self.env["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+        self.assertEqual(self.choice(), "full")
 
     def test_mixed_or_unrecognized(self):
         for name in [b"src/main.cpp", b"include/voice.h", b"requirements.txt", b"platformio.ini",
