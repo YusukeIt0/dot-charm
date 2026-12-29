@@ -55,6 +55,9 @@ class Relay:
         return (self.state == "ready" and self.watch == "recent"
                 and type(offer) is int and 0 < offer == self.offer)
 
+    def may_retry(self, prefs):
+        return prefs.network and not prefs.stopped and self.state == "offline"
+
 
 @dataclass
 class Conversation:

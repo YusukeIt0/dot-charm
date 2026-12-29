@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 
 from ..core.session import ACTIVE, UPDATING, Conversation, Relay
 from ..host.helpers import Helpers
+from ..host.routes import watch_routes
 from ..host.settings import Settings
 from ..i18n import catalog, default_language
 from ..protocol import Error
@@ -20,6 +21,7 @@ class Session:
         self.prefs = self.settings.read(default_language())
         self.commit(self.keys.enroll(self.prefs))
         self.relay = Relay()
+        self.route_task = None
         self.chat = Conversation()
         self.usb = USB(layout, self.usb_completed)
         self.defer_resume = False
@@ -58,8 +60,30 @@ class Session:
             except Error as exc:
                 self.error = str(exc)
 
+    async def _set_relay(self, relay):
+        self.relay = relay
+        if relay.may_retry(self.prefs):
+            if self.route_task is None:
+                self.route_task = asyncio.create_task(watch_routes(self._retry_offline))
+        elif self.route_task is not None:
+            self.route_task.cancel()
+            await asyncio.gather(self.route_task, return_exceptions=True)
+            self.route_task = None
+
+    async def _retry_offline(self):
+        async with self.lock:
+            if (self.quitting or self.usb.busy or not self.relay.may_retry(self.prefs)
+                    or not self.helpers.running("network")):
+                return
+            # Only the running relay can confirm recovery. Leave its status,
+            # the user's choices and the live Dot transport untouched.
+            try:
+                await self.helpers.send("network", "refresh")
+            except Error:
+                pass  # Normal polling and the helper's exit handler still apply.
+
     async def _connect(self):
-        self.relay = Relay("checking")
+        await self._set_relay(Relay("checking"))
         try:
             if self.helpers.running("network"):
                 await self.helpers.send("network", "refresh")
@@ -70,9 +94,10 @@ class Session:
             raise
 
     async def _disconnect(self):
+        await self._set_relay(Relay())
         await self.helpers.stop("dot")
         await self.helpers.stop("network")
-        self.relay, self.chat = Relay(), Conversation()
+        self.chat = Conversation()
         self.usb.cancel()
         self.defer_resume = False
 
@@ -130,7 +155,7 @@ class Session:
             try:
                 if name == "network":
                     was_ready = self.ready
-                    self.relay = Relay(**event) if event else Relay("unavailable")
+                    await self._set_relay(Relay(**event) if event else Relay("unavailable"))
                     # Relay changes never interrupt a live Dot transport.
                     if self.ready and not was_ready:
                         if self.usb.busy:
