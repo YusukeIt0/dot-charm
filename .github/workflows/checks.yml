@@ -37,11 +37,16 @@ jobs:
       - name: Run review tests
         if: steps.checks.outputs.scope == 'review'
         run: python -m unittest discover -v -s tests -p test_review.py
+      - name: Test Linux presentation and host
+        if: steps.checks.outputs.scope == 'presentation'
+        run: |
+          python -m unittest discover -v -s tests -p test_ci_scope.py
+          (cd linux && python -m unittest discover -v -s tests)
       - name: Install build tools
-        if: steps.checks.outputs.scope != 'review'
+        if: steps.checks.outputs.scope != 'review' && steps.checks.outputs.scope != 'presentation'
         run: python -m pip install -r requirements.txt
       - name: Test and build public firmware
-        if: steps.checks.outputs.scope != 'review'
+        if: steps.checks.outputs.scope != 'review' && steps.checks.outputs.scope != 'presentation'
         run: |
           args=()
           if [[ "$GITHUB_EVENT_NAME" != pull_request ]] || ! git diff --quiet HEAD^1 HEAD -- \
